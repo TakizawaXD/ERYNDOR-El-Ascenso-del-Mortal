@@ -78,7 +78,7 @@ namespace WoodsGame.EditorTools
         static void CopyOriginals()
         {
             Ensure("Assets/Art/Original");
-            string src = Path.Combine(ProjectRoot, "pixel_16_woods v2 free", "free_pixel_16_woods.png");
+            string src = Path.Combine(ProjectRoot, "SourceArt", "pixel_16_woods v2 free", "free_pixel_16_woods.png");
             string dst = Path.Combine(ProjectRoot, GameArtPostprocessor.WoodsPath);
             if (File.Exists(src) && !File.Exists(dst))
             {
@@ -593,7 +593,7 @@ namespace WoodsGame.EditorTools
         // ================================================================ project
         static void ConfigureProject()
         {
-            PlayerSettings.productName = "La Espada del Bosque";
+            PlayerSettings.productName = "ERYNDOR";
             PlayerSettings.companyName = "WoodsGame";
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;

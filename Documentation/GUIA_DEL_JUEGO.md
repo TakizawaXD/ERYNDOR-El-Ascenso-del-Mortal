@@ -1,4 +1,4 @@
-# La Espada del Bosque — guía
+# ERYNDOR: El Ascenso del Mortal — guía
 
 Action-RPG de mundo abierto en pixel art (Unity 6000.6.4f1, 2D). Eliges un caballero; el Señor Demonio ha corrompido el reino.
 

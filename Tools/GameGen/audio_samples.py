@@ -127,7 +127,7 @@ def html():
     return ('<!doctype html><meta charset="utf-8"><title>Banda sonora</title>'
             '<style>body{font-family:sans-serif;background:#1b1626;color:#f4edea;max-width:900px;margin:24px auto;padding:0 16px}'
             'td{padding:4px 10px}tr:nth-child(odd){background:#251e33}audio{height:28px}h1{color:#ffc85a}</style>'
-            '<h1>La Espada del Bosque — banda sonora</h1><p>Cada pista completa, tal como suena en el juego (los bucles se repiten sin corte). '
+            '<h1>ERYNDOR — banda sonora</h1><p>Cada pista completa, tal como suena en el juego (los bucles se repiten sin corte). '
             'Abre este archivo desde la carpeta del proyecto.</p><table>' + ''.join(rows) + '</table>')
 
 

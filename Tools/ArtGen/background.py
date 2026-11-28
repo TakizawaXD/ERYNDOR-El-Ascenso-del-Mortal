@@ -4,7 +4,7 @@ from PIL import Image
 from lib import ROOT, save
 from preview import autotile, load, T
 
-WOODS = os.path.join(ROOT, '..', '..', 'pixel_16_woods v2 free', 'free_pixel_16_woods.png')
+WOODS = os.path.join(ROOT, '..', '..', 'SourceArt', 'pixel_16_woods v2 free', 'free_pixel_16_woods.png')
 w = Image.open(WOODS).convert('RGBA')
 BIG_TREE = w.crop((275, 10, 334, 80)); SMALL_TREE = w.crop((275, 92, 303, 128)); PINE = w.crop((308, 97, 333, 128))
 ROCK = w.crop((224, 36, 240, 48)); BUSH = w.crop((225, 52, 239, 64)); MUSH = w.crop((228, 70, 238, 79))

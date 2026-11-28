@@ -661,7 +661,20 @@ La guía detallada de todos los sistemas está en [GUIA_DEL_JUEGO.md](Documentat
 | `Tools/GameGen` | mundo, fusión, catacumbas, música, efectos, auditoría del mapa |
 | `Tools/ArtGen2` | pintores de suelo, estructuras, naturaleza, interiores, guaridas, auditoría de objetos |
 | `Tools/CharAnim` | esqueletos, animaciones, variantes, armas, acciones de héroes, auditoría de sprites |
-| `Documentation` | guía, auditorías, láminas y capturas |
+| `Documentation` | guía, auditorías, informes de arte, láminas y capturas |
+| `SourceArt` | paquetes de arte originales (Tiny RPG, pixel 16 woods, Catacumbas) y referencias; solo los leen las herramientas de `Tools/`, no entran en el juego |
+| `ERYNDOR` | el juego compilado (`ERYNDOR.exe`), generado por `Tools → Release → Compilar Windows`; no se sube al repositorio |
+| `Builds` | los .zip de cada versión para subir a GitHub; no se sube al repositorio |
+| `web` | la web del juego (HTML, CSS y JS sin dependencias), publicada en Vercel: https://eryndor-mu.vercel.app |
+| `Tools/Web` | `build_assets.py`: genera la fuente, los sprites y las capturas de la web a partir del arte del juego |
+
+Cómo compilar el .exe y publicar actualizaciones automáticas: [ACTUALIZACIONES.md](Documentation/ACTUALIZACIONES.md).
+
+**Web del juego.** Está en `web/` y está publicada en Vercel en **https://eryndor-mu.vercel.app** (proyecto `eryndor`).
+Para publicar cambios: `cd web` y `npx vercel deploy --prod`. El botón de descarga apunta siempre al `.zip` de la última
+Release, así que publicar una versión del juego no requiere tocar la web. Para verla en local:
+`python -m http.server 8765 --directory web`. Si cambia el arte del juego: `python Tools/Web/build_assets.py`
+(necesita `pip install pillow fonttools brotli soundfile`): regenera la fuente, los sprites, la música y los efectos de la web.
 
 ---
 
@@ -675,7 +688,6 @@ pendientes de verificación jugando.
 
 - El juego trabaja con cuatro direcciones; en diagonal se muestra la más cercana.
 - Las vistas frontal y trasera de los héroes dibujados proceden de su arte original y son muy similares a la de perfil.
-- El nombre interno del proyecto en Unity es todavía *La Espada del Bosque*.
 - La primera generación completa del suelo pintado tarda unos 25 minutos.
 
 <details>

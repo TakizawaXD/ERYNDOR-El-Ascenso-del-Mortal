@@ -181,6 +181,6 @@ if __name__ == '__main__':
     root = sys.argv[1]
     print(build(os.path.join(root, 'pixelfont.png'), os.path.join(root, 'pixelfont.json')))
     if len(sys.argv) > 2:
-        preview(["La Espada del Bosque", "Caballero · Nv 3   Vida 9/12", "Día 1  22:00   Amenaza 1",
+        preview(["ERYNDOR: El Ascenso del Mortal", "Caballero · Nv 3   Vida 9/12", "Día 1  22:00   Amenaza 1",
                  "Fuerza, Vitalidad, Agilidad, Destreza", "¡Nueva región descubierta! ¿Seguro?",
                  "Katana de acero (Rara)  +4 daño  12%", "Montaraz: flechas perforantes. Señor Ñandú"], sys.argv[2])

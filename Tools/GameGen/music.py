@@ -1,4 +1,4 @@
-"""Original soundtrack of La Espada del Bosque, composed in code (chord progressions + motif-based melodies + arrangement).
+"""Original soundtrack of ERYNDOR, composed in code (chord progressions + motif-based melodies + arrangement).
 
   python Tools/GameGen/music.py            -> Assets/Game/Audio/Music/*.wav  (every piece)
   python Tools/GameGen/music.py menu boss_B -> only those pieces

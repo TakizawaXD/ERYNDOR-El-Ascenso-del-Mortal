@@ -4,8 +4,8 @@ from collections import Counter, defaultdict
 import numpy as np
 from engine import *
 
-P1 = os.path.join(ROOT, 'Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc', 'Characters(100x100 split)')
-P2 = os.path.join(ROOT, 'Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A', 'Characters(100x100 split)')
+P1 = os.path.join(ROOT, 'SourceArt', 'Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc', 'Characters(100x100 split)')
+P2 = os.path.join(ROOT, 'SourceArt', 'Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A', 'Characters(100x100 split)')
 
 CHARS = {
     'Soldier': (os.path.join(P1, 'Soldier', 'Soldier'), 'Soldier'),

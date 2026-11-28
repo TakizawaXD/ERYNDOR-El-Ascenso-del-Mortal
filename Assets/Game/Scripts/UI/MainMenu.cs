@@ -38,6 +38,7 @@ namespace WoodsGame
             _classes = ClassSelect.Create(root);
             _classes.onChosenNamed = (id, name) => { _classes.enabled = false; GameManager.NewGame(id, name); };
             _classes.onBack = () => Close(_classes.gameObject);
+            UpdateNotice.Create(root);                                  // version tag + "new version" notice and auto-update
         }
 
         void Open(GameObject panel) { MenuList.Overlay = panel; panel.SetActive(true); }

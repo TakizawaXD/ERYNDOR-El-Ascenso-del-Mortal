@@ -1,0 +1,105 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace WoodsGame.EditorTools
+{
+    /// <summary>Release tools for the auto-updater (see Documentation/ACTUALIZACIONES.md):
+    /// bump the game version (Player Settings → Version, read by GameUpdater as Application.version),
+    /// then build the Windows .exe and pack the zip that is uploaded to the GitHub release.</summary>
+    public static class ReleaseBuilder
+    {
+        public const string ExeName = "ERYNDOR";
+        public const string ProductName = "ERYNDOR";
+        const string BuildsRoot = "Builds";                         // the zips uploaded to GitHub
+        const string GameFolder = ExeName;                          // the playable game, in the project root
+
+        // ---------------------------------------------------------------- version
+        [MenuItem("Tools/Release/Versión: subir parche (x.y.Z)", priority = 100)]
+        static void BumpPatch() => Bump(0, 0, 1);
+
+        [MenuItem("Tools/Release/Versión: subir menor (x.Y.0)", priority = 101)]
+        static void BumpMinor() => Bump(0, 1, 0);
+
+        [MenuItem("Tools/Release/Versión: subir mayor (X.0.0)", priority = 102)]
+        static void BumpMajor() => Bump(1, 0, 0);
+
+        static void Bump(int major, int minor, int patch)
+        {
+            var v = GameUpdater.Parse(PlayerSettings.bundleVersion) ?? new Version(1, 0, 0);
+            var n = major > 0 ? new Version(v.Major + 1, 0, 0)
+                  : minor > 0 ? new Version(v.Major, v.Minor + 1, 0)
+                  : new Version(v.Major, v.Minor, v.Build + 1);
+            PlayerSettings.bundleVersion = n.ToString();
+            AssetDatabase.SaveAssets();
+            Debug.Log($"[Release] Versión {v} → {n}");
+        }
+
+        // ---------------------------------------------------------------- build
+        [MenuItem("Tools/Release/Compilar Windows (.exe + zip para GitHub)", priority = 120)]
+        public static void BuildWindows()
+        {
+            var ver = GameUpdater.Parse(PlayerSettings.bundleVersion);
+            if (ver == null) { EditorUtility.DisplayDialog("Versión no válida", $"La versión \"{PlayerSettings.bundleVersion}\" no es del tipo 1.2.3.", "OK"); return; }
+            PlayerSettings.bundleVersion = ver.ToString();          // normalise "1.0" → "1.0.0"
+            PlayerSettings.productName = ProductName;               // window title + where saves live: must never change between versions
+
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }
+
+            string folder = GameFolder;                              // G:\Juegos\ERYNDOR\ERYNDOR.exe (always the latest build)
+            Directory.CreateDirectory(BuildsRoot);
+            string zip = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.AssetSuffix}");
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+            ApplyIcon();
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = Path.Combine(folder, ExeName + ".exe"),
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None,
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                EditorUtility.DisplayDialog("Compilación fallida", $"Resultado: {report.summary.result}. Revisa la consola.", "OK");
+                return;
+            }
+
+            Zip(folder, zip);
+            long mb = new FileInfo(zip).Length / (1024 * 1024);
+            Debug.Log($"[Release] Listo: {Path.GetFullPath(folder)}\\{ExeName}.exe  ·  zip: {Path.GetFullPath(zip)} ({mb} MB)");
+            EditorUtility.DisplayDialog("Versión compilada",
+                $"v{ver} lista.\n\nSube este archivo a una nueva Release de GitHub con la etiqueta  v{ver}:\n\n{Path.GetFullPath(zip)}", "Abrir carpeta");
+            EditorUtility.RevealInFinder(zip);
+        }
+
+        public const string IconPath = "Assets/Game/Icon/GameIcon.png";
+
+        /// <summary>Uses Assets/Game/Icon/GameIcon.png as the default icon (the .exe, the window and the taskbar).</summary>
+        static void ApplyIcon()
+        {
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (tex == null) { Debug.LogWarning($"[Release] No se encontró el icono {IconPath}; el .exe usará el de Unity."); return; }
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { tex }, IconKind.Any);
+        }
+
+        /// <summary>Zips the build folder's contents (no top folder), leaving out Unity's do-not-ship folders.</summary>
+        static void Zip(string folder, string zip)
+        {
+            if (File.Exists(zip)) File.Delete(zip);
+            string root = Path.GetFullPath(folder);
+            using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+                foreach (var file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    string rel = file.Substring(root.Length + 1).Replace('\\', '/');
+                    if (rel.Contains("_DoNotShip") || rel.Contains("_ButDontShipItWithYourGame")) continue;
+                    archive.CreateEntryFromFile(file, rel, System.IO.Compression.CompressionLevel.Optimal);
+                }
+        }
+    }
+}

@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SRC = os.path.join(ROOT, 'Catacumbas')
+SRC = os.path.join(ROOT, 'SourceArt', 'Catacumbas')
 OUT = os.path.join(ROOT, 'Assets', 'Art', 'World', 'Catacombs')
 MAPDIR = os.path.join(ROOT, 'Assets', 'Art', 'World', 'Maps', 'Dungeon_Catacumbas')
 LEVEL = os.path.join(ROOT, 'Assets', 'Game', 'Levels', 'Dungeon_Catacumbas.txt')

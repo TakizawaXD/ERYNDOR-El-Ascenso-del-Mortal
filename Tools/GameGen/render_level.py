@@ -26,7 +26,7 @@ def parse(path):
     return lines[t0 + 1:e0], lines[e0 + 1:end]
 
 
-WOODS = Image.open(os.path.join(os.path.dirname(__file__), '..', '..', 'pixel_16_woods v2 free', 'free_pixel_16_woods.png')).convert('RGBA')
+WOODS = Image.open(os.path.join(os.path.dirname(__file__), '..', '..', 'SourceArt', 'pixel_16_woods v2 free', 'free_pixel_16_woods.png')).convert('RGBA')
 W = {'T': WOODS.crop((275, 10, 334, 80)), 't': WOODS.crop((275, 92, 303, 128)), 'i': WOODS.crop((308, 97, 333, 128)),
      'r': WOODS.crop((224, 36, 240, 48)), 'g': WOODS.crop((225, 52, 239, 64)), 'M': WOODS.crop((228, 70, 238, 79)),
      'Z': WOODS.crop((231, 80, 250, 96))}

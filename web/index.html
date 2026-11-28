@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ERYNDOR: El Ascenso del Mortal · Action-RPG en pixel art</title>
+  <meta name="description" content="Action-RPG de mundo abierto en pixel art. Elige uno de diez héroes, recorre diez biomas, tres ciudades y trece mazmorras, y rompe el Sello de Drakmor. Gratis para Windows.">
+  <meta name="theme-color" content="#0b0820">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="canonical" href="https://eryndor-mu.vercel.app/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_ES">
+  <meta property="og:site_name" content="ERYNDOR">
+  <meta property="og:title" content="ERYNDOR: El Ascenso del Mortal">
+  <meta property="og:description" content="Action-RPG de mundo abierto en pixel art. Diez héroes, diez biomas, cinco jefes. Gratis para Windows.">
+  <meta property="og:url" content="https://eryndor-mu.vercel.app/">
+  <meta property="og:image" content="https://eryndor-mu.vercel.app/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="preload" href="assets/fonts/eryndor-pixel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/img/title.webp" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="assets/css/main.css?v=6">
+  <script src="assets/js/main.js?v=5" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "ERYNDOR: El Ascenso del Mortal",
+    "description": "Action-RPG de mundo abierto en pixel art con vista superior.",
+    "genre": ["Action RPG", "Mundo abierto"],
+    "gamePlatform": "Windows",
+    "operatingSystem": "Windows 10, Windows 11",
+    "applicationCategory": "Game",
+    "inLanguage": "es",
+    "author": { "@type": "Person", "name": "AndresTaki" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "image": "https://eryndor-mu.vercel.app/og.jpg"
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#contenido">Saltar al contenido</a>
+  <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+
+  <!-- ============================================================ navegación -->
+  <header class="nav" id="nav">
+    <div class="nav__inner">
+      <a class="nav__brand" href="#inicio" aria-label="ERYNDOR, inicio">
+        <img src="icon-32.png" width="32" height="32" alt="">
+        <span>ERYNDOR</span>
+      </a>
+      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Abrir menú">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav__links" id="nav-links" aria-label="Secciones">
+        <a href="#cronica">Crónica</a>
+        <a href="#mundo">El mundo</a>
+        <a href="#heroes">Héroes</a>
+        <a href="#jefes">Jefes</a>
+        <a href="#galeria">Galería</a>
+        <a href="#descargar" class="nav__cta">Descargar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <!-- ============================================================ pantalla de título -->
+    <section class="title-screen" id="inicio" data-music="menu" aria-label="Portada">
+      <div class="title-screen__backdrop" aria-hidden="true"></div>
+      <div class="title-screen__stage">
+        <div class="title-screen__art" aria-hidden="true">
+          <img src="assets/img/title.webp" width="1672" height="941" alt="">
+          <svg class="runes" viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r="92" />
+            <circle cx="100" cy="100" r="78" class="runes__inner" />
+            <path class="runes__marks" d="M100 4v10M100 186v10M4 100h10M186 100h10M32 32l7 7M161 161l7 7M32 168l7-7M161 39l7-7"/>
+          </svg>
+        </div>
+        <h1 class="visually-hidden">ERYNDOR: El Ascenso del Mortal</h1>
+        <nav class="title-menu" aria-label="Menú principal">
+          <ul role="list">
+            <li><a href="#descargar" class="is-selected">Descargar</a></li>
+            <li><a href="#cronica">Nueva partida</a></li>
+            <li><a href="#heroes">Elegir héroe</a></li>
+            <li><a href="#jefes">Los jefes</a></li>
+          </ul>
+          <p class="title-menu__meta"><span data-release-version>Windows</span> · Gratis</p>
+        </nav>
+      </div>
+      <p class="title-screen__hint" aria-hidden="true"><span class="blink">▼</span> Usa ↑ ↓ y Enter, o el ratón</p>
+      <div class="title-screen__mobile">
+        <a class="btn btn--gold btn--lg" href="#descargar">
+          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M7 1h2v8h2v-2h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V7h2v2h2zM2 13h12v2H2z"/></svg>
+          <span>Descargar para Windows</span>
+        </a>
+        <p class="title-menu__meta"><span data-release-version>Windows</span> · Gratis</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ crónica -->
+    <section class="section chronicle" id="cronica" data-music="menu" aria-labelledby="chronicle-title">
+      <div class="container narrow">
+        <header class="section__head">
+          <p class="eyebrow">Capítulo I</p>
+          <h2 id="chronicle-title" class="title">El Señor Demonio ha corrompido el reino</h2>
+        </header>
+        <div class="dialog" data-typewriter>
+          <p class="dialog__name">Sabio Ilmaro</p>
+          <p class="dialog__text" data-typewriter-text>Escucha, viajero. El Sello de Drakmor se debilita y la oscuridad se extiende por Eryndor. Elige a tu héroe, dale un nombre y parte desde la Aldea del Valle. Derrota a Gorgrak el Caudillo y a la Madre de Sangre en sus guaridas: solo entonces caerá el sello. En lo alto del Monte Ceniza te espera el Señor Demonio.</p>
+          <p class="dialog__next" aria-hidden="true">E / ENTER ▼</p>
+        </div>
+        <ul class="hud" aria-label="El juego en cifras">
+          <li><b data-count="10">10</b><span>biomas</span></li>
+          <li><b data-count="3">3</b><span>ciudades</span></li>
+          <li><b data-count="13">13</b><span>mazmorras</span></li>
+          <li><b data-count="10">10</b><span>héroes</span></li>
+          <li><b data-count="1719">1719</b><span>enemigos</span></li>
+          <li><b data-count="350">350</b><span>cofres</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================ características -->
+    <section class="section features" data-music="menu" aria-labelledby="features-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">Qué te espera</p>
+          <h2 id="features-title" class="title">Explora, lucha y sobrevive</h2>
+        </header>
+        <div class="features__grid">
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">✦</span><h3>Un continente sin cortes</h3><p>1200 × 480 casillas de praderas, bosques, pantanos, nieve, desierto y lava. Entras a las ciudades caminando y bajas a las cuevas por su escalera.</p></article>
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">⚔</span><h3>Combate con peso</h3><p>Combos, golpes cargados, voltereta con invulnerabilidad, escudo y parry en el momento justo. Cada arma tiene su ritmo.</p></article>
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">⌂</span><h3>Ciudades vivas</h3><p>Dieciocho casas que se pueden visitar y vecinos con rutina propia que recuerdan lo que les dices y te ofrecen encargos.</p></article>
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">☾</span><h3>Día, noche y clima</h3><p>De noche salen los hombres lobo y los espectros. Lluvia, nieve, tormentas de arena y ceniza cambian cada región.</p></article>
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">☠</span><h3>Trece mazmorras</h3><p>Catacumbas, criptas, minas y grutas, con su luz de antorchas, sus cofres y un guardián ante el tesoro.</p></article>
+          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">↻</span><h3>Siempre al día</h3><p>El juego comprueba al abrirse si hay una versión nueva y se actualiza solo. Tus partidas se conservan.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ el mundo -->
+    <section class="section world" id="mundo" data-music="world" aria-labelledby="world-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">El reino de Eryndor</p>
+          <h2 id="world-title" class="title">Diez tierras, un solo mapa</h2>
+          <p class="section__sub">Toca los lugares marcados para conocerlos.</p>
+        </header>
+        <figure class="map reveal">
+          <div class="map__view">
+            <img src="assets/img/mapa-mundo.webp" width="1400" height="933" loading="lazy" decoding="async"
+                 alt="Mapa del continente de Eryndor con sus diez regiones, sus tres ciudades y el Monte Ceniza.">
+            <button type="button" class="pin" data-x="15.1" data-y="31.9" data-pin="Ciudadela de Valtherion" data-text="Capital del reino: herrería real, cuartel, biblioteca del sabio y capilla." aria-label="Ciudadela de Valtherion"></button>
+            <button type="button" class="pin" data-x="26" data-y="50" data-pin="Aldea del Valle" data-text="Aquí empieza todo: la herrería de Bruna, la posada, la herbolaria y los molinos." aria-label="Aldea del Valle"></button>
+            <button type="button" class="pin" data-x="69.9" data-y="91.3" data-pin="Puerto de las Ruinas" data-text="La posada del Jabalí, el mercader de ultramar, los muelles y sus barcos." aria-label="Puerto de las Ruinas"></button>
+            <button type="button" class="pin pin--danger" data-x="79.9" data-y="26.7" data-pin="Monte Ceniza" data-text="La morada del Señor Demonio, sellada hasta que caigan dos guardianes." aria-label="Monte Ceniza"></button>
+            <div class="map__tip" role="status" aria-live="polite"><b></b><span></span></div>
+          </div>
+        </figure>
+        <ul class="biomes">
+          <li class="reveal" data-c="#7bd36b"><i></i><b>Valles de Valtherion</b><span>Praderas y granjas · lluvia</span></li>
+          <li class="reveal" data-c="#2f8f4e"><i></i><b>Bosque Eterno de Eldoria</b><span>El Gran Árbol y el lago · lluvia</span></li>
+          <li class="reveal" data-c="#e8d48a"><i></i><b>Aurelith, la Ciudad Sagrada</b><span>Templos en ruinas · lluvia</span></li>
+          <li class="reveal" data-c="#8d55a3"><i></i><b>Noxheim, Tierras de Sombras</b><span>Pantanos y cementerios · lluvia</span></li>
+          <li class="reveal" data-c="#dfe7ef"><i></i><b>Tierras Heladas de Valgrimm</b><span>Picos y castillo helado · nieve</span></li>
+          <li class="reveal" data-c="#d07a52"><i></i><b>Desierto de los Antiguos</b><span>Dunas y obeliscos · arena</span></li>
+          <li class="reveal" data-c="#ff7a2e"><i></i><b>Drakmor, Tierras de Fuego</b><span>Ríos de lava · ceniza</span></li>
+          <li class="reveal" data-c="#7a3d94"><i></i><b>La Torre Prohibida</b><span>Tierra corrupta · ascuas</span></li>
+          <li class="reveal" data-c="#c9c3d6"><i></i><b>Reino de Valtherion</b><span>La Ciudadela · lluvia</span></li>
+          <li class="reveal" data-c="#8aa7b8"><i></i><b>Ruinas Eternas</b><span>La costa y su faro · lluvia</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============================================================ héroes -->
+    <section class="section heroes" id="heroes" data-music="world" aria-labelledby="heroes-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">Elige tu camino</p>
+          <h2 id="heroes-title" class="title">Diez héroes</h2>
+          <p class="section__sub">Cada uno con sus atributos, su arma y un talento propio. Usa ← → o pulsa un retrato.</p>
+        </header>
+        <div class="picker">
+          <div class="picker__stage panel" id="hero-panel" role="tabpanel" aria-live="polite">
+            <div class="picker__floor">
+              <span class="hero-sprite" data-hero-sprite role="img" aria-label=""></span>
+              <button type="button" class="btn btn--ghost picker__attack" data-hero-attack><span aria-hidden="true">⚔</span> Atacar</button>
+            </div>
+            <div class="picker__info">
+              <p class="picker__kicker" data-hero-weapon></p>
+              <h3 class="picker__name" data-hero-name></h3>
+              <p class="picker__perk" data-hero-perk></p>
+              <p class="picker__desc" data-hero-desc></p>
+              <dl class="stats" data-hero-stats></dl>
+            </div>
+          </div>
+          <div class="picker__roster" role="tablist" aria-label="Héroes" data-hero-roster></div>
+        </div>
+        <noscript><p class="center">Activa JavaScript para ver a los diez héroes en acción.</p></noscript>
+      </div>
+    </section>
+
+    <!-- ============================================================ jefes -->
+    <section class="section bosses" id="jefes" data-music="boss" aria-labelledby="bosses-title">
+      <div class="bosses__glow" aria-hidden="true"></div>
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">Los que custodian el sello</p>
+          <h2 id="bosses-title" class="title">Cinco jefes</h2>
+          <p class="section__sub">Cada jefe pelea en su guarida con tres fases: al perder vida estrena ataques y te da menos respiro.</p>
+        </header>
+        <div class="arena">
+          <div class="arena__stage panel" id="boss-panel" role="tabpanel" aria-live="polite">
+            <div class="arena__boss"><span class="boss-sprite" data-boss-sprite role="img" aria-label=""></span></div>
+            <div class="arena__info">
+              <p class="arena__lair" data-boss-lair></p>
+              <h3 class="arena__name" data-boss-name></h3>
+              <div class="bossbar" aria-hidden="true"><span class="bossbar__fill" data-boss-bar></span><i class="bossbar__p1"></i><i class="bossbar__p2"></i></div>
+              <dl class="arena__stats">
+                <div><dt>Vida</dt><dd data-boss-hp></dd></div>
+                <div><dt>Daño</dt><dd data-boss-dmg></dd></div>
+                <div><dt>Fases</dt><dd>3</dd></div>
+              </dl>
+              <p class="arena__attacks" data-boss-attacks></p>
+            </div>
+          </div>
+          <div class="arena__roster" role="tablist" aria-label="Jefes" data-boss-roster></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ galería -->
+    <section class="section gallery" id="galeria" data-music="camp" aria-labelledby="gallery-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">Capturas del juego</p>
+          <h2 id="gallery-title" class="title">Galería</h2>
+        </header>
+        <ul class="shots">
+          <li class="shots__wide reveal"><button type="button" class="shot" data-full="assets/img/shot-guardian.webp"><img src="assets/img/shot-guardian-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La puerta norte de la aldea: un guardián ha caído y el Sello del Monte Ceniza se debilita"><span>Un guardián ha caído</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-ciudadela.webp"><img src="assets/img/shot-ciudadela-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La puerta sur de la Ciudadela de Valtherion, con sus torres azules"><span>Ciudadela de Valtherion</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-noche.webp"><img src="assets/img/shot-noche-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La aldea de noche, iluminada por faroles"><span>La noche en la aldea</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-aldea.webp"><img src="assets/img/shot-aldea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La plaza de la Aldea del Valle con su campamento y su hoguera"><span>Aldea del Valle</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-puerto.webp"><img src="assets/img/shot-puerto-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Los muelles del Puerto de las Ruinas"><span>Puerto de las Ruinas</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-posada.webp"><img src="assets/img/shot-posada-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El interior de la posada"><span>La posada</span></button></li>
+          <li class="shots__wide reveal"><button type="button" class="shot" data-full="assets/img/shot-demonio.webp"><img src="assets/img/shot-demonio-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La entrada al Monte Ceniza, morada del Señor Demonio"><span>Monte Ceniza</span></button></li>
+          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-mapa.webp"><img src="assets/img/shot-mapa-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El mapa del mundo dentro del juego"><span>El mapa del mundo</span></button></li>
+        </ul>
+      </div>
+      <dialog class="lightbox" id="lightbox" aria-label="Captura ampliada">
+        <img alt="">
+        <p class="lightbox__caption"></p>
+        <button type="button" class="lightbox__nav lightbox__nav--prev" data-lb="-1" aria-label="Captura anterior">◀</button>
+        <button type="button" class="lightbox__nav lightbox__nav--next" data-lb="1" aria-label="Captura siguiente">▶</button>
+        <form method="dialog"><button class="lightbox__close" aria-label="Cerrar">×</button></form>
+      </dialog>
+    </section>
+
+    <!-- ============================================================ descargar: la hoguera -->
+    <section class="section download" id="descargar" data-music="camp" aria-labelledby="download-title">
+      <div class="container">
+        <div class="campfire" aria-hidden="true">
+          <span class="prop prop--torch"></span>
+          <span class="prop prop--bonfire"></span>
+          <span class="prop prop--torch"></span>
+        </div>
+        <header class="section__head">
+          <p class="eyebrow">Descansa junto a la hoguera</p>
+          <h2 id="download-title" class="title">Empieza tu aventura</h2>
+        </header>
+        <div class="download__card panel">
+          <div class="download__main">
+            <p class="download__status" data-release-status aria-live="polite">Buscando la última versión…</p>
+            <a class="btn btn--gold btn--xl" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases/latest" data-download-main rel="noopener">
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20"><path d="M7 1h2v8h2v-2h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V7h2v2h2zM2 13h12v2H2z"/></svg>
+              <span data-download-label>Descargar para Windows</span>
+            </a>
+            <p class="download__meta" data-release-meta>Windows 10 y 11 · 64 bits · Gratis</p>
+            <a class="download__all" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases" rel="noopener">Todas las versiones y novedades</a>
+          </div>
+          <ol class="steps">
+            <li><b>Descomprime</b> el .zip en una carpeta tuya, por ejemplo <code>C:\Juegos\ERYNDOR</code> (no dentro de «Archivos de programa»).</li>
+            <li><b>Abre</b> <code>ERYNDOR.exe</code>. Si Windows muestra «Windows protegió su PC», pulsa <em>Más información</em> y luego <em>Ejecutar de todas formas</em>: el juego aún no tiene firma digital.</li>
+            <li><b>Juega.</b> Cuando salga una versión nueva, el juego te avisará al abrirlo y se actualizará solo.</li>
+          </ol>
+        </div>
+
+        <div class="extras">
+          <details class="panel extras__item">
+            <summary>Requisitos del sistema</summary>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th scope="col"></th><th scope="col">Mínimo</th><th scope="col">Recomendado</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Sistema</th><td>Windows 10 de 64 bits</td><td>Windows 11 de 64 bits</td></tr>
+                  <tr><th scope="row">Procesador</th><td>4 núcleos a 2,5 GHz (Core i5 4.ª gen. / Ryzen 3 1200)</td><td>6 núcleos a 3,0 GHz (Core i5-8400 / Ryzen 5 2600)</td></tr>
+                  <tr><th scope="row">Memoria</th><td>8 GB</td><td>16 GB</td></tr>
+                  <tr><th scope="row">Gráficos</th><td>DirectX 11, 2 GB (GTX 750 Ti / RX 460)</td><td>DirectX 12, 4 GB (GTX 1060 / RX 580)</td></tr>
+                  <tr><th scope="row">Espacio</th><td>2 GB</td><td>2 GB en SSD</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <details class="panel extras__item">
+            <summary>Controles</summary>
+            <ul class="keys">
+              <li><kbd>WASD</kbd><span>Moverse</span></li>
+              <li><kbd>Shift</kbd><span>Correr</span></li>
+              <li><kbd>J</kbd><span>Ataque ligero</span></li>
+              <li><kbd>K</kbd><span>Golpe fuerte</span></li>
+              <li><kbd>Espacio</kbd><span>Voltereta</span></li>
+              <li><kbd>Ctrl</kbd><kbd>F</kbd><span>Bloquear y parry</span></li>
+              <li><kbd>E</kbd><span>Interactuar</span></li>
+              <li><kbd>Q</kbd><kbd>R</kbd><span>Usar y cambiar objeto</span></li>
+              <li><kbd>I</kbd><kbd>C</kbd><span>Bolsa y ficha</span></li>
+              <li><kbd>M</kbd><span>Mapa y diario</span></li>
+            </ul>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============================================================ pie -->
+  <footer class="footer">
+    <div class="container footer__inner">
+      <div>
+        <p class="footer__brand">ERYNDOR</p>
+        <p>El Ascenso del Mortal · Creado por AndresTaki</p>
+      </div>
+      <p class="footer__credits">
+        Personajes base: Tiny RPG Character Asset Packs · Bosque: pixel_16 woods · Granja: Cute Fantasy · Catacumbas: Szadi art.
+        Música, efectos y el resto del arte, hechos para el juego.
+      </p>
+      <p class="footer__legal">© <span data-year>2026</span> AndresTaki · <a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal" rel="noopener">Código en GitHub</a></p>
+    </div>
+  </footer>
+
+  <!-- ============================================================ sonido -->
+  <div class="sound" data-sound>
+    <button type="button" class="sound__btn" aria-pressed="false" data-sound-toggle>
+      <span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="sound__label" data-sound-label>Activar música</span>
+    </button>
+    <label class="sound__vol"><span class="visually-hidden">Volumen</span><input type="range" min="0" max="100" value="55" data-sound-volume></label>
+  </div>
+  <p class="toast" data-toast role="status" aria-live="polite"></p>
+</body>
+</html>
