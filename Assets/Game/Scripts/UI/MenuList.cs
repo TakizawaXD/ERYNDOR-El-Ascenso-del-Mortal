@@ -21,6 +21,12 @@ namespace WoodsGame
 
         public int Index => _index;
         public int Count => _items.Count;
+        /// <summary>Called with the new index whenever the selection moves (cards and previews follow it).</summary>
+        public Action<int> Changed;
+        /// <summary>The label of an item (cards are built inside it so the mouse still hits the item).</summary>
+        public Text Item(int i) => _items[i];
+        /// <summary>Items without the "· ·" marks (when cards show the selection instead).</summary>
+        public bool plain;
 
         /// <summary>Changes the texts in place (keeps the selection and accepts the next key press right away).</summary>
         public void SetLabels(string[] labels)
@@ -29,15 +35,15 @@ namespace WoodsGame
             Select(_index);
         }
 
-        public static MenuList Create(Transform parent, string[] labels, Action[] actions, Vector2 pos, Color normal, Color selected, float spacing = 12f)
+        public static MenuList Create(Transform parent, string[] labels, Action[] actions, Vector2 pos, Color normal, Color selected, float spacing = 12f, float width = 140f)
         {
-            var rt = UIRoot.Rect(parent, "Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(140, labels.Length * spacing));
+            var rt = UIRoot.Rect(parent, "Menu", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(width, labels.Length * spacing));
             var m = rt.gameObject.AddComponent<MenuList>();
             m._actions = actions; m._normal = normal; m._selected = selected;
             for (int i = 0; i < labels.Length; i++)
             {
                 var t = UIRoot.Label(rt, labels[i], new Vector2(0.5f, 1), new Vector2(0, -i * spacing), TextAnchor.UpperCenter, normal);
-                t.rectTransform.sizeDelta = new Vector2(140, spacing);
+                t.rectTransform.sizeDelta = new Vector2(width, spacing);
                 t.raycastTarget = true;
                 int k = i;
                 var trig = t.gameObject.AddComponent<EventTrigger>();
@@ -66,9 +72,10 @@ namespace WoodsGame
             for (int k = 0; k < _items.Count; k++)
             {
                 bool s = k == _index;
-                _items[k].text = s ? "· " + _labels[k] + " ·" : _labels[k];
+                _items[k].text = s && !plain ? "· " + _labels[k] + " ·" : _labels[k];
                 _items[k].color = s ? _selected : _normal;
             }
+            Changed?.Invoke(_index);
         }
 
         public void Confirm()

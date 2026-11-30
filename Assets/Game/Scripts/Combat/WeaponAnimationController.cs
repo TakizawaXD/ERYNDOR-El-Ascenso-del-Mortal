@@ -65,9 +65,10 @@ namespace WoodsGame
                 _cache[key] = ov;
             }
             else HasSet = lib != null && lib.Controller(set) != null;
+            float side = Animator.runtimeAnimatorController != null && Animator.GetFloat("MoveX") < 0f ? -1f : 1f;
             Animator.runtimeAnimatorController = ov;
             // a new controller restarts the Animator: give it the facing back at once (no one-frame pose pop)
-            Animator.SetFloat("MoveX", facing.x); Animator.SetFloat("MoveY", facing.y);
+            Animator.SetFloat("MoveX", Combat.AnimX(facing, side)); Animator.SetFloat("MoveY", facing.y);
             Animator.Update(0f);
         }
 

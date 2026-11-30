@@ -15,8 +15,14 @@ import json, math, os, sys
 from PIL import Image, ImageChops, ImageEnhance, ImageFilter
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'Assets', 'Art', 'Characters'))
-CELL = 64
-FOOT = int(round(CELL * (1 - 0.1875)))        # pixel row of the feet (pivot 0.1875 from the bottom)
+CELL = 64                                     # set per hero from its manifest (use_cell): 64, 80, 96 or 112
+FOOT = int(round(CELL * (1 - 0.1875)))        # pixel row of the feet (12 px above the bottom of the cell)
+
+
+def use_cell(meta):
+    global CELL, FOOT
+    CELL = int(meta.get('cell', 64))
+    FOOT = CELL - int(round(CELL * float(meta.get('pivot', [0.5, 12 / CELL])[1])))
 
 
 # ---------------------------------------------------------------------- frames in / out
@@ -25,6 +31,7 @@ class Hero:
         self.name = name
         self.meta = json.load(open(os.path.join(ROOT, name, f'{name}_animations.json'), encoding='utf-8'))
         self.clips = {(c['name'], c['dir']): c for c in self.meta['clips']}
+        use_cell(self.meta)
 
     def frames(self, clip, d):
         """frames of a clip in a direction; Left/Right fall back to the mirrored other side, Up/Down to Right"""
@@ -107,7 +114,7 @@ def waist_water(f, phase):
 def zzz(f, t):
     """sleeping: a little z floats up and fades"""
     o = f.copy(); px = o.load()
-    zx, zy = 40 + t, 18 - t * 2
+    zx, zy = 40 + t + (CELL - 64) // 2, 18 - t * 2 + (CELL - 64)
     for (dx, dy) in [(0, 0), (1, 0), (2, 0), (1, 1), (0, 2), (1, 2), (2, 2)]:
         x, y = zx + dx, zy + dy
         if 0 <= x < CELL and 0 <= y < CELL: px[x, y] = (230, 236, 255, 220 - t * 40)
@@ -234,10 +241,13 @@ def preview(names, out):
             fr = h.frames(clip, 'Right')
             if fr: strip.append(fr[len(fr) // 2])
         rows.append(strip)
-    W = max(len(r) for r in rows) * CELL
-    sheet = Image.new('RGBA', (W, CELL * len(rows)), (58, 92, 64, 255))
+    W = max(len(r) for r in rows) * 64
+    sheet = Image.new('RGBA', (W, 64 * len(rows)), (58, 92, 64, 255))
     for j, r in enumerate(rows):
-        for i, f in enumerate(r): sheet.alpha_composite(f, (i * CELL, j * CELL))
+        for i, f in enumerate(r):
+            c = f.size[0]
+            f = f.crop(((c - 64) // 2, c - 64, (c - 64) // 2 + 64, c))      # the central 64 px, feet aligned
+            sheet.alpha_composite(f, (i * 64, j * 64))
     sheet.resize((sheet.width * 2, sheet.height * 2), Image.NEAREST).save(out)
 
 

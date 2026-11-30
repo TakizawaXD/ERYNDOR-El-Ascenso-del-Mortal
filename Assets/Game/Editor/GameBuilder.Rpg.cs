@@ -39,6 +39,8 @@ namespace WoodsGame.EditorTools
             if (a.flatPanel) { a.panel = a.flatPanel; a.dialog = a.flatPanel; }
             if (a.flatSlot) { a.slot = a.flatSlot; a.slotSelected = a.flatSlotSelected; }
             if (a.itemIcons.Length < ItemDB.All.Length) Debug.LogError("[GameBuilder] item icons missing");
+            HudAssets.Assign(a);                        // HUD frame + bar fills (HudAssets.cs)
+            HellAssets.Assign(a);                       // Hell dimension + building sprites (HellAssets.cs)
 
             // regional enemies (the three base types were made in BuildAssetsAndPrefabs; here their AI + all the variants)
             var list = new List<GameObject>();
@@ -117,6 +119,8 @@ namespace WoodsGame.EditorTools
             });
             list.Add(SummonerPrefab());                                   // El Invocador (GameBuilder.Camps.cs)
             list.AddRange(RosterEnemyPrefabs());                          // new roster monsters (GameBuilder.Roster.cs)
+            var inferno = LichInfernoPrefab();                            // the infernal lich, placed in Hell at runtime
+            if (inferno != null) list.Add(inferno);
             a.enemyPrefabs = list.ToArray();
             // crafting, camps, summoning
             a.matIcons = Sheet(UI + "Icons/ui_materials_16x16.png");
@@ -144,7 +148,7 @@ namespace WoodsGame.EditorTools
             {
                 case 'o': return region == 'e' ? "OrcFrost" : region == 'f' ? "OrcDesert" : region == 'j' ? "OrcCorsair" : region == 'h' ? "OrcBerserker" : "Orc";
                 case 'b': return region == 'c' || region == 'a' ? "BloodToxic" : region == 'g' ? "BloodMagma" : "BloodMonster";
-                default: return region == 'g' || region == 'f' ? "DemonAsh" : "Demon";
+                default: return region == 'g' || region == 'f' ? "FlameSkull" : "KnightFallen";      // no demons on Earth: they live in Hell
             }
         }
 
@@ -187,6 +191,7 @@ namespace WoodsGame.EditorTools
         {
             { "casa", "CASA" }, { "cabana", "CABAÑA" }, { "posada", "POSADA DEL JABALÍ" }, { "herreria", "HERRERÍA" },
             { "cuartel", "CUARTEL DEL REY" }, { "capilla", "CAPILLA" }, { "biblioteca", "BIBLIOTECA DEL SABIO" },
+            { "molino", "MOLINO" }, { "faro", "FARO" }, { "torre", "TORRE DE VIGÍA" },
         };
 
         static readonly string[] Lore =
@@ -224,8 +229,11 @@ namespace WoodsGame.EditorTools
             var built = new Dictionary<Vector2Int, Interior>();
             foreach (var h in houses)
             {
-                string key = (templates ?? HouseTemplates).TryGetValue(new Vector2Int(h.x, h.row), out var k) ? k : h.c == '8' ? "cabana" : "casa";
-                if (!rooms.TryGetValue(key, out var t)) { Debug.LogWarning("[GameBuilder] no interior template " + key); continue; }
+                string key = (templates ?? HouseTemplates).TryGetValue(new Vector2Int(h.x, h.row), out var k) ? k
+                           : h.c == '8' ? "cabana" : h.c == 'J' ? "molino" : h.c == 'j' ? "faro" : h.c == '0' ? "torre" : "casa";
+                // mills, the lighthouse and the watchtowers borrow a layout but keep their own name (townsfolk homes never land in them)
+                string layout = key == "molino" || key == "faro" ? "cabana" : key == "torre" ? "cuartel" : key;
+                if (!rooms.TryGetValue(layout, out var t)) { Debug.LogWarning("[GameBuilder] no interior template " + layout); continue; }
                 float X0 = baseX + (i % 4) * 34, Y0 = 20 + (i / 4) * 26;
                 i++;
                 var room = new GameObject($"Interior_{key}_{h.x}_{h.row}").transform; room.SetParent(root);
@@ -237,7 +245,7 @@ namespace WoodsGame.EditorTools
                 // backdrop + painted shell
                 var bd = Deco(room, "Backdrop", DayNightLighting_White(), new Vector3(X0 + t.w / 2f, Y0 + t.h / 2f, 0), default, 0, -150);
                 bd.transform.localScale = new Vector3(t.w + 26, t.h + 26, 1); bd.GetComponent<SpriteRenderer>().color = new Color32(0x0c, 0x0a, 0x14, 0xff);
-                Deco(room, "Room", One(INT + $"room_{key}.png"), new Vector3(X0 + t.w / 2f, Y0 + t.h / 2f, 0), default, 0, -100);
+                Deco(room, "Room", One(INT + $"room_{layout}.png"), new Vector3(X0 + t.w / 2f, Y0 + t.h / 2f, 0), default, 0, -100);
 
                 // walls: merged horizontal runs of solid tiles
                 for (int gy = 0; gy < t.h; gy++)
@@ -276,8 +284,11 @@ namespace WoodsGame.EditorTools
                 door.transform.position = h.foot + new Vector3(0, 0.35f, 0);
                 var hd = door.AddComponent<HouseDoor>(); hd.interior = info; hd.promptHeight = 1.6f;
                 // warm windows at night
-                LightGlow.Attach(h.house.transform, new Vector2(-1.3f, 1.5f), 1.6f, new Color(1f, 0.75f, 0.35f), 0.6f);
-                LightGlow.Attach(h.house.transform, new Vector2(1.3f, 1.5f), 1.6f, new Color(1f, 0.75f, 0.35f), 0.6f);
+                if ("678".IndexOf(h.c) >= 0)
+                {
+                    LightGlow.Attach(h.house.transform, new Vector2(-1.3f, 1.5f), 1.6f, new Color(1f, 0.75f, 0.35f), 0.6f);
+                    LightGlow.Attach(h.house.transform, new Vector2(1.3f, 1.5f), 1.6f, new Color(1f, 0.75f, 0.35f), 0.6f);
+                }
             }
             return built;
         }

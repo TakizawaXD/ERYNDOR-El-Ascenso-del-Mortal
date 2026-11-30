@@ -1,193 +1,428 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>Minimal RPG HUD on the 320x180 canvas. No frames: thin bars and shadowed text that float over the world.
-    ///  top-left   class · level, life bar, stamina bar, experience bar (+ unspent points), coins / arrows / raised allies
-    ///  top-right  minimap (WorldUI) and below it the clock (sun/moon, day, hour) and threat level
-    ///  bottom     four small action slots: weapon (with its oil), heavy, bow (special arrows) and the quick item (Q, R to change)</summary>
+    /// <summary>Compact game HUD. It is laid out in a 640x360 space drawn at half the size of the game's 320x180 UI canvas,
+    /// so it takes a quarter of the screen the old one did and stays pixel-exact (x2 at 720p, x3 at 1080p).
+    /// Built from the game's own UI art (bar frame and fills, hearts, flat slots, item icons):
+    ///  top-left     heart + framed life bar with numbers and level, thin stamina bar, coins / arrows / raised allies
+    ///  top-right    minimap (WorldUI, same scale), then the day and hour with a small threat gauge, then the current goals
+    ///  bottom-left  four small action keys (J light, K heavy, L bow or magic, Q item) with their key names
+    ///  bottom       a thin experience line across the screen</summary>
     public class Hud : MonoBehaviour
     {
-        RectTransform _status, _clock, _bar;
-        Image _hpFill, _hpGhost, _xpFill, _phaseIcon, _weaponIcon, _heavyIcon, _bowIcon, _stFill, _quickIcon, _potIcon;
-        Text _name, _hp, _points, _coins, _arrows, _potions, _time, _threat, _bowCount, _potCount, _help;
-        float _blink, _ghost = 1f, _shownAt = -1f;
-        static readonly Color StCol = new Color32(0x7c, 0xd0, 0x5a, 0xff), StLow = new Color32(0xd8, 0xa8, 0x3a, 0xff);
+        public const float Scale = 0.5f;            // the HUD's 640x360 space drawn on the 320x180 canvas
 
-        static readonly Color HpCol = new Color32(0xe0, 0x3a, 0x4a, 0xff), XpCol = new Color32(0xff, 0xc8, 0x5a, 0xff);
-        static readonly Color Track = new Color(0.04f, 0.03f, 0.07f, 0.65f), Dim = new Color(1f, 1f, 1f, 0.6f);
+        static readonly Color HpCol = new Color32(0xe0, 0x3a, 0x4a, 0xff), XpCol = new Color32(0x6a, 0xb8, 0xff, 0xff);
+        static readonly Color StCol = new Color32(0x7c, 0xd0, 0x5a, 0xff), StLow = new Color32(0xd8, 0xa8, 0x3a, 0xff);
+        static readonly Color ManaCol = new Color32(0x4a, 0x8c, 0xff, 0xff);
+        RectTransform _manaFrame, _manaFill;
+        static readonly Color Track = new Color(0.04f, 0.03f, 0.07f, 0.78f);
+        static readonly Color Dim = new Color32(0xa9, 0xa3, 0xb8, 0xff), Gold = new Color32(0xff, 0xc8, 0x5a, 0xff);
         static readonly Color NightCol = new Color32(0xa9, 0xc8, 0xff, 0xff);
-        const float BarW = 70;
+        static readonly Color[] ThreatRamp =
+        {
+            new Color32(0x3f, 0xb8, 0xb0, 0xff), new Color32(0x7c, 0xd0, 0x5a, 0xff), new Color32(0xf5, 0xd3, 0x4a, 0xff),
+            new Color32(0xf0, 0x8a, 0x3c, 0xff), new Color32(0xd8, 0x3a, 0x3a, 0xff),
+        };
+
+        const float HpW = 100, StW = 100, Seg = 5, Slot = 20, SlotGap = 3;
+
+        RectTransform _self, _status, _clock, _goals, _actions, _xpBar;
+        RectTransform _hpFill, _hpGhost, _stFill, _xpFill;
+        Image _heart, _hpFillImg, _stFillImg, _phaseIcon, _arrowIcon, _summonIcon, _weaponIcon, _heavyIcon, _bowIcon, _quickIcon;
+        Text _hp, _level, _coins, _arrows, _summons, _time, _bowCount, _quickCount, _help, _points;
+        readonly Image[] _threat = new Image[10];
+        readonly Image[] _goalMark = new Image[2];
+        readonly Text[] _goalText = new Text[2];
+        float _blink, _ghost = 1f, _shownAt = -1f;
 
         public static Hud Create(RectTransform parent)
         {
             var go = new GameObject("RpgHud", typeof(RectTransform));
             go.transform.SetParent(parent, false);
-            UIRoot.Stretch((RectTransform)go.transform);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.localScale = new Vector3(Scale, Scale, 1);
             var h = go.AddComponent<Hud>();
-            h.Build((RectTransform)go.transform);
+            h._self = rt;
+            h.FitToParent();
+            h.Build(rt);
             return h;
         }
 
+        /// <summary>Covers the parent at half scale (the canvas width changes with the window's aspect ratio).</summary>
+        void FitToParent()
+        {
+            var p = (RectTransform)_self.parent;
+            _self.sizeDelta = p.rect.size / Scale;
+            _self.anchoredPosition = Vector2.zero;
+        }
+
+        // ================================================================ build
         void Build(RectTransform root)
         {
             var a = GameAssets.I;
+
             // ---------------------------------------------------------- status (top-left)
-            _status = UIRoot.Rect(root, "Status", new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -5), new Vector2(110, 40));
-            _name = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(0, 0), TextAnchor.UpperLeft, UIRoot.Cream);
-            _hpGhost = Bar(_status, new Vector2(0, -12), 4, new Color(1f, 0.85f, 0.85f, 0.8f), out var hpTrack);
-            _hpFill = Fill(hpTrack, HpCol);
-            _hp = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(BarW + 4, -9), TextAnchor.UpperLeft, UIRoot.Cream);
-            _stFill = Bar(_status, new Vector2(0, -18), 3, StCol, out _);
-            _xpFill = Bar(_status, new Vector2(0, -23), 1, XpCol, out _);
-            _points = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(BarW + 4, -17), TextAnchor.UpperLeft, XpCol);
-            var row = UIRoot.Rect(_status, "Counters", new Vector2(0, 1), new Vector2(0, 1), new Vector2(-3, -25), new Vector2(120, 14));
-            _coins = Counter(row, a ? a.iconCoin : null, 0);
-            _arrows = Counter(row, a ? a.iconArrow : null, 38);
-            _potions = Counter(row, a ? a.iconSkull : null, 72);
-            _potIcon = row.GetChild(row.childCount - 2).GetComponent<Image>();
+            _status = UIRoot.Rect(root, "Status", new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -8), new Vector2(170, 40));
+            _heart = Icon(_status, a ? a.heartFull : null, new Vector2(0, 1), new Vector2(0, 0), 16);
+            var hpFrame = Framed(_status, "Life", new Vector2(19, -2), new Vector2(HpW + 4, 12), a ? a.barFrame : null);
+            _hpGhost = Inner(hpFrame, 2, null, new Color(1f, 0.88f, 0.85f, 0.85f), HpW);
+            _hpFillImg = Inner(hpFrame, 2, a ? a.barFillHP : null, HpCol, HpW).GetComponent<Image>();
+            _hpFill = _hpFillImg.rectTransform;
+            _hp = UIRoot.Label(hpFrame, "", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, UIRoot.Cream);   // centred in the bar (was +5: it stuck out above)
+            _level = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(HpW + 28, -1), TextAnchor.UpperLeft, Gold);
+            var stFrame = Framed(_status, "Stamina", new Vector2(19, -16), new Vector2(StW + 2, 4), null);
+            _stFillImg = Inner(stFrame, 1, a ? a.barFillStamina : null, StCol, StW).GetComponent<Image>();
+            _stFill = _stFillImg.rectTransform;
+            _manaFrame = Framed(_status, "Mana", new Vector2(19, -21), new Vector2(StW + 2, 4), null);         // Mago, Sacerdotisa
+            _manaFill = Inner(_manaFrame, 1, null, ManaCol, StW);
+            var row = UIRoot.Rect(_status, "Counters", new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -27), new Vector2(170, 14));
+            _coins = Counter(row, a ? a.iconCoin : null, 1, out _);
+            _arrows = Counter(row, a ? a.iconArrow : null, 46, out _arrowIcon);
+            _summons = Counter(row, a ? a.iconSkull : null, 86, out _summonIcon);
 
-            // ---------------------------------------------------------- clock (top-right, under the minimap)
-            _clock = UIRoot.Rect(root, "Clock", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -50), new Vector2(70, 22));
-            // a soft dark plate behind the clock: readable over snow, trees and sand alike
-            var plate = UIRoot.Img(_clock, null, false); plate.color = new Color(0.04f, 0.03f, 0.06f, 0.55f);
-            var pr = plate.rectTransform; pr.anchorMin = Vector2.zero; pr.anchorMax = Vector2.one; pr.offsetMin = new Vector2(-3, -1); pr.offsetMax = new Vector2(2, 1);
-            plate.raycastTarget = false;
-            _phaseIcon = UIRoot.Img(_clock, null, false); _phaseIcon.color = Color.white;
-            var ir = _phaseIcon.rectTransform; ir.anchorMin = ir.anchorMax = new Vector2(1, 1); ir.pivot = new Vector2(1, 1);
-            ir.sizeDelta = new Vector2(16, 16); ir.anchoredPosition = new Vector2(2, 2);
-            _time = UIRoot.Label(_clock, "", new Vector2(1, 1), new Vector2(-16, 0), TextAnchor.UpperRight, UIRoot.Cream);
-            _threat = UIRoot.Label(_clock, "", new Vector2(1, 1), new Vector2(-16, -9), TextAnchor.UpperRight, Dim);
+            // ---------------------------------------------------------- clock + threat + goals (top-right, under the minimap)
+            _clock = UIRoot.Rect(root, "Clock", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -74), new Vector2(120, 22));
+            _phaseIcon = Icon(_clock, null, new Vector2(1, 1), new Vector2(0, 1), 12);
+            _time = UIRoot.Label(_clock, "", new Vector2(1, 1), new Vector2(-15, 0), TextAnchor.UpperRight, UIRoot.Cream);
+            var gauge = UIRoot.Rect(_clock, "Threat", new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -13), new Vector2(10 * (Seg + 1) + 1, 5));
+            gauge.gameObject.AddComponent<Image>().color = Track;
+            for (int i = 0; i < 10; i++)
+            {
+                var seg = UIRoot.Img(gauge, null, false);
+                var r = seg.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 0.5f);
+                r.anchoredPosition = new Vector2(1 + i * (Seg + 1), 0); r.sizeDelta = new Vector2(Seg, 3);
+                _threat[i] = seg;
+            }
+            UIRoot.Label(gauge, "Amenaza", new Vector2(0, 0.5f), new Vector2(-4, 5), TextAnchor.MiddleRight, Dim);
 
-            // ---------------------------------------------------------- action bar (bottom centre)
-            // quick panel (bottom-left corner): one row per action - key, icon, count beside it (never on top of the icon)
-            _bar = UIRoot.Rect(root, "QuickPanel", new Vector2(0, 0), new Vector2(0, 0), new Vector2(5, 5), new Vector2(50, 40));
-            var qplate = UIRoot.Img(_bar, null, false); qplate.color = new Color(0.04f, 0.03f, 0.06f, 0.5f); qplate.raycastTarget = false;
-            var qr = qplate.rectTransform; qr.anchorMin = Vector2.zero; qr.anchorMax = Vector2.one; qr.offsetMin = new Vector2(-2, -2); qr.offsetMax = new Vector2(2, 2);
-            _weaponIcon = QuickRow(0, "J/K", out _);
-            _heavyIcon = UIRoot.Img(_bar, null, false); _heavyIcon.gameObject.SetActive(false);    // the weapon row covers both blows
-            _bowIcon = QuickRow(1, "L", out _bowCount);
-            _quickIcon = QuickRow(2, "Q/R", out _potCount);
-            _help = UIRoot.Label(root, "Ctrl bloquear · F parry · Q usar · R cambiar · I bolsa · C ficha · M mapa · Esc menú", new Vector2(0.5f, 0), new Vector2(0, 25), TextAnchor.LowerCenter, Dim);
+            _goals = UIRoot.Rect(root, "Objectives", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -100), new Vector2(160, 26));
+            for (int i = 0; i < 2; i++)
+            {
+                var mark = UIRoot.Img(_goals, null, false);
+                Place(mark.rectTransform, new Vector2(1, 1), new Vector2(0, -2 - i * 12), new Vector2(6, 6));
+                _goalMark[i] = mark;
+                _goalText[i] = UIRoot.Label(_goals, "", new Vector2(1, 1), new Vector2(-10, -i * 12), TextAnchor.UpperRight, UIRoot.Cream);
+            }
+
+            // ---------------------------------------------------------- action keys (bottom-left)
+            _actions = UIRoot.Rect(root, "Actions", new Vector2(0, 0), new Vector2(0, 0), new Vector2(8, 22), new Vector2(100, 20));
+            _weaponIcon = ActionSlot(0, "J", out _);
+            _heavyIcon = ActionSlot(1, "K", out _);
+            _bowIcon = ActionSlot(2, "L", out _bowCount);
+            _wearJ = WearBar(_weaponIcon.transform.parent); _wearL = WearBar(_bowIcon.transform.parent);
+            _quickIcon = ActionSlot(3, "Q", out _quickCount);
+            for (int i = 0; i < 3; i++) AbilitySlot(i);                          // active skills on 1, 2, 3 (skill tree)
+
+            // ---------------------------------------------------------- experience (thin line at the very bottom)
+            _xpBar = new GameObject("Experience", typeof(RectTransform)).GetComponent<RectTransform>();
+            _xpBar.SetParent(root, false);
+            _xpBar.anchorMin = new Vector2(0, 0); _xpBar.anchorMax = new Vector2(1, 0); _xpBar.pivot = new Vector2(0.5f, 0);
+            _xpBar.anchoredPosition = new Vector2(0, 4); _xpBar.sizeDelta = new Vector2(-16, 4);
+            _xpBar.gameObject.AddComponent<Image>().color = Track;
+            var xf = UIRoot.Img(_xpBar, a ? a.barFillXp : null, false); xf.color = a && a.barFillXp ? Color.white : XpCol;
+            _xpFill = xf.rectTransform; _xpFill.anchorMin = new Vector2(0, 0); _xpFill.anchorMax = new Vector2(0, 1); _xpFill.pivot = new Vector2(0, 0.5f);
+            _xpFill.anchoredPosition = new Vector2(1, 0); _xpFill.sizeDelta = new Vector2(0, -2);
+            _points = UIRoot.Label(root, "", new Vector2(1, 0), new Vector2(-8, 10), TextAnchor.LowerRight, Gold);
+
+            _help = UIRoot.Label(root, "Ctrl bloquear · F parry · Espacio rodar · 1 2 3 habilidades · E usar · I bolsa · C ficha · H árbol · M mapa · Esc menú",
+                new Vector2(0.5f, 0), new Vector2(0, 12), TextAnchor.LowerCenter, new Color(1, 1, 1, 0.6f));
         }
 
-        /// <summary>Thin bar: dark track + coloured fill. Returns the fill.</summary>
-        Image Bar(RectTransform parent, Vector2 pos, float h, Color fill, out RectTransform track)
+        // ---------------------------------------------------------------- build helpers
+        static void Place(RectTransform r, Vector2 anchor, Vector2 pos, Vector2 size)
         {
-            track = UIRoot.Rect(parent, "Track", new Vector2(0, 1), new Vector2(0, 1), pos, new Vector2(BarW, h));
-            track.gameObject.AddComponent<Image>().color = Track;
-            return Fill(track, fill);
+            r.anchorMin = r.anchorMax = anchor; r.pivot = anchor; r.anchoredPosition = pos; r.sizeDelta = size;
         }
 
-        static Image Fill(RectTransform track, Color c)
+        static void Stretch(RectTransform r) { r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero; }
+
+        static Image Icon(RectTransform parent, Sprite s, Vector2 anchor, Vector2 pos, float size)
         {
-            var f = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            f.transform.SetParent(track, false);
-            var r = f.rectTransform; r.anchorMin = new Vector2(0, 0); r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(0, 0.5f);
-            r.sizeDelta = new Vector2(BarW, 0); r.anchoredPosition = Vector2.zero;
-            f.color = c;
-            return f;
+            var im = UIRoot.Img(parent, s, false);
+            Place(im.rectTransform, anchor, pos, new Vector2(size, size));
+            if (s) im.color = Color.white;
+            return im;
         }
 
-        Text Counter(RectTransform row, Sprite icon, float x)
+        static RectTransform Framed(RectTransform parent, string name, Vector2 pos, Vector2 size, Sprite frame)
         {
-            var im = UIRoot.Img(row, icon, false);
-            var rt = im.rectTransform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
-            rt.anchoredPosition = new Vector2(x, 0); rt.sizeDelta = new Vector2(16, 16);
+            var r = UIRoot.Rect(parent, name, new Vector2(0, 1), new Vector2(0, 1), pos, size);
+            var im = r.gameObject.AddComponent<Image>();
+            im.sprite = frame; im.type = frame && frame.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
+            im.color = frame ? Color.white : Track; im.raycastTarget = false;
+            return r;
+        }
+
+        /// <summary>A left-anchored fill inside a frame; its width is set every frame.</summary>
+        static RectTransform Inner(RectTransform frame, float inset, Sprite s, Color c, float w)
+        {
+            var im = UIRoot.Img(frame, s, false);
+            im.color = s ? Color.white : c;
+            if (!s && c != HpCol && c != StCol) im.color = c;
+            var r = im.rectTransform; r.anchorMin = new Vector2(0, 0); r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(0, 0.5f);
+            r.anchoredPosition = new Vector2(inset, 0); r.sizeDelta = new Vector2(w, -2 * inset);
+            return r;
+        }
+
+        Text Counter(RectTransform row, Sprite icon, float x, out Image im)
+        {
+            im = UIRoot.Img(row, icon, false);
+            Place(im.rectTransform, new Vector2(0, 1), new Vector2(x, 0), new Vector2(14, 14));
             if (icon) im.color = Color.white;
-            return UIRoot.Label(row, "0", new Vector2(0, 1), new Vector2(x + 15, -4), TextAnchor.UpperLeft, UIRoot.Cream);
+            return UIRoot.Label(row, "0", new Vector2(0, 1), new Vector2(x + 16, -3), TextAnchor.UpperLeft, UIRoot.Cream);
         }
 
-        Image Slot(RectTransform bar, int i, string key)
+        Image _wearJ, _wearL;
+
+        /// <summary>A thin bar at the bottom of a slot: how worn the weapon / bow is (green -> red; gone when like new).</summary>
+        Image WearBar(Transform slot)
+        {
+            var track = UIRoot.Rect(slot, "Wear", new Vector2(0, 0), new Vector2(0, 0), new Vector2(2, 2), new Vector2(Slot - 4, 2));
+            var bg = track.gameObject.AddComponent<Image>(); bg.color = new Color(0f, 0f, 0f, 0.7f); bg.raycastTarget = false;
+            var fill = UIRoot.Img(track, null, false);
+            var r = fill.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = new Vector2(0, 1); r.pivot = new Vector2(0, 0.5f);
+            r.anchoredPosition = Vector2.zero; r.sizeDelta = new Vector2(Slot - 4, 0);
+            return fill;
+        }
+
+        void SetWear(Image fill, PlayerState s, string id, bool show)
+        {
+            var track = (RectTransform)fill.transform.parent;
+            float c = string.IsNullOrEmpty(id) ? 1f : s.Condition(id);
+            bool on = show && c < 0.999f;
+            if (track.gameObject.activeSelf != on) track.gameObject.SetActive(on);
+            if (!on) return;
+            fill.rectTransform.sizeDelta = new Vector2(Mathf.Round((Slot - 4) * c), 0);
+            Color col = c > 0.5f ? new Color(0.55f, 0.88f, 0.42f) : c > 0.25f ? new Color(1f, 0.8f, 0.3f) : new Color(1f, 0.35f, 0.3f);
+            if (c <= 0.25f && (Time.unscaledTime % 0.8f) < 0.3f) col.a = 0.4f;          // a badly worn edge blinks
+            fill.color = col;
+        }
+
+        // ---------------------------------------------------------------- active skills (keys 1, 2, 3)
+        readonly Text[] _abName = new Text[3];
+        readonly Image[] _abShade = new Image[3], _abTint = new Image[3];
+        readonly Text[] _abTime = new Text[3];
+
+        void AbilitySlot(int i)
         {
             var a = GameAssets.I;
-            var s = UIRoot.Rect(bar, "Slot" + key, new Vector2(0, 0), new Vector2(0, 0), new Vector2(i * 22, 0), new Vector2(18, 18));
-            var bg = UIRoot.Img(s, a ? a.flatSlot : null, true); bg.rectTransform.sizeDelta = new Vector2(18, 18);
-            if (!a || !a.flatSlot) bg.color = Track; else bg.color = new Color(1, 1, 1, 0.85f);
-            var ic = UIRoot.Img(s, null, false); ic.rectTransform.sizeDelta = new Vector2(16, 16);
-            UIRoot.Label(s, key, new Vector2(0, 1), new Vector2(1, 6), TextAnchor.UpperLeft, Dim);
-            return ic;
+            var s = UIRoot.Rect(_actions, "Skill" + (i + 1), new Vector2(0, 0), new Vector2(0, 0), new Vector2(4 * (Slot + SlotGap) + 8 + i * (Slot + SlotGap), 0), new Vector2(Slot, Slot));
+            var bg = UIRoot.Img(s, a ? a.flatSlot : null, true); Stretch(bg.rectTransform);
+            bg.color = a && a.flatSlot ? new Color(1, 1, 1, 0.9f) : Track;
+            _abTint[i] = UIRoot.Img(s, null, false); Stretch(_abTint[i].rectTransform);
+            _abTint[i].rectTransform.offsetMin = new Vector2(3, 3); _abTint[i].rectTransform.offsetMax = new Vector2(-3, -3);
+            _abName[i] = UIRoot.Label(s, "", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, UIRoot.Cream);
+            _abName[i].rectTransform.sizeDelta = new Vector2(Slot, 10);
+            var shade = UIRoot.Img(s, null, false);
+            var r = shade.rectTransform; r.anchorMin = new Vector2(0, 0); r.anchorMax = new Vector2(1, 0); r.pivot = new Vector2(0.5f, 0);
+            r.offsetMin = new Vector2(2, 2); r.offsetMax = new Vector2(-2, 2);
+            shade.color = new Color(0.02f, 0.01f, 0.05f, 0.75f);
+            _abShade[i] = shade;
+            _abTime[i] = UIRoot.Label(s, "", new Vector2(0.5f, 0.5f), new Vector2(0, -3), TextAnchor.MiddleCenter, Gold);
+            _abTime[i].rectTransform.sizeDelta = new Vector2(Slot, 10);
+            UIRoot.Label(s, (i + 1).ToString(), new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, Dim);
         }
 
-        Text SlotCount(int i) => UIRoot.Label(_bar.GetChild(i), "", new Vector2(1, 0), new Vector2(1, -1), TextAnchor.LowerRight, UIRoot.Cream);
-
-        /// <summary>A row of the quick panel: dim key name, 12 px icon, count text to its right. Row 0 is the top one.</summary>
-        Image QuickRow(int i, string key, out Text count)
+        static string Abbrev(string name)
         {
-            var row = UIRoot.Rect(_bar, "Row" + key, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -i * 13), new Vector2(50, 13));
-            UIRoot.Label(row, key, new Vector2(0, 1), new Vector2(0, -2), TextAnchor.UpperLeft, Dim);
-            var ic = UIRoot.Img(row, null, false);
-            var rt = ic.rectTransform; rt.anchorMin = rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(12, 12); rt.anchoredPosition = new Vector2(19, 0);
-            count = UIRoot.Label(row, "", new Vector2(0, 1), new Vector2(33, -2), TextAnchor.UpperLeft, UIRoot.Cream);
+            var w = name.ToUpperInvariant().Split(' ');
+            var parts = new System.Collections.Generic.List<string>();
+            foreach (var x in w) if (x.Length > 2) parts.Add(x);
+            if (parts.Count >= 2) return parts[0].Substring(0, 1) + parts[parts.Count - 1].Substring(0, 1);
+            return parts.Count == 1 ? parts[0].Substring(0, Mathf.Min(2, parts[0].Length)) : "";
+        }
+
+        void RefreshAbilities(PlayerState st)
+        {
+            var ab = PlayerAbilities.Current;
+            for (int i = 0; i < 3; i++)
+            {
+                string id = i < st.abilitySlots.Count ? st.abilitySlots[i] : "";
+                var d = SkillDB.Get(id);
+                bool on = d != null && d.kind == SkillKind.Active && st.SkillRank(id) > 0;
+                _abName[i].text = on ? Abbrev(d.name) : "";
+                var c = on ? (d.ability.element != Element.None ? WeaponFx.ElementColor(d.ability.element) : new Color(1f, 0.48f, 0.29f)) : new Color(0.3f, 0.3f, 0.35f);
+                c.a = on ? 0.55f : 0.25f;
+                _abTint[i].color = c;
+                float left = on && ab != null ? ab.Remaining(id) : 0f;
+                float full = on && ab != null ? Mathf.Max(0.1f, ab.Cooldown(d)) : 1f;
+                var r = _abShade[i].rectTransform;
+                r.sizeDelta = new Vector2(r.sizeDelta.x, Mathf.Round((Slot - 4) * Mathf.Clamp01(left / full)));
+                _abTime[i].text = left > 0 ? Mathf.CeilToInt(left).ToString() : "";
+            }
+        }
+
+        Image ActionSlot(int i, string key, out Text count)
+        {
+            var a = GameAssets.I;
+            var s = UIRoot.Rect(_actions, "Key" + key, new Vector2(0, 0), new Vector2(0, 0), new Vector2(i * (Slot + SlotGap), 0), new Vector2(Slot, Slot));
+            var bg = UIRoot.Img(s, a ? a.flatSlot : null, true); Stretch(bg.rectTransform);
+            bg.color = a && a.flatSlot ? new Color(1, 1, 1, 0.9f) : Track;
+            var ic = UIRoot.Img(s, null, false); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 16));
+            UIRoot.Label(s, key, new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, Dim);
+            count = UIRoot.Label(s, "", new Vector2(1, 0), new Vector2(2, -2), TextAnchor.LowerRight, UIRoot.Cream);
             return ic;
         }
 
+        // ================================================================ refresh
         public void Refresh()
         {
+            FitToParent();
             var s = GameManager.State;
             var a = GameAssets.I;
             bool clear = !WorldUI.PanelOpen;
-            _status.gameObject.SetActive(clear); _clock.gameObject.SetActive(clear); _bar.gameObject.SetActive(clear);
+            _status.gameObject.SetActive(clear); _clock.gameObject.SetActive(clear); _actions.gameObject.SetActive(clear);
+            if (clear && s != null) RefreshAbilities(s);
+            _xpBar.gameObject.SetActive(clear); _points.gameObject.SetActive(clear);
             if (_shownAt < 0) _shownAt = Time.unscaledTime;
             float helpA = Mathf.Clamp01(1f - (Time.unscaledTime - _shownAt - 20f) / 3f);
             _help.gameObject.SetActive(clear && helpA > 0);
             _help.color = new Color(1, 1, 1, 0.6f * helpA);
+            float top = WorldUI.MinimapVisible ? -74 : -8;           // clock and goals sit under the minimap when it is shown
+            _clock.anchoredPosition = new Vector2(-8, top);
+            RefreshGoals(s, clear, top - 26);
             if (!clear) return;
             _blink += Time.unscaledDeltaTime;
-
             var p = PlayerController.Current;
+            // texts and icons refresh 10 times a second (and only when the value changed): building strings every frame
+            // fed the garbage collector, whose pauses were felt as hitches. Bars and blinking stay per frame.
+            bool slow = Time.unscaledTime >= _nextSlow;
+            if (slow) _nextSlow = Time.unscaledTime + 0.1f;
+
+            // ---------------------------------------------------------- life, level, stamina
             int hp = p ? p.health.hp : s.hp, max = p ? p.health.maxHP : s.maxHP;
             float f = max > 0 ? hp / (float)max : 0;
             _ghost = Mathf.MoveTowards(_ghost, f, Time.unscaledDeltaTime * 0.6f);
             if (_ghost < f) _ghost = f;
-            _name.text = string.IsNullOrEmpty(s.heroName) ? $"{s.Class.shortName}  ·  Nv {s.level}" : $"{s.heroName}  ·  {s.Class.shortName}  ·  Nv {s.level}";
-            _hp.text = $"{hp}/{max}";
-            SetFill(_hpFill, f); SetFill(_hpGhost, _ghost);
-            _hpFill.color = f <= 0.25f && (_blink % 0.6f) < 0.3f ? new Color32(0xff, 0x80, 0x80, 0xff) : HpCol;
-            SetFill(_xpFill, s.level >= PlayerState.MaxLevel ? 1 : s.xp / (float)s.XpToNext);
-            _points.text = s.attrPoints > 0 ? $"+{s.attrPoints} puntos (C)" : "";
-            _points.color = new Color(XpCol.r, XpCol.g, XpCol.b, (_blink % 1.2f) < 0.8f ? 1f : 0.5f);
+            if (hp != _lastHp || max != _lastMax) { _lastHp = hp; _lastMax = max; _hp.text = $"{hp}/{max}"; }
+            SetW(_hpFill, HpW * f); SetW(_hpGhost, HpW * _ghost);
+            bool low = f <= 0.25f, flash = low && (_blink % 0.6f) < 0.3f;
+            _hpFillImg.color = _hpFillImg.sprite ? (flash ? new Color(1f, 0.6f, 0.6f) : Color.white) : (flash ? new Color32(0xff, 0x80, 0x80, 0xff) : HpCol);
+            float beat = low ? 1f + 0.18f * Mathf.Max(0, Mathf.Sin(_blink * 9f)) : 1f;
+            _heart.rectTransform.localScale = new Vector3(beat, beat, 1);
+            if (a) _heart.sprite = f <= 0 ? a.heartEmpty : f < 0.5f ? a.heartHalf : a.heartFull;
+            if (s.level != _lastLevel) { _lastLevel = s.level; _level.text = $"Nv {s.level}"; }
 
-            _coins.text = s.coins.ToString(); _arrows.text = s.arrows.ToString();
-            bool cursed = Summoning.Cursed;
-            _potions.text = cursed ? $"{Summoning.Count}/{Summoning.Max}" : ""; _potIcon.enabled = cursed;
-            // stamina: thin green bar (amber when out of breath)
+            _manaFrame.gameObject.SetActive(s.UsesMana);
+            if (s.UsesMana) SetW(_manaFill, StW * s.Mana / Mathf.Max(1f, s.MaxMana));
             float sf = p ? p.Stamina / Mathf.Max(1f, p.MaxStamina) : 1f;
-            SetFill(_stFill, sf);
-            _stFill.color = p != null && p.Exhausted ? ((_blink % 0.5f) < 0.25f ? StLow : new Color(StLow.r, StLow.g, StLow.b, 0.6f)) : StCol;
+            SetW(_stFill, StW * sf);
+            bool tired = p != null && p.Exhausted;
+            Color stTint = tired ? ((_blink % 0.5f) < 0.25f ? StLow : new Color(StLow.r, StLow.g, StLow.b, 0.6f)) : StCol;
+            _stFillImg.color = _stFillImg.sprite ? (tired ? stTint : Color.white) : stTint;
+
+            // ---------------------------------------------------------- counters (arrows only for archers)
+            if (slow) SlowRefresh(s, a);
+
+            // ---------------------------------------------------------- experience
+            bool maxed = s.level >= PlayerState.MaxLevel;
+            float xf = maxed ? 1 : s.xp / (float)Mathf.Max(1, s.XpToNext);
+            SetW(_xpFill, Mathf.Max(0, (_xpBar.rect.width - 2) * Mathf.Clamp01(xf)));
+            _points.color = new Color(Gold.r, Gold.g, Gold.b, (_blink % 1.2f) < 0.8f ? 1f : 0.5f);
+        }
+
+        float _nextSlow, _nextGoals;
+        int _lastHp = -1, _lastMax = -1, _lastLevel = -1;
+        readonly System.Collections.Generic.List<(string text, Color col)> _goalLines = new System.Collections.Generic.List<(string text, Color col)>();
+
+        void SlowRefresh(PlayerState s, GameAssets a)
+        {
+            _coins.text = s.coins.ToString();
+            bool showArrows = s.Class.UsesBow;
+            _arrows.text = showArrows ? s.arrows.ToString() : ""; _arrowIcon.enabled = showArrows;
+            bool cursed = Summoning.Cursed;
+            _summons.text = cursed ? $"{Summoning.Count}/{Summoning.Max}" : ""; _summonIcon.enabled = cursed;
+
+            // ---------------------------------------------------------- clock + threat
+            bool hell = HellDimension.PlayerInside;
+            bool night = DayNight.IsNight, indoors = Interior.Current != null || hell;
+            _phaseIcon.sprite = a ? a.Icon(night ? 1 : 0) : null; _phaseIcon.color = _phaseIcon.sprite && !indoors ? Color.white : Color.clear;
+            _time.text = hell ? "El Infierno" : indoors ? UIRoot.Pretty(Interior.Current.title) : $"Día {s.day} · {DayNight.TimeText}";
+            _time.color = night && !indoors ? NightCol : UIRoot.Cream;
+            _threat[0].transform.parent.gameObject.SetActive(!indoors);
+            int threat = s.Threat;
+            for (int i = 0; i < 10; i++)
+            {
+                var c = ThreatColor(i / 9f);
+                _threat[i].color = i < threat ? c : new Color(c.r * 0.3f, c.g * 0.3f, c.b * 0.3f, 0.9f);
+            }
+
+            // ---------------------------------------------------------- action keys
             if (a)
             {
-                var w = s.Weapon; var b = s.Bow;
-                _weaponIcon.sprite = a.ItemIcon(w.icon); _heavyIcon.sprite = a.ItemIcon(w.icon); _bowIcon.sprite = a.ItemIcon(b.icon);
+                var w = s.Weapon; var bw = s.Bow;
+                _weaponIcon.sprite = a.ItemIcon(w.icon); _heavyIcon.sprite = a.ItemIcon(w.icon); _bowIcon.sprite = a.ItemIcon(bw.icon);
                 var oil = s.oilHits > 0 ? (s.oil == "aceite_fuego" ? new Color(1f, 0.6f, 0.35f) : s.oil == "aceite_hielo" ? new Color(0.6f, 0.85f, 1f) : new Color(1f, 0.95f, 0.55f)) : Color.white;
                 _weaponIcon.color = s.Broken(s.weapon) ? new Color(1f, 0.45f, 0.45f) : oil;
-                _heavyIcon.color = new Color(1f, 0.85f, 0.6f);
+                SetWear(_wearJ, s, s.weapon, true);
+                SetWear(_wearL, s, s.bow, s.Class.UsesBow);
+                _heavyIcon.color = new Color(1f, 0.8f, 0.55f);
                 bool special = !string.IsNullOrEmpty(s.ammo) && s.InBag(s.ammo) > 0;
                 _bowIcon.color = special ? (s.ammo == "flecha_fuego" ? new Color(1f, 0.7f, 0.4f) : s.ammo == "flecha_veneno" ? new Color(0.6f, 1f, 0.45f) : new Color(0.85f, 0.95f, 1f))
                                : s.arrows > 0 ? Color.white : new Color(1, 1, 1, 0.35f);
+                _bowCount.text = special ? s.InBag(s.ammo).ToString() : s.arrows.ToString();
+                if (s.Class.UsesMagic) { _bowIcon.sprite = a.ItemIcon(w.icon); _bowIcon.color = new Color(0.75f, 0.85f, 1f); _bowCount.text = ""; }
+                else if (!s.Class.UsesBow) { _bowIcon.color = new Color(1, 1, 1, 0.15f); _bowCount.text = ""; }
                 var q = CraftDB.Get(s.quick);
                 bool has = q != null && s.InBag(s.quick) > 0;
                 _quickIcon.sprite = q != null ? a.MatIcon(q.icon) : null;
                 _quickIcon.color = q == null ? Color.clear : has ? Color.white : new Color(1, 1, 1, 0.3f);
-                _bowCount.text = special ? s.InBag(s.ammo).ToString() : s.arrows.ToString();
-                if (s.Class.UsesMagic) { _bowIcon.sprite = a.ItemIcon(w.icon); _bowIcon.color = new Color(0.75f, 0.85f, 1f); _bowCount.text = "MAGIA"; }
-                else if (!s.Class.UsesBow) { _bowIcon.color = new Color(1, 1, 1, 0.15f); _bowCount.text = ""; }
-                _potCount.text = has ? s.InBag(s.quick).ToString() : "";
+                _quickCount.text = has ? s.InBag(s.quick).ToString() : "";
             }
 
-            bool night = DayNight.IsNight;
-            _phaseIcon.sprite = a ? a.Icon(night ? 1 : 0) : null;
-            _time.text = $"Día {s.day}  {DayNight.TimeText}";
-            _time.color = night ? NightCol : UIRoot.Cream;
-            _threat.text = Interior.Current != null ? UIRoot.Pretty(Interior.Current.title) : $"Amenaza {s.Threat}";
+            _points.text = s.attrPoints > 0 ? $"+{s.attrPoints} puntos (C)" : "";
         }
 
-        static void SetFill(Image fill, float f)
+        /// <summary>Two short lines, no panel: the current main quest, then the townsfolk job or contract in progress
+        /// (green when it is ready to hand in) or, without one, the side quest you are furthest into.</summary>
+        void RefreshGoals(PlayerState s, bool clear, float y)
         {
-            fill.rectTransform.sizeDelta = new Vector2(Mathf.Round(BarW * Mathf.Clamp01(f)), 0);
+            _goals.anchoredPosition = new Vector2(-8, y);
+            bool boss = BossHud.ObjectiveVisible;                  // a boss fight shows its own objective here
+            var lines = _goalLines;
+            if (Time.unscaledTime >= _nextGoals || !_goals.gameObject.activeSelf) { _nextGoals = Time.unscaledTime + 0.33f; BuildGoals(s, lines); }
+            bool show = clear && !boss && lines.Count > 0;
+            _goals.gameObject.SetActive(show);
+            if (!show) return;
+            for (int i = 0; i < 2; i++)
+            {
+                bool on = i < lines.Count;
+                _goalMark[i].gameObject.SetActive(on); _goalText[i].gameObject.SetActive(on);
+                if (!on) continue;
+                _goalText[i].text = lines[i].text;
+                _goalText[i].color = lines[i].col;
+                _goalMark[i].color = i == 0 ? Gold : lines[i].col;
+                _goalMark[i].rectTransform.localRotation = Quaternion.Euler(0, 0, 45);      // a small diamond, like the game's objective icon
+            }
+        }
+
+        static void BuildGoals(PlayerState s, System.Collections.Generic.List<(string text, Color col)> lines)
+        {
+            lines.Clear();
+            var open = Quests.Visible(s).Where(q => !q.Rewarded(s)).ToList();
+            var main = open.FirstOrDefault(q => q.main);
+            if (main != null) lines.Add((UIRoot.Pretty(main.title), UIRoot.Cream));
+            if (Dialogue.ActiveJob(out string job, out bool ready)) lines.Add((job, ready ? (Color)new Color32(0x9c, 0xe0, 0x6a, 0xff) : Dim));
+            else
+            {
+                var side = open.Where(q => !q.main && q.progress(s) > 0).OrderByDescending(q => q.progress(s) / (float)q.goal).FirstOrDefault();
+                if (side != null) lines.Add(($"{UIRoot.Pretty(side.title)} {Mathf.Min(side.progress(s), side.goal)}/{side.goal}", Dim));
+            }
+        }
+
+        // ---------------------------------------------------------------- helpers
+        static void SetW(RectTransform r, float w) => r.sizeDelta = new Vector2(Mathf.Round(Mathf.Max(0, w)), r.sizeDelta.y);
+
+        static Color ThreatColor(float t)
+        {
+            t = Mathf.Clamp01(t) * (ThreatRamp.Length - 1);
+            int i = Mathf.Min(ThreatRamp.Length - 2, Mathf.FloorToInt(t));
+            return Color.Lerp(ThreatRamp[i], ThreatRamp[i + 1], t - i);
         }
     }
 }

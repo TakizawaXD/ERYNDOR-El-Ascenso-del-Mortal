@@ -90,7 +90,7 @@ namespace WoodsGame
             Current = this;
             var s = GameManager.State;
             s.Set(Id); s.Set("lit_" + Id);
-            s.hp = s.maxHP;
+            s.hp = s.maxHP; s.Mana = s.MaxMana;
             p.health.Init(s.maxHP, s.hp);
             p.RestoreStamina();
             GameManager.SetRestPoint(Spot, gameObject.scene.name);

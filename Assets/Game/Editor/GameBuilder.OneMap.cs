@@ -17,6 +17,15 @@ namespace WoodsGame.EditorTools
 
         static float Fl(string s) => float.Parse(s, CultureInfo.InvariantCulture);
 
+        /// <summary>Breakable cave props: prop name (or "prefix_") -> its broken sprite ("" = it falls apart).</summary>
+        static readonly Dictionary<string, string> CaveBreaks = new Dictionary<string, string>
+        {
+            { "barrel", "barrel_broken" }, { "barrel_s", "barrel_s_broken" }, { "coffin", "coffin_broken" }, { "coffin_open", "coffin_broken" },
+            { "sarcophagus", "sarcophagus_broken" }, { "sarcophagus_cracked", "sarcophagus_broken" },
+            { "urn_red", "urn_red_broken" }, { "urn_green", "urn_green_broken" }, { "urn_red_s", "urn_red_s_broken" }, { "urn_green_s", "urn_green_s_broken" },
+            { "post_", "post_broken" }, { "pillar_", "column_broken" }, { "crate_stack", "rubble" }, { "armor_rack", "" },
+        };
+
         static readonly string[] SolidProps = { "sarcophagus", "coffin", "pillar", "column", "throne", "brazier", "armor_rack", "crate_stack",
                                                 "post_", "urn_", "barrel", "rock", "pedestal", "stairs_arch", "chains" };
 
@@ -50,9 +59,20 @@ namespace WoodsGame.EditorTools
                     var go = Deco(root, p[1], fr[0], foot, solid ? new Vector2(Mathf.Max(0.5f, w * 0.8f), 0.45f) : default, 0.2f,
                                   p[1].StartsWith("stairs") ? -5 : 0);
                     if (fps > 0 && fr.Length > 1) Loop(go, fr, fps * (0.85f + (props % 7) * 0.05f));
-                    if (p[1].StartsWith("torch")) LightGlow.Attach(go.transform, new Vector2(0, 0.7f), 3.4f, new Color(1f, 0.66f, 0.3f), 0.8f, true);
-                    else if (p[1].StartsWith("candle")) LightGlow.Attach(go.transform, new Vector2(0, 0.6f), 1.8f, new Color(1f, 0.8f, 0.45f), 0.6f, true);
-                    else if (p[1].StartsWith("brazier")) LightGlow.Attach(go.transform, new Vector2(0, 1.0f), 4.2f, new Color(1f, 0.55f, 0.2f), 0.85f, true);
+                    // urns, coffins, barrels, posts and pillars break to their broken sprite; crates and racks fall apart
+                    foreach (var kv in CaveBreaks)
+                        if (!p[1].Contains("broken") && (p[1] == kv.Key || (kv.Key.EndsWith("_") && p[1].StartsWith(kv.Key))))
+                        {
+                            var broken = string.IsNullOrEmpty(kv.Value) ? null : Frames(kv.Value);
+                            if (go.GetComponent<Collider2D>() == null) { var tc = go.AddComponent<BoxCollider2D>(); tc.isTrigger = true; tc.size = new Vector2(0.7f, 0.5f); tc.offset = new Vector2(0, 0.25f); }
+                            var bk = go.AddComponent<Breakable>(); bk.broken = broken != null && broken.Length > 0 ? broken[0] : null;
+                            bk.coinChance = p[1].StartsWith("urn") || p[1].StartsWith("sarcophagus") || p[1].StartsWith("coffin") ? 0.6f : 0.25f;
+                            bk.potionChance = 0.04f; bk.matDrop = p[1].StartsWith("urn") ? "frasco" : p[1].StartsWith("barrel") ? "aceite" : null; bk.matChance = 0.25f;
+                            break;
+                        }
+                    if (p[1].StartsWith("torch")) LightGlow.Attach(go.transform, new Vector2(0, 0.7f), 2.6f, new Color(1f, 0.62f, 0.28f), 0.6f, true);
+                    else if (p[1].StartsWith("candle")) LightGlow.Attach(go.transform, new Vector2(0, 0.6f), 1.5f, new Color(1f, 0.78f, 0.42f), 0.5f, true);
+                    else if (p[1].StartsWith("brazier")) LightGlow.Attach(go.transform, new Vector2(0, 1.0f), 3.2f, new Color(1f, 0.55f, 0.2f), 0.65f, true);
                     props++;
                 }
                 else if (l.StartsWith("ENEMY "))

@@ -107,14 +107,34 @@ namespace WoodsGame
         }
 
         void OnEnable() { if (!Active.Contains(this)) Active.Add(this); }
-        void OnDisable() { Active.Remove(this); }
+        void OnDisable() { Active.Remove(this); ReleaseToken(); }
 
         void Start()
         {
             // bosses already beaten in this save stay beaten
             if (isBoss && !string.IsNullOrEmpty(bossFlag) && GameManager.State.Has(bossFlag)) { gameObject.SetActive(false); return; }
             GameManager.RegisterEnemy(this);
+            ScaleToHero();
             ApplyLook();
+        }
+
+        bool _heroScaled;
+
+        /// <summary>Enemies are always a step above the knight (2026-11-28, no more easy farming): more life and harder blows
+        /// as the hero levels up, and a little quicker. Bosses grow more gently. Raised allies never.</summary>
+        void ScaleToHero()
+        {
+            if (_heroScaled || ally) return;
+            _heroScaled = true;
+            int lvl = Mathf.Max(1, GameManager.State.level);
+            if (lvl > 30) lvl = 30 + (lvl - 30) / 2;          // level cap 80: past 30 the enemies grow at half the pace
+            float hpMul = isBoss ? 1.1f + 0.07f * (lvl - 1) : 1.2f + 0.08f * (lvl - 1);
+            int dmgAdd = isBoss ? lvl / 5 : lvl / 4;
+            maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * hpMul));
+            damage += dmgAdd; rangedDamage += dmgAdd;
+            if (!isBoss) attackCooldown *= 0.9f;
+            xpReward = Mathf.RoundToInt(xpReward * 1.15f * (1f + 0.06f * (lvl - 1)));      // tougher foes, more experience
+            health.Init(maxHP);
         }
 
         // ------------------------------------------------------------ rank + scaling
@@ -176,7 +196,7 @@ namespace WoodsGame
                     _asleep = far;
                     if (anim) anim.enabled = !far;
                     rb.simulated = !far;
-                    if (far) { moveVel = Vector2.zero; if (!spawned) transform.position = _home; _wasChasing = false; _alerted = false; if (_bossBarShown) { _bossBarShown = false; UIRoot.HideBoss(); } }
+                    if (far) { ReleaseToken(); moveVel = Vector2.zero; if (!spawned) transform.position = _home; _wasChasing = false; _alerted = false; if (_bossBarShown) { _bossBarShown = false; UIRoot.HideBoss(); } }
                 }
             }
             if (_asleep) return;
@@ -189,6 +209,7 @@ namespace WoodsGame
             if (ally) { AllyThink(p); return; }
 
             Actor tgt = ChooseTarget(p);
+            _curTarget = tgt;
             bool playerAlive = tgt != null;
             float dist = playerAlive ? Vector2.Distance(Body, tgt.Body) : 999f;
             float leash = aggroRange * (ShowsBar ? 3f : 1.8f);
@@ -201,16 +222,17 @@ namespace WoodsGame
 
             if (playerAlive && (dist < aggroRange || (dist < leash && _wasChasing)))
             {
-                if (!_wasChasing && !ally && !isBoss) Sfx.Voice(this, "alert", 0.55f);
+                if (!_wasChasing && !ally && !isBoss) { Sfx.Voice(this, "alert", 0.55f); EnemyBarks.Say(this, EnemyBarks.Moment.Spot, 0.7f); }
                 _wasChasing = true;
                 Vector2 to = tgt.Body - Body;
                 Face(to);
+                if (UsesTokens) TacticsTick(tgt, dist);
                 if (Decide(tgt, dist)) return;
                 Chase(tgt, dist, to);
             }
             else
             {
-                _wasChasing = false; _alerted = false;
+                _wasChasing = false; _alerted = false; ReleaseToken();
                 Wander();
                 if (ai == AIProfile.Ambusher && !_hidden && Vector2.Distance(transform.position, _home) < 0.6f)
                 {
@@ -227,10 +249,10 @@ namespace WoodsGame
             bool keepsAway = ai == AIProfile.Kiter || ai == AIProfile.Bomber;
             if (ranged && dist >= rangedMin && dist <= rangedMax && Time.time >= _nextRanged) { Run(Ranged(p)); return true; }
             if (ai == AIProfile.Caster && Time.time >= _nextSpecial && dist > 1.4f && dist < aggroRange * 1.5f) { Run(Blink(p)); return true; }
-            if (ai == AIProfile.Charger && Time.time >= _nextSpecial && dist > 2.2f && dist < 6.5f) { Run(Charge(p)); return true; }
+            if (ai == AIProfile.Charger && Time.time >= _nextSpecial && dist > 2.2f && dist < 6.5f && HasTurn(dist)) { Run(Charge(p)); return true; }
             if (ai == AIProfile.Duelist && p is PlayerController && Time.time >= _nextSpecial && dist < 2.2f && Time.time - PlayerController.LastSwing < 0.2f && Random.value < 0.5f)
             { Run(Sidestep(p)); return true; }
-            if (dist <= attackRange * Scale && Time.time >= _nextAttack && (!keepsAway || _stuckTimer > 0.3f || dist < 0.8f))
+            if (dist <= attackRange * Scale && Time.time >= _nextAttack && (!keepsAway || _stuckTimer > 0.3f || dist < 0.8f) && HasTurn(dist))
             { Run(Melee()); return true; }
             return false;
         }
@@ -240,6 +262,7 @@ namespace WoodsGame
             Vector2 dir = to.normalized;
             float sp = (_enraged ? 1.35f : 1f) * chaseSpeed * _speedMul * (Time.time < _slowUntil ? 0.5f : 1f);
             if (Time.time < _fleeUntil) { Move(-dir, sp * 1.1f); return; }
+            if (UsesTokens && !_hasToken && p is PlayerController) { WaitTurn(p, dist, dir, sp); return; }
             switch (ai)
             {
                 case AIProfile.Pack:
@@ -260,7 +283,13 @@ namespace WoodsGame
                 case AIProfile.Bomber:
                 case AIProfile.Caster:
                     if (dist < rangedMin * 0.85f && _stuckTimer < 0.3f) Move(-dir, sp);
-                    else if (dist <= rangedMax) Move(Strafe(dir, 0f), walkSpeed * 0.6f);
+                    else if (dist <= rangedMax)
+                    {
+                        // spread out around the player so the shots come from different sides
+                        Vector2 spot = EnemyTactics.RingPoint(this, p, (rangedMin + rangedMax) * 0.5f);
+                        Vector2 go = spot - Body;
+                        if (go.magnitude > 0.6f) Move(go.normalized, walkSpeed * 0.75f); else Move(Strafe(dir, 0f), walkSpeed * 0.4f);
+                    }
                     else Move(dir, sp);
                     break;
                 case AIProfile.Wraith:
@@ -319,6 +348,14 @@ namespace WoodsGame
             else { moveVel = Vector2.zero; SetLocomotion(0); }
         }
 
+        /// <summary>Joins the fight at once (a legion of Hell called it).</summary>
+        public void Alert()
+        {
+            if (ally || health.IsDead) return;
+            _wasChasing = true; _alerted = true;
+            if (_asleep) { _asleep = false; if (anim) anim.enabled = true; rb.simulated = true; }
+        }
+
         void AlertPack()
         {
             _alerted = true;
@@ -326,6 +363,114 @@ namespace WoodsGame
                 if (e != this && !e._wasChasing && e.ai == AIProfile.Pack && Vector2.Distance(e.transform.position, transform.position) < 8f)
                 { e._wasChasing = true; e._alerted = true; }
             Sfx.Voice(this, "alert", 0.7f);
+            EnemyBarks.Say(this, EnemyBarks.Moment.CallPack, 1f, true);
+        }
+
+        // ------------------------------------------------------------ group tactics (EnemyTactics)
+        bool _hasToken;
+        float _tokenAt, _tokenRetryAt;
+        static int _tacticSeq;
+        /// <summary>Stable number for this enemy: its slot on the ring and the timing of its feints.</summary>
+        public int TacticId { get; } = ++_tacticSeq;
+
+        /// <summary>Melee fighters take turns to attack the player; ranged, ghosts, ambushers, bosses and allies do not.</summary>
+        public bool UsesTokens => !ally && !isBoss && !ranged &&
+            (ai == AIProfile.Brute || ai == AIProfile.Pack || ai == AIProfile.Skirmisher || ai == AIProfile.Charger || ai == AIProfile.Duelist);
+        /// <summary>Takes a slot on the ring around the player (melee waiting their turn, and ranged spreading out).</summary>
+        public bool InRing => UsesTokens || ai == AIProfile.Kiter || ai == AIProfile.Caster || ai == AIProfile.Bomber;
+        public bool HasToken => _hasToken;
+
+        /// <summary>May strike now: has a turn, or is pressed right against the target, or is fighting someone else (an ally).</summary>
+        bool HasTurn(float dist) => !UsesTokens || _hasToken || dist < 0.55f || !(_curTarget is PlayerController);
+        Actor _curTarget;
+
+        void ReleaseToken() { if (_hasToken) { _hasToken = false; EnemyTactics.Release(this); } }
+
+        void TacticsTick(Actor p, float dist)
+        {
+            if (_hasToken)
+            {
+                if (dist > 7f || Time.time - _tokenAt > 5f) { ReleaseToken(); _tokenRetryAt = Time.time + 1f; }    // gave up: let another try
+                return;
+            }
+            if (Time.time < _tokenRetryAt || dist > 5.5f || Time.time < _fleeUntil) return;
+            _tokenRetryAt = Time.time + 0.25f;
+            TalkTactics(p);
+            // an opportunist behind the player may cut in while the player is busy swinging at someone else
+            bool behind = p is PlayerController pc && Vector2.Dot(pc.facing, (Body - p.Body).normalized) < -0.25f;
+            bool busy = Time.time - PlayerController.LastSwing < 0.45f;
+            if (EnemyTactics.Request(this, behind && busy))
+            {
+                _hasToken = true; _tokenAt = Time.time;
+                if (behind && busy) EnemyBarks.Say(this, EnemyBarks.Moment.Opportunist, 0.8f);
+            }
+        }
+
+        static float _nextPlan;
+
+        /// <summary>Talking while they circle: a leader's plan answered by another, and the cry when the player is nearly done.</summary>
+        void TalkTactics(Actor p)
+        {
+            if (p is PlayerController pc && pc.health.hp <= pc.health.maxHP * 0.35f) { EnemyBarks.Say(this, EnemyBarks.Moment.Finish, 0.08f); return; }
+            if (Time.time < _nextPlan) return;
+            // the toughest of a group of three or more gives the plan (an elite or champion when there is one)
+            EnemyController best = null, other = null; int n = 0;
+            foreach (var e in Active)
+            {
+                if (e == null || e.ally || !e._wasChasing || e.health.IsDead || e.isBoss) continue;
+                if (Vector2.Distance(e.transform.position, transform.position) > 9f) continue;
+                n++;
+                if (best == null || e.rank > best.rank || (e.rank == best.rank && e.health.maxHP > best.health.maxHP)) { other = best ?? other; best = e; }
+                else if (other == null) other = e;
+            }
+            if (n < 3 || best != this || other == null) return;
+            _nextPlan = Time.time + Random.Range(12f, 18f);
+            EnemyBarks.Plan(this, other, this);
+        }
+
+        /// <summary>No turn yet: circle on the ring around the player (behind first), feint, and back off when they swing.</summary>
+        void WaitTurn(Actor p, float dist, Vector2 dir, float sp)
+        {
+            float r = (2.6f + (TacticId & 3) * 0.25f) * Scale;
+            if (Time.time - PlayerController.LastSwing < 0.35f && dist < r * 0.95f) { Move(-dir, sp); Face(dir); return; }   // dodge the swing
+            Vector2 spot = EnemyTactics.RingPoint(this, p, r);
+            Vector2 go = spot - Body;
+            EnemyBarks.Say(this, EnemyBarks.Moment.Wait, 0.004f);
+            if (dist < r * 0.7f) Move(-dir, sp * 0.8f);                                          // too close without a turn
+            else if (go.magnitude > 0.5f) Move(go.normalized, go.magnitude > 2f ? sp : sp * 0.7f);
+            else
+            {
+                // on the spot: shuffle sideways and now and then a feint step forward
+                bool feint = Mathf.Sin(Time.time * 2.3f + TacticId) > 0.85f;
+                Move(feint ? (dir + Strafe(dir, 0f)).normalized : Strafe(dir, -0.1f), walkSpeed * (feint ? 0.9f : 0.45f));
+            }
+            Face(dir);
+        }
+
+        void MournComrade()
+        {
+            EnemyController near = null; float best = 6f;
+            foreach (var e in Active)
+            {
+                if (e == this || e.ally || e.health.IsDead || !e._wasChasing) continue;
+                float d = Vector2.Distance(e.transform.position, transform.position);
+                if (d < best) { best = d; near = e; }
+            }
+            if (near != null) EnemyBarks.Say(near, EnemyBarks.Moment.AllyDown, 0.55f);
+        }
+
+        /// <summary>An elite or champion fell: the common enemies around lose heart and fall back for a moment.</summary>
+        void BreakMorale()
+        {
+            int n = 0;
+            foreach (var e in Active)
+            {
+                if (e == this || e.ally || e.isBoss || e.rank != EnemyRank.Normal || e.health.IsDead || !e._wasChasing) continue;
+                if (Vector2.Distance(e.transform.position, transform.position) > 8f) continue;
+                e._fleeUntil = Time.time + Random.Range(1.6f, 2.8f); e.ReleaseToken(); n++;
+                if (n == 1) EnemyBarks.Say(e, EnemyBarks.Moment.Panic, 1f, true);
+            }
+            if (n > 0) UIRoot.Toast("¡SUS SEGUIDORES VACILAN!", 1.4f);
         }
 
         // ------------------------------------------------------------ attacks
@@ -374,6 +519,7 @@ namespace WoodsGame
             ApplyLook();
             if (ai == AIProfile.Skirmisher) _retreatUntil = Time.time + 0.9f;
             if (ai == AIProfile.Wraith && hits > 0) StartCoroutine(Fade(1.2f));
+            if (UsesTokens) { ReleaseToken(); _tokenRetryAt = Time.time + Random.Range(0.7f, 1.5f) * (rank == EnemyRank.Normal ? 1f : 0.6f); }
             action = null;
         }
 
@@ -560,8 +706,11 @@ namespace WoodsGame
             if (Random.value < 0.6f) Sfx.Voice(this, "hurt", 0.7f);
             bool stagger = (!isBoss && rank != EnemyRank.Champion) || d.heavy;
             if (stagger && knockbackResist < 0.7f) { CancelAction(); health.SetInvulnerable(false); Lock(isBoss ? 0.15f : 0.3f); }
-            if (!_fled && !ShowsBar && (ai == AIProfile.Skirmisher || ai == AIProfile.Kiter) && health.hp <= health.maxHP / 4)
-            { _fled = true; _fleeUntil = Time.time + 2.5f; }
+            bool retreats = ai == AIProfile.Skirmisher || ai == AIProfile.Kiter ||
+                            (rank == EnemyRank.Normal && (ai == AIProfile.Pack || ai == AIProfile.Duelist || ai == AIProfile.Caster));
+            if (!_fled && !ShowsBar && retreats && health.hp <= health.maxHP * 0.3f)
+            { _fled = true; _fleeUntil = Time.time + 2.5f; ReleaseToken(); EnemyBarks.Say(this, EnemyBarks.Moment.Retreat, 0.85f, true); }
+            else if (!isBoss) EnemyBarks.Say(this, EnemyBarks.Moment.Hurt, 0.12f);
             if (ShowsBar && !_enraged && health.hp <= health.maxHP / 2)
             {
                 _enraged = true;
@@ -582,6 +731,9 @@ namespace WoodsGame
             rb.simulated = false;
             if (ally) { Summoning.OnAllyDied(this); StartCoroutine(FadeOut()); return; }
             if (summoner == null) DropLoot();
+            ReleaseToken();
+            if (rank != EnemyRank.Normal && !isBoss) BreakMorale();
+            else if (!ally) MournComrade();
             GameManager.EnemyKilled(this);
             if (summoner != null) summoner.GetComponent<SummonerBoss>()?.MinionDied(this);
             if (ai == AIProfile.Bomber) StartCoroutine(Explode());
@@ -638,6 +790,8 @@ namespace WoodsGame
             var a = GameAssets.I;
             for (int i = 0; i < coins; i++) Pickup.Drop(a.coinPrefab, transform.position);
             if (Random.value < potionChance) Pickup.DropMat(Random.value < 0.25f ? "venda" : "hierba", transform.position);
+            if (HellDimension.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
+                Pickup.DropMat("brasa", transform.position);                        // Hell's embers
             foreach (var (id, chance) in CraftDB.Drops(typeId, kind))
                 if (Random.value < chance * (rank == EnemyRank.Normal ? 1f : 1.6f)) Pickup.DropMat(id, transform.position, rank == EnemyRank.Champion ? 2 : 1);
             float ac = arrowChance + (GameManager.State.classId == "ranger" ? 0.3f : 0f);

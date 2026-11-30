@@ -60,6 +60,21 @@ namespace WoodsArt.EditorTools
             finally { s_Force = false; }
         }
 
+        /// <summary>Re-slices only the character sheets (cell + pivot from each manifest): needed after a tool changes the
+        /// cell size of existing sheets (Tools/CharAnim/tinypack.py), since import rules only run on new files.</summary>
+        [MenuItem("Tools/Art/Reapply Import Rules (Characters)")]
+        public static void ReapplyCharacters()
+        {
+            s_Force = true;
+            try
+            {
+                AssetDatabase.StartAssetEditing();
+                foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art/Characters" }))
+                    AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
+            }
+            finally { AssetDatabase.StopAssetEditing(); s_Force = false; }
+        }
+
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(ArtRoot) || !assetPath.EndsWith(".png")) return;
@@ -78,7 +93,8 @@ namespace WoodsArt.EditorTools
             ti.alphaSource = TextureImporterAlphaSource.FromInput;
             ti.wrapMode = file.Contains("seamless") ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
             ti.npotScale = TextureImporterNPOTScale.None;
-            if (file == "world_map") ti.isReadable = true;            // the map UI paints fog over it
+            if (file == "world_map") ti.isReadable = true;
+            if (file == "light_radial") ti.filterMode = FilterMode.Bilinear;   // a soft glow: pixel steps drew hard rings            // the map UI paints fog over it
             if (path.Contains("/UI/Title/"))
             {
                 // the title screen illustration is shown scaled to the window: smooth filtering, full size kept
@@ -153,6 +169,9 @@ namespace WoodsArt.EditorTools
             if (file.StartsWith("deco_fence") || file.StartsWith("deco_bridge")) return new Vector2(0.5f, 0.5f);
             if (path.Contains("/Vegetation/") || path.Contains("/Props/") || path.Contains("/Decorations/") ||
                 path.Contains("/World/Nature/") || path.Contains("/World/Structures/") || path.Contains("/World/Interiors/Furniture/") || path.Contains("/External/CuteFantasy/"))
+                return new Vector2(0.5f, 0f);
+            // Hell props (spires, bones) stand on their base; its painted ground, lava and fissure decals stay centred
+            if (path.Contains("/World/Hell/") && !path.Contains("/Ground/") && !file.Contains("seamless") && !file.StartsWith("hell_crack"))
                 return new Vector2(0.5f, 0f);
             // catacomb / cave props stand on their base like every other prop; flat floor pieces stay centred
             if (path.Contains("/World/Catacombs/") && !Regex.IsMatch(file, "^(rune|cracks|plate|hole|grate|ledge|spike_anim|runecircle|secret_)"))

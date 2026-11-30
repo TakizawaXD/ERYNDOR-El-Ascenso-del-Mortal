@@ -15,6 +15,9 @@ namespace WoodsGame
         float _t0;
         Vector2 _scatter;
         float _scatterUntil;
+        Vector2 _origin;
+        bool _settled;
+        static readonly Collider2D[] Hits = new Collider2D[8];
 
         public static Pickup Drop(GameObject prefab, Vector2 at)
         {
@@ -22,6 +25,7 @@ namespace WoodsGame
             var p = Instantiate(prefab, at, Quaternion.identity).GetComponent<Pickup>();
             p._scatter = Random.insideUnitCircle.normalized * Random.Range(1.5f, 3f);
             p._scatterUntil = Time.time + 0.25f;
+            p._origin = at;
             return p;
         }
 
@@ -59,7 +63,17 @@ namespace WoodsGame
 
         void Update()
         {
-            if (Time.time < _scatterUntil) transform.position += (Vector3)(_scatter * Time.deltaTime);
+            if (Time.time < _scatterUntil)
+            {
+                // the scatter stops at walls, furniture and room edges (2026-11-30: coins ended inside walls, out of reach)
+                Vector2 next = (Vector2)transform.position + _scatter * Time.deltaTime;
+                if (Blocked(next)) _scatterUntil = 0; else transform.position = next;
+            }
+            else if (!_settled)
+            {
+                _settled = true;
+                if (Blocked(transform.position) && !Blocked(_origin)) transform.position = _origin;   // still somewhere impossible: back where it fell
+            }
             if (_gfx != transform) _gfx.localPosition = new Vector3(0, Mathf.Round((Mathf.Sin((Time.time + _t0) * 4f) * 0.5f + 0.5f) * 2f) / 16f, 0);
             var p = PlayerController.Current;
             if (p != null && !p.health.IsDead && Time.time > _scatterUntil)
@@ -68,6 +82,23 @@ namespace WoodsGame
                 if (d < magnetRadius) transform.position = Vector2.MoveTowards(transform.position, p.transform.position, (5f - d * 2f) * Time.deltaTime);
                 if (d < 0.35f) Collect(p);
             }
+        }
+
+        /// <summary>A spot the knight cannot reach: inside something solid, outside the room it fell in, or in lava.</summary>
+        bool Blocked(Vector2 p)
+        {
+            var room = Interior.At(_origin);
+            if (room != null && !room.bounds.Contains(p)) return true;
+            if (HellDimension.InLava(p)) return true;
+            int n = Physics2D.OverlapCircle(p, 0.12f, ContactFilter2D.noFilter, Hits);
+            for (int i = 0; i < n; i++)
+            {
+                var c = Hits[i];
+                if (c == null || c.isTrigger || c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<Actor>() != null || c.GetComponentInParent<Pickup>() != null) continue;
+                return true;
+            }
+            return false;
         }
 
         static void Give(PlayerState s, string id, int n)
@@ -83,7 +114,7 @@ namespace WoodsGame
             var s = GameManager.State;
             switch (kind)
             {
-                case PickupKind.Coin: s.coins += s.classId == "merc" ? amount + (amount + 1) / 2 : amount; Sfx.Play("coin", 0.7f); break;   // Mercenario: codicia
+                case PickupKind.Coin: s.coins += Mathf.RoundToInt((s.classId == "merc" ? amount + (amount + 1) / 2 : amount) * (1f + s.Mods.coinPct)); Sfx.Play("coin", 0.7f); break;   // Mercenario: codicia
                 case PickupKind.Potion: Give(s, "medicina", amount); break;      // old map potions are now medicine
                 case PickupKind.Material: Give(s, itemId, amount); break;
                 case PickupKind.Arrows: s.arrows += amount; Sfx.Play("coin", 0.7f); UIRoot.Toast("+" + amount + " FLECHAS"); break;

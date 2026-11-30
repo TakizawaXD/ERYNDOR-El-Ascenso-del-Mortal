@@ -317,7 +317,7 @@ namespace WoodsGame
         }
 
         static string ModeName(TradeMode m) => m == TradeMode.Buy ? "Comprar" : m == TradeMode.Sell ? "Vender" : m == TradeMode.Upgrade ? "Mejorar" : "Reparar";
-        float PriceMul => _vendor == "bruna" && GameManager.State.Has("discount_bruna") ? 0.8f : 1f;
+        float PriceMul => (_vendor == "bruna" && GameManager.State.Has("discount_bruna") ? 0.8f : 1f) * (1f - Mathf.Min(0.3f, GameManager.State.Mods.discount));
 
         void RefreshTrade()
         {
@@ -336,11 +336,10 @@ namespace WoodsGame
             var s = GameManager.State; var rows = new List<Row>();
             if (_stock == "smith")
             {
-                var stock = ItemDB.SmithStock.AsEnumerable();
-                if (_vendor == "tordo") stock = stock.Concat(new[] { "katana_moon", "armor_paladin", "bow_elf", "mace_holy" });
-                foreach (var id in stock.Where(x => !s.Owns(x)))
+                // only what your class can wield, weakest to strongest (2026-11-30); the royal smith (Tordo) has the best steps
+                foreach (var it in ItemDB.ShopFor(s, _vendor == "tordo").Where(x => !s.Owns(x.id)))
                 {
-                    var it = ItemDB.Get(id); int price = Mathf.RoundToInt(it.price * PriceMul);
+                    string id = it.id; int price = Mathf.RoundToInt(it.price * PriceMul);
                     rows.Add(new Row
                     {
                         icon = Ii(it), bigIcon = IiL(it), name = it.name, color = it.RarityColor, right = price.ToString(),
@@ -357,8 +356,9 @@ namespace WoodsGame
                 }
                 return rows;
             }
-            foreach (var (id, price) in Stocks.TryGetValue(_stock, out var st) ? st : Stocks["general"])
+            foreach (var (id, basePrice) in Stocks.TryGetValue(_stock, out var st) ? st : Stocks["general"])
             {
+                int price = Mathf.Max(1, Mathf.RoundToInt(basePrice * PriceMul));
                 var m = CraftDB.Get(id); if (m == null) continue;
                 rows.Add(new Row
                 {
@@ -408,7 +408,7 @@ namespace WoodsGame
             foreach (var st in s.bag.ToArray())
             {
                 var m = CraftDB.Get(st.id); if (m == null) continue;
-                int price = CraftDB.SellPrice(m);
+                int price = CraftDB.SellPrice(m, _stock);                 // firewood: good price only at the general store and the inn
                 rows.Add(new Row
                 {
                     icon = Mi(m), name = m.name + $" x{st.n}", right = "+" + price, title = m.name, sub = $"Llevas {st.n}", desc = m.desc,

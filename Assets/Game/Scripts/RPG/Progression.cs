@@ -17,6 +17,7 @@ namespace WoodsGame
                 case EnemyKind.BloodMonster: s.bloodKills++; break;
                 case EnemyKind.Demon: s.demonKills++; break;
             }
+            if (HellDimension.Contains(e.transform.position)) s.hellKills++;
             if (e.rank == EnemyRank.Elite) s.eliteKills++;
             if (e.rank == EnemyRank.Champion) s.champions++;
             if (!string.IsNullOrEmpty(e.bossFlag)) s.Set(e.bossFlag);
@@ -26,6 +27,7 @@ namespace WoodsGame
             // class perk: the Dark Knight drinks from every kill
             var p = PlayerController.Current;
             if (s.classId == "dark" && p != null && !p.health.IsDead) p.health.Heal(e.rank == EnemyRank.Normal ? 1 : 3);
+            if (s.Skill("killheal") && p != null && !p.health.IsDead) p.health.Heal(2);            // skill tree
             if (s.Threat > threatBefore)
                 UIRoot.Toast($"AMENAZA {s.Threat}: EL MUNDO RESPONDE A TU MATANZA", 2.6f);
             Quests.Refresh();
@@ -35,11 +37,13 @@ namespace WoodsGame
         {
             var s = GameManager.State;
             if (s.level >= PlayerState.MaxLevel) return;
+            amount = Mathf.RoundToInt(amount * (1f + s.Mods.xpPct));          // skill tree: Erudito
             s.xp += amount;
             while (s.level < PlayerState.MaxLevel && s.xp >= s.XpToNext)
             {
                 s.xp -= s.XpToNext;
                 s.level++;
+                if (s.level % 3 == 0) UIRoot.Toast("+1 PUNTO DE HABILIDAD · PULSA H", 3f);
                 int pts = s.Class.pointsPerLevel;
                 s.attrPoints += pts;
                 s.RecalcHP(true);

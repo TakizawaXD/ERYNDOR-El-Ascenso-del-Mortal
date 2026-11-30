@@ -30,6 +30,20 @@ namespace WoodsGame
             _sr.sortingLayerID = _body ? _body.sortingLayerID : 0;
         }
 
+        static readonly int P_MoveX = Animator.StringToHash("MoveX");
+        RuntimeAnimatorController _sideCtrl; bool _sideOnly;
+
+        /// <summary>The animator has no Up clips: a side-view character.</summary>
+        bool SideOnly()
+        {
+            if (_anim == null || _anim.runtimeAnimatorController == null) return false;
+            if (_anim.runtimeAnimatorController == _sideCtrl) return _sideOnly;
+            _sideCtrl = _anim.runtimeAnimatorController;
+            _sideOnly = true;
+            foreach (var c in _sideCtrl.animationClips) if (c != null && c.name.EndsWith("_Up")) { _sideOnly = false; break; }
+            return _sideOnly;
+        }
+
         void LateUpdate()
         {
             if (_sr == null || _actor == null) return;
@@ -44,6 +58,9 @@ namespace WoodsGame
             if (hidden) return;
 
             Vector2 f = _actor.facing;
+            // side-view characters (Tiny RPG, Lich) only face left or right: going up or down they keep their last side,
+            // so the weapon goes with that side instead of jumping behind the body (2026-11-28)
+            if (Mathf.Abs(f.y) > 0.5f && SideOnly()) f = new Vector2(_anim.GetFloat(P_MoveX) < 0f ? -1f : 1f, 0f);
             bool moving = _anim && _anim.GetBool(P_Moving);
             _bob = moving ? _bob + Time.deltaTime * 10f : 0f;
             float by = moving ? Mathf.Round(Mathf.Sin(_bob) * 1f) / 16f : 0f;

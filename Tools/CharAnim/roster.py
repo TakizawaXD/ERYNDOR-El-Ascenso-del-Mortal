@@ -1,4 +1,4 @@
-"""The new character roster (the two sheets the user added to Assets/Scripts) cut out and animated.
+"""The new character roster (the two sheets in SourceArt/Referencias, first added to Assets/Scripts) cut out and animated.
 
   python roster.py [Name ...]  -> Assets/Art/Characters/<Name>/<Cat>/<Name>_<Anim>_<Dir>.png + <Name>_animations.json
                                   Documentation/CharacterPreviews/roster.png
@@ -7,6 +7,10 @@ The sheets are previews drawn at x4 on a grey background: they are read (never c
 figure is cut out by its box keeping only the pixel islands that mostly belong to it (neighbours overlap a little).
 The baked ground shadow is dropped (the game draws its own). Every figure goes into the shared 64x64 cell with its
 ground on row 51, so the existing CharacterAnimationBuilder makes its clips and controller.
+
+NOTE (2026-11-28): 20 of these characters (the 9 heroes, the werewolves, the slime, the goblins and the skeletons) now carry
+the REAL animations of the full pack (Tools/CharAnim/tinypack.py --merge). Running this tool again overwrites them with the
+made-up motion: run tinypack.py --merge right after it.
 
 Animations (4 directions; Right = the drawing, Left = mirror, Down/Up = the drawing with direction-correct effects):
   Idle (breathing, or hovering for flyers), Walk (step + bob), Attack (wind-up, lunge, slash), HeavyAttack (rise and
@@ -20,8 +24,8 @@ from scipy import ndimage
 from engine import *
 import fxdraw as X
 
-SRC = os.path.join(ROOT, 'Assets', 'Scripts')
-SHEETS = ['+6Q38I.png', 'LdBfCI.png']
+SRC = os.path.join(ROOT, 'SourceArt', 'Referencias')          # the two roster sheets (moved out of Assets/Scripts)
+SHEETS = ['enemigos_referencia_1.png', 'enemigos_referencia_2.png']
 PREVIEW = os.path.join(ROOT, 'Documentation', 'CharacterPreviews', 'roster.png')
 BG = (110, 110, 110)
 SHADOW = (83, 69, 69)

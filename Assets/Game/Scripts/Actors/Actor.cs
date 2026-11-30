@@ -68,10 +68,13 @@ namespace WoodsGame
         /// <summary>Keeps the actor still for a moment (e.g. kneeling to stroke a cat).</summary>
         public void HoldStill(float seconds) { moveVel = Vector2.zero; Lock(seconds); }
 
+        float _side = 1f;      // last horizontal facing: side-view characters keep looking that way while walking up/down
+
         public void Face(Vector2 dir)
         {
             if (dir.sqrMagnitude > 0.01f) facing = Combat.Snap4(dir);
-            if (anim) { anim.SetFloat(P_MoveX, facing.x); anim.SetFloat(P_MoveY, facing.y); }
+            if (facing.x != 0f) _side = Mathf.Sign(facing.x);
+            if (anim) { anim.SetFloat(P_MoveX, Combat.AnimX(facing, _side)); anim.SetFloat(P_MoveY, facing.y); }
         }
 
         protected void SetLocomotion(float speed01)

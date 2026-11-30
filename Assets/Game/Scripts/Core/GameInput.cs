@@ -57,6 +57,20 @@ namespace WoodsGame
         public static bool Parry => Source.Parry;
         public static bool Cycle => Source.Cycle;
         public static bool Summon => Source.Summon;
+        /// <summary>H: the skill tree (keyboard only, outside the IInputSource interface).</summary>
+        public static bool Skills => Source is KeyboardInput && Input.GetKeyDown(KeyCode.H);
+        /// <summary>1, 2, 3 (top row or keypad): the active skill on that key (0..2), -1 when none was pressed.</summary>
+        public static int AbilitySlot
+        {
+            get
+            {
+                if (!(Source is KeyboardInput)) return -1;
+                if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) return 0;
+                if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) return 1;
+                if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) return 2;
+                return -1;
+            }
+        }
     }
 
     /// <summary>Keyboard (legacy Input Manager) — WASD/arrows, Shift, J K L, Space, E, Q, R, F, Ctrl/U, Esc, Enter.</summary>

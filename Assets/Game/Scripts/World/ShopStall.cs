@@ -3,6 +3,7 @@ namespace WoodsGame
     /// <summary>Market stall: opens the shop panel.</summary>
     public class ShopStall : Interactable
     {
+        protected override bool Cullable => true;
         [UnityEngine.Tooltip("blacksmith: sells weapons and armour instead of potions")] public bool smith;
         public override void Interact(PlayerController p)
         {

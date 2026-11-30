@@ -46,6 +46,16 @@ namespace WoodsGame.EditorTools
             ("ImpSwarm",        "ENJAMBRE DE DIABLILLOS", EnemyKind.Demon,      AIProfile.Pack,       14, 2, 2.6f, 6.5f, false, 9),
             ("LavaGolem",       "GÓLEM DE LAVA",        EnemyKind.Demon,        AIProfile.Brute,      30, 5, 1.5f, 6f,   false, 18),
             ("DemonQueen",      "REINA DEMONIO",        EnemyKind.Demon,        AIProfile.Caster,     20, 3, 2.0f, 8f,   true,  16),
+            // Hell (2026-11-28, Tiny RPG Character Asset Pack 02 via Tools/CharAnim/tinypack2.py)
+            ("HellKnightSpear", "CABALLERO NEGRO",      EnemyKind.Demon,        AIProfile.Duelist,    22, 4, 2.4f, 7f,   false, 14),
+            ("HellKnightShield","CABALLERO DEL ESCUDO NEGRO", EnemyKind.Demon,  AIProfile.Brute,      30, 4, 1.8f, 6.5f, false, 16),
+            ("HellBlood",       "SANGRE INFERNAL",      EnemyKind.BloodMonster, AIProfile.Ambusher,   14, 3, 2.2f, 5f,   false, 8),
+            ("HellBloodFlyer",  "FAUCES ALADAS",        EnemyKind.BloodMonster, AIProfile.Skirmisher, 12, 3, 3.4f, 7f,   false, 8),
+            ("HellEye",         "OJO DEL ABISMO",       EnemyKind.Demon,        AIProfile.Kiter,      14, 3, 1.8f, 9f,   true,  10),
+            ("LavaSlime",       "LIMO DE LAVA",         EnemyKind.Demon,        AIProfile.Bomber,     16, 3, 1.6f, 6f,   true,  9),
+            ("HellMinotaur",    "MINOTAURO INFERNAL",   EnemyKind.Demon,        AIProfile.Charger,    34, 5, 2.8f, 7.5f, false, 20),
+            ("HellWarlock",     "BRUJO INFERNAL",       EnemyKind.Demon,        AIProfile.Caster,     18, 3, 2.0f, 8.5f, true,  14),
+            ("HellDevil",       "EL DIABLO",            EnemyKind.Demon,        AIProfile.Brute,      60, 5, 2.2f, 9f,   true,  80),
         };
 
         static readonly Dictionary<string, Color> RosterGlow = new Dictionary<string, Color>
@@ -54,6 +64,8 @@ namespace WoodsGame.EditorTools
             { "DemonQueen", new Color(1f, 0.8f, 0.3f) }, { "EyeWatcher", new Color(0.8f, 0.5f, 1f) }, { "Werewolf", new Color(1f, 0.85f, 0.3f) },
             { "Hellhound", new Color(1f, 0.4f, 0.1f) }, { "FireSlug", new Color(1f, 0.55f, 0.15f) }, { "DemonGreat", new Color(1f, 0.35f, 0.15f) },
             { "GoblinShaman", new Color(0.6f, 1f, 0.3f) }, { "SkeletonSpear", new Color(0.5f, 0.9f, 1f) },
+            { "LavaSlime", new Color(1f, 0.5f, 0.15f) }, { "HellWarlock", new Color(1f, 0.3f, 0.2f) }, { "HellEye", new Color(1f, 0.3f, 0.3f) },
+            { "HellDevil", new Color(1f, 0.25f, 0.1f) }, { "HellMinotaur", new Color(1f, 0.45f, 0.15f) },
         };
 
         /// <summary>Called from BuildRpgAssets: prefabs of the new monsters, added to GameAssets.enemyPrefabs.</summary>

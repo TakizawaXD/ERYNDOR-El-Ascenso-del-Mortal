@@ -10,7 +10,12 @@ namespace WoodsGame
         public Sprite broken;
         public float coinChance = 0.4f;
         public float potionChance = 0.05f;
+        [Tooltip("a material it may leave (bushes: herbs, hay: wood...)")]
+        public string matDrop;
+        [Range(0, 1)] public float matChance;
         bool _done;
+
+        public bool Broken => _done;
 
         public void Break()
         {
@@ -21,6 +26,7 @@ namespace WoodsGame
             var a = GameAssets.I;
             if (Random.value < coinChance) Pickup.Drop(a.coinPrefab, transform.position);
             if (Random.value < potionChance) Pickup.Drop(a.potionPrefab, transform.position);
+            if (!string.IsNullOrEmpty(matDrop) && Random.value < matChance) Pickup.DropMat(matDrop, transform.position);
             foreach (var c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
             var sr = GetComponent<SpriteRenderer>();
             if (broken && sr) { sr.sprite = broken; sr.sortingOrder = -1; }

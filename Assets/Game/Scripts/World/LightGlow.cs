@@ -34,6 +34,7 @@ namespace WoodsGame
         }
 
         void Awake() { _sr = GetComponent<SpriteRenderer>(); _seed = Random.value * 10f; }
+        void Start() { PerfCuller.Register(this); }
         void OnEnable() { All.Add(this); Apply(); }
         void OnDisable() { All.Remove(this); }
 
@@ -41,13 +42,21 @@ namespace WoodsGame
         {
             if (Mathf.Abs(v - _intensity) < 0.001f && Time.frameCount % 4 != 0) return;
             _intensity = v;
-            for (int i = 0; i < All.Count; i++) All[i].Apply();
+            // only glows on screen need their flicker: an enabled glow out of view keeps its colour until it comes back
+            for (int i = 0; i < All.Count; i++) { var g = All[i]; if (!g._sr || !g._sr.enabled || g._sr.isVisible) g.Apply(); }
         }
+
+        /// <summary>Overall strength of every glow (lights were too strong in caves and dark places).</summary>
+        public const float Global = 0.7f;
 
         void Apply()
         {
             if (_sr == null) return;
-            float k = alwaysOn ? Mathf.Max(0.55f, _intensity) : _intensity;
+            // "always on" lights (fireplaces, torches, braziers, enemy eyes) keep a floor indoors and underground; out in the
+            // daylight they fade almost away, so street torches no longer leave white blots on the walls at noon
+            bool sheltered = Interior.Current != null || WorldInfo.PlayerUnderground;
+            float k = alwaysOn ? Mathf.Max(sheltered ? 0.45f : 0.1f, _intensity) : _intensity;
+            k *= Global;
             float f = 1f + Mathf.Sin(Time.time * 9f + _seed) * flicker + Mathf.Sin(Time.time * 23f + _seed * 3f) * flicker * 0.5f;
             float a = Mathf.Clamp01(k * strength * f * extra);
             _sr.enabled = a > 0.02f;

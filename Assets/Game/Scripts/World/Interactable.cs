@@ -14,7 +14,11 @@ namespace WoodsGame
         public virtual bool CanInteract => true;
         public abstract void Interact(PlayerController p);
 
-        protected virtual void OnEnable() { All.Add(this); }
+        /// <summary>Static kinds (chests, signs, doors, herbs...) let the PerfCuller put them to sleep off screen.</summary>
+        protected virtual bool Cullable => false;
+        bool _cullAsked;
+
+        protected virtual void OnEnable() { All.Add(this); if (Cullable && !_cullAsked) { _cullAsked = true; PerfCuller.Register(this); } }
         protected virtual void OnDisable() { All.Remove(this); }
 
         public static Interactable Nearest(Vector2 at, float radius)

@@ -6,6 +6,7 @@ namespace WoodsGame
     /// Flor de luna only opens at night. Ore needs a few blows (the knight kneels and picks it).</summary>
     public class Gatherable : Interactable
     {
+        protected override bool Cullable => true;
         public int kind;                 // index into CraftDB.GatherKinds
         public Sprite ready, picked;
         public int amount = 1;
@@ -49,7 +50,7 @@ namespace WoodsGame
             var s = GameManager.State;
             s.flags.RemoveAll(f => f.StartsWith(Key + ":"));
             s.flags.Add(Key + ":" + s.day);
-            int n = amount + (Mineral ? 0 : Random.Range(0, 2));
+            int n = amount + (Mineral ? 0 : Random.Range(0, 2)) + (s.Skill("looter") ? 1 : 0);   // skill tree: Saqueador
             int stored = s.Give(MatId, n);
             var m = CraftDB.Get(MatId);
             Sfx.PlayAt(Mineral ? "anvil" : "gather", transform.position, 0.7f);

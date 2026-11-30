@@ -174,6 +174,9 @@ namespace WoodsGame.EditorTools
             Func<int, int, char, bool> skip = null)
         {
             var houses = new List<(GameObject, char, int, int, Vector3)>();
+            var stumpSprite = WOne("Nature/stump.png");
+            var rubbleSprite = WOne("Catacombs/rubble.png");
+            var hellGate = WSheet("Effects/rune_circle_anim_96x56.png");
             GameObject Resident(char kind, int x, int row, Vector3 at, Transform parent)
             {
                 var go = Spawn(RegionalType(kind, regionRows[row][x]), parent, at);
@@ -209,7 +212,7 @@ namespace WoodsGame.EditorTools
                         case 'o': case 'b': case 'd': Resident(c, x, row, mid, actors); continue;
                         case 'K': Spawn("OrcChieftain", actors, mid); continue;
                         case 'Q': Spawn("BloodMother", actors, mid); continue;
-                        case 'B': Spawn("DemonLord", actors, mid); continue;
+                        case 'B': HellGateAt(build, foot, hellGate); continue;          // the altar where the Demon Lord was: the gate to Hell
                         case 'h': Spawn("Potion", items, mid); continue;
                         case 'a': { var p = Spawn("ArrowBundle", items, mid); p.GetComponent<Pickup>().amount = 6; continue; }
                         case '(': Breakable(Deco(build, "Barrel", props[0], foot, new Vector2(0.75f, 0.55f), 0.3f), null, 0.5f); continue;
@@ -260,10 +263,54 @@ namespace WoodsGame.EditorTools
                     if (c == 'l' || c == 'y' || c == 'z' || c == 'g' || c == 'G' || c == 'q')
                         deco.GetComponent<SpriteRenderer>().flipX = ((x + row) & 1) == 1;      // cheap variety
                     if (c == '6' || c == '7' || c == '8') houses.Add((deco, c, x, row, foot));
+                    else if (c == 'J' || c == 'j' || c == '0') houses.Add((deco, c, x, row, foot));     // mills, lighthouse, watchtowers: enterable too
+                    // the world can be broken (2026-11-30): fences, hay, crops, bushes, flowers, cattails and logs fall to your
+                    // weapon; the soft ones get a trigger collider so you still walk through them
+                    if (BreakDrops.TryGetValue(c, out var bd))
+                    {
+                        if (deco.GetComponent<Collider2D>() == null) { var tc = deco.AddComponent<BoxCollider2D>(); tc.isTrigger = true; tc.size = new Vector2(0.7f, 0.45f); tc.offset = new Vector2(0, 0.2f); }
+                        var bk = deco.AddComponent<Breakable>(); bk.coinChance = bd.coin; bk.potionChance = 0; bk.matDrop = bd.mat; bk.matChance = bd.chance;
+                    }
+                    // trees give firewood, rocks give stone (hit them with your weapon) — 2026-11-28
+                    if ("TUtAVuiIkY".IndexOf(c) >= 0 && deco.GetComponent<Collider2D>() != null)
+                    {
+                        var ch = deco.AddComponent<Choppable>(); ch.kind = Choppable.Kind.Tree; ch.stump = stumpSprite;
+                        ch.toughness = c == 't' || c == 'u' ? 3 : 5;
+                    }
+                    else if ((c == 'r' || c == 'R' || c == 'W') && deco.GetComponent<Collider2D>() != null)
+                    {
+                        var ch = deco.AddComponent<Choppable>(); ch.kind = Choppable.Kind.Rock; ch.stump = rubbleSprite;
+                        ch.toughness = c == 'r' ? 3 : 6;
+                    }
                 }
             BuildCastleWalls(d, build, (x, row, c) => (skip != null && skip(x, row, c)) || IsClearing(d, x, row, c));
             return houses;
         }
+
+        /// <summary>The obsidian altar of Monte Ceniza: a rune circle on the ground, a dark throne-like stone and a glow.
+        /// With the souls of every boss of the Earth it opens the gate to Hell (HellGate, HellDimension).</summary>
+        static void HellGateAt(Transform parent, Vector3 foot, Sprite[] runes)
+        {
+            var go = Deco(parent, "HellGate", One(WA + "Catacombs/pedestal_b.png"), foot, new Vector2(1f, 0.5f), 0.2f);
+            go.GetComponent<SpriteRenderer>().color = new Color(0.7f, 0.45f, 0.45f);
+            if (runes != null && runes.Length > 0)
+            {
+                var r = new GameObject("Rune"); r.transform.SetParent(go.transform, false); r.transform.localPosition = new Vector3(0, 0.1f, 0);
+                var sr = r.AddComponent<SpriteRenderer>(); sr.sprite = runes[0]; sr.sortingOrder = -5; sr.color = new Color(1f, 0.45f, 0.35f);
+                Loop(r, runes, 8);
+            }
+            LightGlow.Attach(go.transform, new Vector2(0, 0.6f), 3.6f, new Color(1f, 0.3f, 0.15f), 0.6f, true);
+            go.AddComponent<HellGate>().promptHeight = 1.6f;
+        }
+
+        /// <summary>Breakable scenery of the overworld: entity char -> (coin chance, material, its chance).</summary>
+        static readonly Dictionary<char, (float coin, string mat, float chance)> BreakDrops = new Dictionary<char, (float, string, float)>
+        {
+            { '/', (0.05f, "madera", 0.3f) }, { '*', (0.1f, "madera", 0.2f) }, { ';', (0.02f, "hierba", 0.25f) },
+            { 'g', (0.06f, "hierba", 0.3f) }, { 'G', (0.06f, "hierba", 0.35f) }, { 'q', (0.06f, "seta_roja", 0.2f) },
+            { 'y', (0.02f, "hierba", 0.2f) }, { 'z', (0.02f, "hierba", 0.2f) }, { 'M', (0.03f, "seta_roja", 0.35f) },
+            { 'e', (0.02f, "raiz", 0.25f) }, { 'n', (0.08f, "lena", 0.6f) },
+        };
 
         static void AddWaterGlints(LevelData d, Transform world)
         {

@@ -334,7 +334,7 @@ namespace WoodsGame
                 quest = new NpcQuest
                 {
                     title = "DESCANSO PARA LOS CAÍDOS", counter = s => s.demonKills, n = 6,
-                    offer = "Dale descanso a mis hombres. Derrota a 6 demonios o caballeros caídos. Te daré la espada que me dio el Rey.",
+                    offer = "Dale descanso a mis hombres. Derrota a 6 no muertos o caballeros caídos. Te daré la espada que me dio el Rey.",
                     accepted = "Que los dioses guíen tu filo.",
                     progress = "Aún vagan almas por la Ciudadela.",
                     done = "Lo has hecho. Toma la espada del caballero. Úsala mejor que yo.",
@@ -355,7 +355,7 @@ namespace WoodsGame
                 night = L("La flor de luna solo se abre bajo la luna. Lo dice el Herbario de Vela, página trescientos doce."),
                 barks = L("Mmm... interesante.", "¿Dónde puse ese tomo?", "Fascinante."),
                 topics = new[] { ("¿Qué es la maldición del Invocador?", "Los textos dicen que quien derrota a un invocador hereda su don: alzar a los caídos como siervos. Cuatro a lo sumo; el alma no aguanta más. Y el que muere al servirte... no vuelve."),
-                                 ("¿Qué hay en el Monte Ceniza?", "El Señor Demonio duerme bajo el volcán. Un sello lo contiene, sostenido por dos guardianes: Gorgrak el Caudillo y la Madre de Sangre. Si caen ambos, el sello cae.") },
+                                 ("¿Qué hay en el Monte Ceniza?", "Tras el sello, sostenido por Gorgrak el Caudillo y la Madre de Sangre, hay un altar de obsidiana. Los libros dicen que con las almas de los jefes de la Tierra se abre allí la puerta del Infierno, donde reina el Diablo.") },
                 choice = new NpcChoice
                 {
                     ask = "Una pregunta para mi tratado: ¿el conocimiento es poder o es peligro?",
@@ -420,7 +420,7 @@ namespace WoodsGame
                 again = L("¿Te he contado cuando derroté a doce orcos con una sola mano? Eran pequeños, pero doce.", "Nada pasa por esta muralla sin que Galen lo vea.", "¡Ah, mi rival en gloria!"),
                 friend = L("¡Hermano de armas! Esta noche cenamos juntos y te cuento lo de los doce orcos. Otra vez."),
                 night = L("De noche la muralla es mía. Y de los espectros. Pero sobre todo mía."),
-                barks = L("¡Nada que ver aquí!", "¡Por el Rey!", "*bostezo*"),
+                barks = L("¡Nada que ver aquí!", "¡Por el Rey!", "¡Aaah... qué sueño!"),
                 topics = new[] { ("¿Algún consejo de combate?", "¡Corre! Pero no siempre: correr gasta aliento, y sin aliento no puedes ni rodar. Guarda un poco para la voltereta. Eso me lo enseñó... yo mismo."),
                                  ("¿Qué hay al sur?", "El Pantano Carmesí y la torre oscura. La Madre de Sangre. No he ido. No por miedo. Por... estrategia.") },
                 choice = new NpcChoice

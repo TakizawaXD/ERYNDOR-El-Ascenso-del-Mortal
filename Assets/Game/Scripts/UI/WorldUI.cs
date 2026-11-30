@@ -13,11 +13,14 @@ namespace WoodsGame
         RectTransform _root, _miniBox, _map, _journal, _sheet;
         readonly List<RectTransform> _panels = new List<RectTransform>();
         Image _sheetPortrait;
-        Text _sheetLeft, _sheetRight, _sheetPoints, _sheetHelp;
-        MenuList _attrMenu;
+        Text _sheetHelp;
         float _sheetAnim;
         RawImage _mini, _mapImg;
         Image _miniDot;
+        RectTransform _miniTab;
+        Text _miniRegion;
+        static bool _miniOn;
+        const float MiniW = 64, MiniH = 40;
         RectTransform _markers;
         Text _journalText;
         Texture2D _fogTex;
@@ -53,13 +56,23 @@ namespace WoodsGame
         {
             _root = UIRoot.CreateCanvas(transform, 90);
             var a = GameAssets.I;
-            // minimap (top-right)
-            _miniBox = UIRoot.Rect(_root, "Minimap", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-5, -5), new Vector2(62, 40));
-            var mframe = UIRoot.Img(_miniBox, a ? a.flatSlot : null, true); mframe.rectTransform.sizeDelta = new Vector2(62, 40); mframe.color = new Color(1, 1, 1, 0.9f);
+            // minimap (top-right): the game's ornate purple frame (9-slice drawn at half size), the map, the player dot,
+            // and under it a tab with the region or town you are in
+            _miniBox = UIRoot.Rect(_root, "Minimap", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-4, -4), new Vector2(MiniW + 12, MiniH + 12));
             _mini = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
             _mini.transform.SetParent(_miniBox, false);
-            _mini.rectTransform.sizeDelta = new Vector2(60, 38);
-            _miniDot = UIRoot.Img(_miniBox, null, false); _miniDot.color = UIRoot.Red; _miniDot.rectTransform.sizeDelta = new Vector2(2, 2);
+            _mini.rectTransform.sizeDelta = new Vector2(MiniW, MiniH);
+            var mframe = UIRoot.Img(_miniBox, a ? a.hudMapFrame : null, true);
+            mframe.rectTransform.sizeDelta = new Vector2(MiniW + 12, MiniH + 12);
+            if (a && a.hudMapFrame) { mframe.type = Image.Type.Sliced; mframe.pixelsPerUnitMultiplier = 2f; mframe.fillCenter = false; mframe.color = Color.white; }
+            else { mframe.sprite = a ? a.flatSlot : null; mframe.type = Image.Type.Sliced; mframe.color = new Color(1, 1, 1, 0.9f); mframe.transform.SetAsFirstSibling(); }
+            _miniDot = UIRoot.Img(_miniBox, null, false); _miniDot.color = UIRoot.Red; _miniDot.rectTransform.sizeDelta = new Vector2(3, 3);
+            var b = BossAssets.I;
+            _miniTab = UIRoot.Rect(_miniBox, "Region", new Vector2(1, 0), new Vector2(1, 0), new Vector2(0, -12), new Vector2(MiniW + 12, 12));
+            var tab = UIRoot.Img(_miniTab, b ? b.objectivePanel : null, true); UIRoot.Stretch(tab.rectTransform);
+            tab.color = b && b.objectivePanel ? new Color(1, 1, 1, 0.9f) : new Color(0.05f, 0.03f, 0.08f, 0.8f);
+            _miniRegion = UIRoot.Label(_miniTab, "", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, UIRoot.Cream);
+            _miniBox.localScale = new Vector3(Hud.Scale, Hud.Scale, 1);       // drawn at the compact HUD's half scale
             _miniBox.gameObject.SetActive(false);
 
             // full map
@@ -78,6 +91,8 @@ namespace WoodsGame
 
             BuildSheet();
             BuildInventory();
+            BuildLook();                                   // hero customisation (WorldUI.Look.cs)
+            BuildSkills();                                 // skill tree (WorldUI.Skills.cs)
             BuildLists();
             BuildTalk();
             CloseAll();
@@ -105,23 +120,44 @@ namespace WoodsGame
             var p = PlayerController.Current;
             bool inWorld = wi != null && p != null && LevelInfo.Current != null && !GameManager.Ended;
             _miniBox.gameObject.SetActive(inWorld && !PanelOpen && Interior.Current == null && !wi.Underground(p.transform.position));
+            _miniOn = _miniBox.gameObject.activeSelf;
             if (inWorld && _sheet.gameObject.activeSelf) AnimateSheet();
             if (inWorld && _inv.gameObject.activeSelf) InventoryInput();
+            if (inWorld && _look.gameObject.activeSelf) { LookInput(); AnimateLook(); }
+            if (inWorld && _skills.gameObject.activeSelf && !GameInput.Skills) SkillsInput();
             if (inWorld) ListsInput();
             if (inWorld && _talk.gameObject.activeSelf) AnimateTalk();
             if (!inWorld) return;
             _blink += Time.unscaledDeltaTime;
             if (_mini.texture == null || Time.frameCount % 120 == 0) _mini.texture = MapTexture(true);
-            // minimap window: 60x38 tiles around the player
+            // minimap window: MiniW x MiniH tiles around the player
             float sw = wi.IsWorld ? wi.surfaceWidth : wi.width;          // the map picture covers the surface only
             float u = p.transform.position.x / sw, v = p.transform.position.y / wi.height;
-            float ww = 60f / sw, hh = 38f / wi.height;
+            float ww = MiniW / sw, hh = MiniH / wi.height;
             _mini.uvRect = new Rect(Mathf.Clamp(u - ww / 2, 0, 1 - ww), Mathf.Clamp(v - hh / 2, 0, 1 - hh), ww, hh);
             var r = _mini.uvRect;
-            _miniDot.rectTransform.anchoredPosition = new Vector2((u - r.x) / r.width * 60 - 30, (v - r.y) / r.height * 38 - 19);
+            _miniDot.rectTransform.anchoredPosition = new Vector2((u - r.x) / r.width * MiniW - MiniW / 2, (v - r.y) / r.height * MiniH - MiniH / 2);
             _miniDot.enabled = (_blink % 0.6f) < 0.4f;
+            if (_miniOn && Time.frameCount % 15 == 0)
+            {
+                _miniRegion.text = PlaceName(wi, p.transform.position);
+                _miniTab.gameObject.SetActive(_miniRegion.text.Length > 0);
+                _miniTab.sizeDelta = new Vector2(Mathf.Max(MiniW + 12, Mathf.Ceil(_miniRegion.preferredWidth) + 12), 12);   // grows to the left
+            }
             if (_map.gameObject.activeSelf) { MapInput(); UpdateMapView(wi, p); }
         }
+
+        /// <summary>Town or zone you stand in, else the region of the overworld ("" when unknown).</summary>
+        static string PlaceName(WorldInfo wi, Vector2 pos)
+        {
+            var area = wi.IsWorld ? MapDB.AreaAt(pos) : MapDB.Get(LevelInfo.Current != null ? GameManager.CurrentMap : "");
+            if (area != null && !string.IsNullOrEmpty(area.title) && !area.IsWorld) return UIRoot.Pretty(area.title);
+            string n = MapDB.RegionName(wi.RegionAt(pos));
+            return string.IsNullOrEmpty(n) ? "" : UIRoot.Pretty(n);
+        }
+
+        /// <summary>True while the minimap is on screen (the HUD puts the objectives under it).</summary>
+        public static bool MinimapVisible => _miniOn;
 
         // ================================================================ API
         public static void CloseAll() => CloseAll(true);
@@ -169,7 +205,7 @@ namespace WoodsGame
                 string prog = q.goal > 1 ? $" {Mathf.Min(q.progress(s), q.goal)}/{q.goal}" : "";
                 lines.Add($"{mark} {(q.main ? "* " : "")}{q.title}{prog}");
             }
-            var npcJobs = Dialogue.JournalLines().ToList();
+            var npcJobs = Dialogue.JournalLines().Concat(Bounties.JournalLines()).ToList();
             if (npcJobs.Count > 0) { lines.Add(""); lines.Add("ENCARGOS"); lines.AddRange(npcJobs); }
             var next = Quests.Visible(s).FirstOrDefault(q => q.main && !q.Rewarded(s));
             lines.Add("");
@@ -181,82 +217,6 @@ namespace WoodsGame
             Open(I._journal);
         }
 
-        // ---------------------------------------------------------------- character sheet (C)
-        void BuildSheet()
-        {
-            _sheet = Panel("CharacterSheet", new Vector2(296, 168));
-            var box = _sheet.Find("Box");
-            Label(box, "FICHA DEL HÉROE", new Vector2(0.5f, 1), new Vector2(0, -6), TextAnchor.UpperCenter, Ink);
-            var frame = UIRoot.Rect(box, "Portrait", new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -18), new Vector2(66, 66));
-            frame.gameObject.AddComponent<Image>().color = new Color32(0xff, 0xff, 0xff, 0x30);
-            var inner = UIRoot.Rect(frame, "In", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(64, 64));
-            inner.gameObject.AddComponent<Image>().color = new Color32(0x3e, 0x89, 0x48, 0xff);
-            _sheetPortrait = UIRoot.Img(inner, null, false); _sheetPortrait.rectTransform.sizeDelta = new Vector2(64, 64);
-            _sheetLeft = Label(box, "", new Vector2(0, 1), new Vector2(10, -88), TextAnchor.UpperLeft, Ink2);
-            _sheetLeft.rectTransform.sizeDelta = new Vector2(84, 74); _sheetLeft.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _sheetPoints = Label(box, "", new Vector2(0, 1), new Vector2(86, -18), TextAnchor.UpperLeft, Ink);
-            _sheetRight = Label(box, "", new Vector2(0, 1), new Vector2(196, -18), TextAnchor.UpperLeft, Ink2);
-            _sheetRight.rectTransform.sizeDelta = new Vector2(96, 140);
-            _sheetHelp = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 6), TextAnchor.LowerCenter, Ink2);
-        }
-
-        public static void ToggleCharacter()
-        {
-            if (I._sheet.gameObject.activeSelf) { CloseAll(); return; }
-            Open(I._sheet);
-            I.RefreshSheet(0);
-        }
-
-        const string NL = "\n";
-
-        void RefreshSheet(int index)
-        {
-            var s = GameManager.State;
-            var k = s.Class;
-            var p = PlayerController.Current;
-            int hp = p ? p.health.hp : s.hp;
-            _sheetLeft.text = UIRoot.Pretty(string.Join(NL, k.name, k.perk)) + NL + NL + s.Weapon.name + NL + s.Bow.name + NL + s.ArmorItem.name;
-            _sheetPoints.text = $"Nivel {s.level}   XP {s.xp}/{s.XpToNext}" + NL + (s.attrPoints > 0 ? $"Puntos para repartir: {s.attrPoints}" : "Atributos");
-            _sheetRight.text = UIRoot.Pretty(string.Join(NL,
-                $"VIDA      {hp}/{s.maxHP}", $"ESPADA    {s.SwordDamage}", $"ARCO      {s.ArrowDamage}",
-                $"CRÍTICO   {Mathf.RoundToInt(s.CritChance * 100)}%", $"ARMADURA  {s.Armor}", $"ESQUIVA   {Mathf.RoundToInt(s.DodgeChance * 100)}%",
-                $"VELOCIDAD {Mathf.RoundToInt(s.SpeedMultiplier * 100)}%", $"AGUANTE   {Mathf.RoundToInt(s.MaxStamina)}", $"VENDA     +{s.HealPower(4)}",
-                $"ENEMIGOS  {s.kills}", $"PODEROSOS {s.eliteKills + s.champions}", $"AMENAZA   {s.Threat}/10",
-                $"DÍA {s.day}  {DayNight.TimeText}"));
-            var labels = new string[5]; var acts = new Action[5];
-            for (int i = 0; i < 5; i++)
-            {
-                int a = i;
-                labels[i] = $"{KnightClass.AttrNames[i],-10}{s.Get(i),3}" + (s.attrPoints > 0 ? " +" : "  ");
-                acts[i] = () => SpendPoint(a);
-            }
-            if (_attrMenu == null)
-                _attrMenu = MenuList.Create(_sheet.Find("Box"), labels, acts, new Vector2(-6, 8), Ink2, new Color32(0xff, 0xc8, 0x5a, 0xff), 13);
-            else _attrMenu.SetLabels(labels);           // in place: quick repeated Enter presses all count
-            _attrMenu.Select(index);
-            _sheetHelp.text = UIRoot.Pretty(KnightClass.AttrHelp[index]) + (s.attrPoints > 0 ? " · Enter subir" : " · C cerrar");
-        }
-
-        void SpendPoint(int attr)
-        {
-            var s = GameManager.State;
-            if (!s.Spend(attr)) { Sfx.Play("error"); return; }
-            var p = PlayerController.Current;
-            if (p) p.health.Init(s.maxHP, s.hp);
-            Sfx.Play("levelup", 0.5f);
-            RefreshSheet(attr);
-        }
-
-        void AnimateSheet()
-        {
-            _sheetAnim += Time.unscaledDeltaTime;
-            var f = GameAssets.I ? GameAssets.I.ClassIdle(GameManager.State.classId) : null;
-            if (f != null && f.Length > 0) { _sheetPortrait.sprite = f[(int)(_sheetAnim * 6) % f.Length]; _sheetPortrait.color = Color.white; }
-            if (_attrMenu != null && _sheetHelp != null)
-            {
-                var s = GameManager.State;
-                _sheetHelp.text = UIRoot.Pretty(KnightClass.AttrHelp[_attrMenu.Index]) + (s.attrPoints > 0 ? " · Enter subir" : " · C cerrar");
-            }
-        }
+        // character sheet (C): WorldUI.Sheet.cs
     }
 }

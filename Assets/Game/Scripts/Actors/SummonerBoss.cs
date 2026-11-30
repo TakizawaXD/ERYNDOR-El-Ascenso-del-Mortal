@@ -10,7 +10,7 @@ namespace WoodsGame
     [RequireComponent(typeof(EnemyController))]
     public class SummonerBoss : MonoBehaviour
     {
-        public string[] minionTypes = { "KnightFallen", "Orc", "DemonWraith", "Demon", "OrcBerserker" };
+        public string[] minionTypes = { "KnightFallen", "Orc", "Skeleton", "SkeletonWarrior", "OrcBerserker" };
         public int firstWave = 3, maxWave = 5;
         public float exposedSeconds = 9f;
         public float exposedDamage = 0.22f;      // part of his life you can take in one opening

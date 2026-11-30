@@ -8,6 +8,7 @@ namespace WoodsGame
         public Sprite day, night;
         SpriteRenderer _sr;
         void Awake() { _sr = GetComponent<SpriteRenderer>(); }
+        void Start() { PerfCuller.Register(this); }
         void Update() { if (_sr && Time.frameCount % 15 == 0) _sr.sprite = DayNight.IsNight ? night : day; }
     }
 }

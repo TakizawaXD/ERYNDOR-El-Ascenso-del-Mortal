@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace WoodsGame
@@ -74,7 +75,58 @@ namespace WoodsGame
             }
         }
 
-        void Start() { Summoning.Restore(this); }
+        void Start()
+        {
+            Summoning.Restore(this); HeroLook.ApplyToPlayer(this);         // the hero's saved colours (HeroLook)
+            _abilities = GetComponent<PlayerAbilities>() ?? gameObject.AddComponent<PlayerAbilities>();   // keys 1, 2, 3 (skill tree)
+        }
+
+        PlayerAbilities _abilities;
+
+        /// <summary>Stamina per second for moving during a melee swing.</summary>
+        const float MoveAttackCost = 16f;
+
+        // ---- mana (Mago, Sacerdotisa)
+        float _nextManaTick, _nextNoMana;
+        void RegenMana()
+        {
+            if (!S.UsesMana || S.Mana >= S.MaxMana || Time.time < _nextManaTick) return;
+            _nextManaTick = Time.time + 6f;                     // barely: mana comes from potions and rest
+            S.Mana += 1;
+        }
+
+        /// <summary>Pays mana for a spell; false (and a warning) when there is not enough.</summary>
+        public bool SpendMana(int cost)
+        {
+            if (!S.UsesMana) return true;
+            if (S.Mana >= cost) { S.Mana -= cost; return true; }
+            if (Time.time >= _nextNoMana)
+            {
+                _nextNoMana = Time.time + 1.2f;
+                UIRoot.Popup(Body + Vector2.up * 0.8f, "SIN MANÁ", new Color(0.45f, 0.65f, 1f));
+                Sfx.Play("error", 0.6f);
+                if (S.InBag("pocion_mana") + S.InBag("pocion_mana_mayor") == 0) UIRoot.Toast("SIN MANÁ · FABRICA POCIONES DE MANÁ EN UN CAMPAMENTO", 2.2f);
+            }
+            return false;
+        }
+
+        // ---- for the active skills (PlayerAbilities)
+        static readonly HashSet<string> _noTrigger = new HashSet<string>();
+        public void AbilityLock(float seconds, string trigger)
+        {
+            CancelAttackForAbility();
+            Lock(seconds); moveVel = Vector2.zero;
+            if (!string.IsNullOrEmpty(trigger) && anim && !_noTrigger.Contains(trigger))
+            {
+                bool has = false;
+                foreach (var p in anim.parameters) if (p.name == trigger) { has = true; break; }
+                if (has) Trigger(trigger); else _noTrigger.Add(trigger);
+            }
+        }
+        void CancelAttackForAbility() { _comboQueued = false; }
+
+        /// <summary>The body sprite (customisation paints it).</summary>
+        public SpriteRenderer BodyRenderer => sr;
 
         protected override CharacterAnimationController CreateAnimController() => gameObject.AddComponent<WeaponAnimationController>();
 
@@ -105,6 +157,7 @@ namespace WoodsGame
             }
             Regenerate();
             RegenStamina();
+            RegenMana();
             Vector2 input = GameInput.Move;
             RefreshWeaponSet();
 
@@ -118,7 +171,8 @@ namespace WoodsGame
                 if (Spend(mv ? rollCost : backstepCost)) { lockUntil = 0; Run(mv ? Roll(input) : Backstep()); }
             }
 
-            if (!Locked)
+            if (!Locked && BuildMode.Active) SetBlock(false);                  // building (B): the keys place pieces, no fighting
+            else if (!Locked)
             {
                 bool wantBlock = GameInput.Block && Stamina > 0 && !_attacking;
                 SetBlock(wantBlock);
@@ -131,6 +185,7 @@ namespace WoodsGame
                     bool moving = input.sqrMagnitude > 0.01f;
                     if (Spend(moving ? rollCost : backstepCost)) Run(moving ? Roll(input) : Backstep());
                 }
+                else if (_abilities != null && _abilities.TryCastInput()) { }          // keys 1, 2, 3: active skills
                 else if (GameInput.Interact) TryInteract();
                 else if (GameInput.Potion) UseQuick();
                 else if (GameInput.Cycle) CycleQuick();
@@ -152,6 +207,23 @@ namespace WoodsGame
                 else if (moving && _blocking && (facing - Combat.Snap4(input)).sqrMagnitude > 3.5f) { }   // keep the shield up while backing off
                 SetLocomotion(moving ? (running ? 1f : 0.5f) : 0f);
                 if (moving && Time.time > _nextStep) { Sfx.Step(transform.position, running ? 0.6f : 0.45f); _nextStep = Time.time + (running ? 0.22f : 0.32f); }
+            }
+            else if (_attacking && _rollVel == Vector2.zero && !_charging)
+            {
+                // moving while you swing costs stamina (2026-11-30): melee blows only (shots and spells are free to aim);
+                // with the bar empty you stand still to finish the blow
+                bool melee = LastMove != "SpecialAttack" && LastMove != "CastSpell";
+                if (melee && input.sqrMagnitude > 0.01f)
+                {
+                    if (Stamina > 0) { Stamina = Mathf.Max(0, Stamina - MoveAttackCost * Time.deltaTime); _staminaDelayUntil = Time.time + 0.4f; if (Stamina <= 0) Tired(); }
+                    else input = Vector2.zero;
+                }
+                // attack while moving (2026-11-28): light swings, shots and spells at 60 % of walking speed, heavy and
+                // charged blows at 35 %. The swing keeps the direction it started in (the hitbox follows the knight).
+                bool slow = LastMove == "HeavyAttack" || LastMove == "ChargedAttack_Release";
+                Vector2 target = input * walkSpeed * (slow ? 0.35f : 0.6f) * S.SpeedMultiplier;
+                float rate = target.sqrMagnitude >= moveVel.sqrMagnitude ? acceleration : deceleration;
+                moveVel = Vector2.MoveTowards(moveVel, target, rate * Time.deltaTime);
             }
             else
             {
@@ -307,7 +379,11 @@ namespace WoodsGame
                     var info = Sword(bonus, knockback, heavy);
                     info.element = WeaponElement(w);
                     float reach = Mathf.Max(0.55f, d.reach), radius = Mathf.Max(0.3f, d.radius);
-                    WeaponFx.Swing(string.IsNullOrEmpty(d.fx) ? w.Style.fx : d.fx, AttackPoint(reach * 0.55f), facing, radius, w);
+                    if (S.Skill("cleave")) { reach *= 1.15f; radius *= 1.3f; }                  // skill: wider swings
+                    if (heavy && S.Skill("whirl")) { radius = Mathf.Max(radius * 1.8f, reach); reach *= 0.4f; }   // skill: the heavy blow hits all around
+                    WeaponFx.Swing(string.IsNullOrEmpty(d.fx) ? w.Style.fx : d.fx, AttackPoint(reach * 0.55f), facing, radius, w, info.element);
+                    if (info.element != Element.None) WeaponFx.ElementBurst(AttackPoint(reach * 0.7f), info.element, Mathf.Clamp(radius, 0.8f, 1.5f));
+                    if (heavy && S.Skill("whirl")) { WeaponFx.Play("shockwave", transform.position, info.element != Element.None ? WeaponFx.ElementColor(info.element) : new Color(1f, 0.92f, 0.7f, 0.9f), radius * 1.4f, 18f, 5); WeaponFx.Play("legend", Body, new Color(1f, 0.9f, 0.6f, 0.9f), 1.6f, 22f, 121); }
                     if (WeaponTypes.Shockwave(set, move)) WeaponFx.Shockwave(AttackPoint(reach * 0.7f), radius, w);
                     Hitbox.Open(d, info, reach, radius, OnWeaponHit, true);
                 },
@@ -316,7 +392,7 @@ namespace WoodsGame
                     hits = Hitbox.Close();
                     if (hits > 0)
                     {
-                        UseOil(); Wear(S.weapon, 1);
+                        UseOil(); Wear(S.weapon, (heavy ? 2 : 1) + (hits >= 3 ? 1 : 0));   // heavy blows and crowds wear the edge faster
                         if (heavy || d.shake > 0) CameraFollow.Shake(Mathf.Max(d.shake, 0.1f), heavy ? 0.12f : 0.07f);
                     }
                     else Sfx.Play("wpn_whiff", 0.45f);
@@ -330,6 +406,8 @@ namespace WoodsGame
         {
             var w = S.Weapon;
             if (w.lifesteal > 0) health.Heal(w.lifesteal);
+            if ((S.Skill("lifesteal") && Random.value < 0.25f) || (PlayerAbilities.FrenzyLeech && Random.value < 0.35f)) { health.Heal(1); Fx.Spawn(FxKind.Heal, Body); }   // skill: Sed de sangre / Sangría / Comunión
+            if (h != null && d.element != Element.None) WeaponFx.ElementBurst(h.transform.position + Vector3.up * 0.5f, d.element, 0.8f);   // the blow burns / freezes / shines
         }
 
         /// <summary>Staff: a magic bolt leaves the crystal on the Projectile frame of the animation.</summary>
@@ -337,29 +415,58 @@ namespace WoodsGame
         {
             var w = S.Weapon;
             var a = GameAssets.I;
+            if (!SpendMana(heavy ? (S.Skill("bolt_nova") ? 8 : 6) : 3)) { WeaponFx.Play("magic", Body + facing * 0.45f, new Color(0.5f, 0.5f, 0.6f, 0.6f), 0.7f, 22f, 121); return; }   // no mana: the staff only fizzles
             var prefab = a ? (a.magicBoltPrefab ? a.magicBoltPrefab : a.fireballPrefab) : null;
-            int shots = heavy ? 3 : 1;
+            // skill tree (2026-11-30): triple bolts, a ring of 8 on the heavy cast, fire / frost bolts, piercing bolts
+            bool nova = heavy && S.Skill("bolt_nova");
+            int shots = nova ? 8 : S.Skill("bolt_split") ? (heavy ? 5 : 3) : heavy ? 3 : 1;
+            float spread = shots > 3 ? 11f : 14f;
+            bool fire = S.Skill("bolt_fire"), frost = S.Skill("bolt_frost");
             for (int i = 0; i < shots; i++)
             {
-                Vector2 d = Quaternion.Euler(0, 0, (i - (shots - 1) / 2f) * 14f) * facing;
+                Vector2 d = nova ? (Vector2)(Quaternion.Euler(0, 0, i * 45f) * facing) : (Vector2)(Quaternion.Euler(0, 0, (i - (shots - 1) / 2f) * spread) * facing);
                 bool crit = Random.value < S.CritChance;
-                int dmg = Mathf.Max(1, S.SwordDamage + bonus / 2 + (heavy ? 1 : 0) + (S.classId == "mage" ? 1 : 0));   // Mago: arcano
-                var p = Projectile.Fire(prefab, Body + d * 0.5f, d, heavy ? 9f : 10f, crit ? dmg * 2 : dmg, Team.Player, transform);
+                int dmg = Mathf.Max(1, S.SwordDamage + bonus / 2 + (heavy ? 1 : 0) + (S.classId == "mage" ? 1 : 0) + S.Mods.magicDmg);   // Mago: arcano
+                bool side = !nova && shots > 1 && !heavy && i != (shots - 1) / 2;
+                dmg = Mathf.RoundToInt(dmg * PlayerAbilities.DamageMul);
+                if (side) dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * 0.6f));                  // the side bolts of a triple cast hit softer
+                var el = WeaponElement(w);
+                if (fire && frost) { _boltAlt = !_boltAlt; el = _boltAlt ? Element.Fire : Element.Frost; }
+                else if (fire) el = Element.Fire;
+                else if (frost) el = Element.Frost;
+                // fire is a real fireball (not a blue bolt painted orange); the other elements tint the arcane bolt
+                var shotPrefab = el == Element.Fire && a && a.fireballPrefab ? a.fireballPrefab : prefab;
+                var p = Projectile.Fire(shotPrefab, Body + d * 0.5f, d, heavy ? 9f : 10f, crit ? dmg * 2 : dmg, Team.Player, transform);
                 if (p)
                 {
-                    p.crit = crit; p.element = WeaponElement(w);
+                    p.crit = crit; p.element = el;
+                    if (S.Skill("bolt_pierce")) p.pierce += 2;
                     var psr = p.GetComponentInChildren<SpriteRenderer>();
-                    if (psr && !(a && a.magicBoltPrefab)) psr.color = WeaponTypes.MagicColor(w);
+                    if (psr && el != Element.Fire) psr.color = el == Element.None ? (a && a.magicBoltPrefab ? Color.white : WeaponTypes.MagicColor(w)) : WeaponFx.ElementColor(el);
+                    if (psr && el == Element.Fire) psr.color = Color.white;
+                    p.impactFx = WeaponFx.ImpactOf(el);
+                    WeaponFx.Trail(p.gameObject, el == Element.None ? new Color(0.5f, 0.75f, 1f, 0.8f) : WeaponFx.ElementColor(el), heavy ? 0.22f : 0.15f);
+                    if (nova || heavy) p.transform.localScale *= nova ? 1.3f : 1.15f;
                 }
             }
             Sfx.Play(heavy ? "magic_burst" : "magic_bolt", 0.8f);
+            if (fire) Sfx.Play("fireball", 0.5f);
+            WeaponFx.Play("magic", Body + facing * 0.45f, fire ? WeaponFx.ElementColor(Element.Fire) : frost ? WeaponFx.ElementColor(Element.Frost) : new Color(0.6f, 0.85f, 1f, 0.9f), nova ? 1.6f : 1f, 22f, 121);
             UseOil();
         }
+
+        bool _boltAlt;
 
         Element WeaponElement(ItemDef w)
         {
             if (S.oilHits > 0 && !string.IsNullOrEmpty(S.oil))
                 return S.oil == "aceite_fuego" ? Element.Fire : S.oil == "aceite_hielo" ? Element.Frost : S.oil == "aceite_sagrado" ? Element.Holy : w.element;
+            if (w.element == Element.None)                                                      // skill tree: elemental blows
+            {
+                if (S.Skill("fire_blade")) return Element.Fire;
+                if (S.Skill("frost_blade")) return Element.Frost;
+                if (S.Skill("holy")) return Element.Holy;
+            }
             if (S.classId == "crusader" && w.element == Element.None) return Element.Holy;       // Cruzado: golpes sagrados
             return w.element;
         }
@@ -370,15 +477,20 @@ namespace WoodsGame
             if (--S.oilHits <= 0) { S.oil = ""; UIRoot.Toast("EL ACEITE DEL ARMA SE HA GASTADO"); }
         }
 
+        /// <summary>Wears the equipped weapon (felling trees and breaking rocks blunt it too).</summary>
+        public void WearWeapon(int n) => Wear(S.weapon, n);
+
         void Wear(string itemId, int n)
         {
             if (string.IsNullOrEmpty(itemId)) return;
+            if (S.Skill("careful")) { n = n / 2 + (Random.value < 0.5f ? n % 2 : 0); if (n <= 0) return; }   // skill tree: Cuidado del equipo
             bool was = S.Broken(itemId);
             int before = S.Durability(itemId);
             S.AddWear(itemId, n);
             int max = CraftDB.MaxDurability(ItemDB.Get(itemId));
             if (!was && S.Broken(itemId)) { UIRoot.Toast(ItemDB.Get(itemId).name.ToUpperInvariant() + " SE HA ROTO · REPÁRALO EN LA HERRERÍA", 3f); Sfx.Play("guard_break", 0.6f); }
-            else if (before > max / 4 && S.Durability(itemId) <= max / 4) UIRoot.Toast(ItemDB.Get(itemId).name.ToUpperInvariant() + " ESTÁ MUY DESGASTADA", 2.2f);
+            else if (before > max / 4 && S.Durability(itemId) <= max / 4) { UIRoot.Toast(ItemDB.Get(itemId).name.ToUpperInvariant() + " ESTÁ MUY DESGASTADA · PIERDE FUERZA", 2.4f); Sfx.Play("error", 0.4f); }
+            else if (before > max / 2 && S.Durability(itemId) <= max / 2) UIRoot.Toast(ItemDB.Get(itemId).name.ToUpperInvariant() + " EMPIEZA A MELLARSE", 1.8f);
         }
 
         void AnimSpeed(float k) { if (anim) anim.speed = Mathf.Clamp(k, 0.6f, 1.8f); }
@@ -503,21 +615,25 @@ namespace WoodsGame
         {
             string ammo = !string.IsNullOrEmpty(S.ammo) && S.InBag(S.ammo) > 0 ? S.ammo : "";
             if (ammo != "") { S.Consume(ammo, 1, false); if (S.InBag(ammo) == 0) { S.ammo = ""; UIRoot.Toast("SE ACABARON LAS FLECHAS ESPECIALES"); } }
-            else S.arrows--;
+            else if (!(S.Skill("thrift") && Random.value < 0.35f)) S.arrows--;               // skill: Carcaj eterno
             var element = ammo == "flecha_fuego" ? Element.Fire : ammo == "flecha_veneno" ? Element.Venom : b.element;
-            int shots = Mathf.Max(1, b.multishot);
+            if (element == Element.None && S.Skill("arrow_fire")) element = Element.Fire;       // skill: Flecha ígnea
+            int shots = Mathf.Max(1, b.multishot) + (S.Skill("arrow_multi") ? 2 : 0) + (S.Skill("arrow_volley") ? 2 : 0);
             for (int i = 0; i < shots; i++)
             {
                 float ang = (i - (shots - 1) / 2f) * 12f;
                 Vector2 d = Quaternion.Euler(0, 0, ang) * facing;
                 bool crit = Random.value < S.BowCritChance;
-                int dmg = S.ArrowDamage;
+                int dmg = Mathf.RoundToInt(S.ArrowDamage * PlayerAbilities.DamageMul);
+                if (i != (shots - 1) / 2 || shots % 2 == 0) dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * 0.6f));   // the side arrows of a multishot bow hit softer
                 var arrow = Projectile.Fire(GameAssets.I.arrowPrefab, Body + d * 0.4f, d, st.ArrowSpeed, crit ? dmg * 2 : dmg, Team.Player, transform);
                 if (arrow)
                 {
                     arrow.crit = crit; arrow.element = element;
-                    arrow.pierce = (S.classId == "ranger" ? 2 : 0) + b.pierce + (ammo == "flecha_plata" ? 1 : 0);
+                    arrow.pierce = (S.classId == "ranger" ? 1 : 0) + b.pierce + (ammo == "flecha_plata" ? 1 : 0) + (S.Skill("arrow_pierce") ? 2 : 0);   // perk: pierces one more enemy (was two)
                     var asr = arrow.GetComponentInChildren<SpriteRenderer>();
+                    arrow.impactFx = WeaponFx.ImpactOf(element);
+                    if (element != Element.None) WeaponFx.Trail(arrow.gameObject, WeaponFx.ElementColor(element), 0.1f);
                     if (element == Element.Fire) asr.color = new Color(1f, 0.7f, 0.4f);
                     else if (element == Element.Venom) asr.color = new Color(0.6f, 1f, 0.45f);
                     else if (ammo == "flecha_plata") asr.color = new Color(0.85f, 0.95f, 1f);
@@ -599,12 +715,19 @@ namespace WoodsGame
             if (m == null || S.InBag(id) <= 0) return false;
             switch (id)
             {
+                case "pocion_mana": case "pocion_mana_mayor":
+                    if (!S.UsesMana) { UIRoot.Toast("SOLO EL MAGO Y LA SACERDOTISA USAN MANÁ"); return false; }
+                    if (S.Mana >= S.MaxMana) { UIRoot.Toast("MANÁ COMPLETO"); return false; }
+                    Run(Heal(id)); return true;
                 case "venda": case "unguento": case "medicina": case "guiso": case "elixir":
                     if (health.hp >= health.maxHP && id != "guiso" && id != "elixir") { UIRoot.Toast("VIDA COMPLETA"); return false; }
                     Run(Heal(id)); return true;
                 case "tonico":
                     S.Consume(id, 1, false); RestoreStamina(); _tonicUntil = Time.time + 60f;
                     Fx.Spawn(FxKind.Sparkle, Body); Sfx.Play("potion"); UIRoot.Toast("TÓNICO: ALIENTO RENOVADO", 1.6f); return true;
+                case "pocion_ignifuga":
+                    S.Consume(id, 1, false); Burning.PlayerResistUntil = Time.time + 180f;
+                    Fx.Spawn(FxKind.Sparkle, Body); Sfx.Play("potion"); UIRoot.Toast("POCIÓN IGNÍFUGA: EL FUEGO TE QUEMA LA MITAD (3 MIN)", 2.2f); return true;
                 case "bomba": case "bomba_veneno":
                     if (!Spend(10f)) return false;
                     S.Consume(id, 1, false); Run(Throw(id)); return true;
@@ -641,7 +764,9 @@ namespace WoodsGame
                 case "unguento": health.Heal(S.HealPower(6)); StartCoroutine(HealOverTime(4, 1f)); break;
                 case "medicina": health.Heal(S.HealPower(13)); break;
                 case "guiso": health.Heal(S.HealPower(4)); _stewUntil = Time.time + 180f; UIRoot.Toast("GUISO: +25 DE AGUANTE MÁXIMO DURANTE 3 MIN", 2f); break;
-                case "elixir": health.Heal(999); RestoreStamina(); break;
+                case "elixir": health.Heal(999); RestoreStamina(); S.Mana = S.MaxMana; break;
+                case "pocion_mana": S.Mana += 25; UIRoot.Popup(Body + Vector2.up * 0.8f, "+25 MANÁ", new Color(0.45f, 0.65f, 1f)); break;
+                case "pocion_mana_mayor": S.Mana += 70; UIRoot.Popup(Body + Vector2.up * 0.8f, "+70 MANÁ", new Color(0.45f, 0.65f, 1f)); break;
             }
             Fx.Spawn(FxKind.Heal, Body);
             action = null;
@@ -704,8 +829,9 @@ namespace WoodsGame
 
         DamageInfo Sword(int bonus, float knockback, bool heavy)
         {
-            bool crit = Random.value < S.CritChance;
-            int dmg = S.SwordDamage + bonus;
+            bool crit = Random.value < S.CritChance + PlayerAbilities.CritBonus;
+            int dmg = Mathf.RoundToInt((S.SwordDamage + bonus) * PlayerAbilities.DamageMul);   // Grito de guerra, Frenesí...
+            if (S.Skill("berserk") && health.hp <= health.maxHP * 0.4f) dmg = Mathf.RoundToInt(dmg * 1.35f);   // skill: Furia
             return new DamageInfo { amount = crit ? dmg * 2 : dmg, knockback = knockback * (crit ? 1.3f : 1f), source = Team.Player, heavy = heavy || crit, crit = crit, attacker = transform };
         }
 
@@ -749,14 +875,19 @@ namespace WoodsGame
                 Sfx.Play("guard_break");
                 UIRoot.Popup(Body + Vector2.up * 0.7f, "GUARDIA ROTA", UIRoot.Red);
                 d.amount = Mathf.Max(1, d.amount / 2);
-                d.amount = Mathf.Max(1, d.amount - S.Armor);
+                d.amount = Armored(d.amount);
                 StartCoroutine(GuardBroken());
                 return d;
             }
+            if (PlayerAbilities.Absorb()) { d.amount = 0; return d; }                          // Égida / Escudo de fe
             if (Random.value < S.DodgeChance) { d.amount = 0; return d; }
-            d.amount = Mathf.Max(1, d.amount - S.Armor);
+            d.amount = Armored(d.amount);
             return d;
         }
+
+        /// <summary>Armour takes its points off every blow, but at least 40% of it always gets through (2026-11-30: with enough
+        /// Defence the enemies did 1 damage and the game stopped being dangerous).</summary>
+        int Armored(int amount) => Mathf.Max(1, Mathf.Max(amount - S.Armor - PlayerAbilities.ArmorBonus, Mathf.CeilToInt(amount * 0.4f)));
 
         IEnumerator GuardBroken()
         {
@@ -768,8 +899,9 @@ namespace WoodsGame
         /// <summary>Paladin perk: out of combat, one half-heart every 6 seconds.</summary>
         void Regenerate()
         {
-            if (S.classId != "paladin" || health.hp >= health.maxHP || Time.time - _lastHurt < 5f || Time.time < _nextRegen) return;
-            _nextRegen = Time.time + 6f;
+            bool skill = S.Skill("regen");
+            if ((S.classId != "paladin" && !skill) || health.hp >= health.maxHP || Time.time - _lastHurt < 5f || Time.time < _nextRegen) return;
+            _nextRegen = Time.time + (S.classId == "paladin" && skill ? 3f : 6f);       // skill: Segundo aliento / Plegaria
             health.Heal(1);
         }
 

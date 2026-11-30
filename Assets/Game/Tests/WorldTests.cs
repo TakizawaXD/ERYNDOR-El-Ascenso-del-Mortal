@@ -290,6 +290,7 @@ namespace WoodsGame.Tests
             Progression.AddXP(s.XpToNext);
             Assert.AreEqual(2, s.level);
             Assert.AreEqual(s.Class.pointsPerLevel, s.attrPoints);
+            s.attrPoints = 3;                        // the knight gets 2 per level (2026-11-30); the test spends 3
             int str = s.str, dmg = s.SwordDamage;
             yield return Press("Character");
             Assert.IsTrue(WorldUI.PanelOpen, "sheet open");

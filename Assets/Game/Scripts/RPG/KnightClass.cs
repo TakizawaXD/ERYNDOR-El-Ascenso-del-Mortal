@@ -17,7 +17,7 @@ namespace WoodsGame
         public static readonly KnightClass[] All =
         {
             K("knight", "CABALLERO", "CABALLERO", "Soldier", false, 3, 4, 3, 3, 3, "sword_long", "armor_chain",
-              "VERSÁTIL: +4 PUNTOS POR NIVEL", "SOLDADO DEL REY. EQUILIBRADO EN TODO.", ppl: 4),
+              "VERSÁTIL: +2 PUNTOS POR NIVEL", "SOLDADO DEL REY. EQUILIBRADO EN TODO.", ppl: 2),
             K("royal", "CABALLERO REAL", "C. REAL", "HeroKnight", false, 4, 4, 2, 2, 5, "sword_knight", "armor_plate",
               "BALUARTE: RECIBE 1 DAÑO MENOS", "ESPADA Y ESCUDO DE LA GUARDIA REAL."),
             K("crusader", "CRUZADO", "CRUZADO", "HeroCrusader", false, 3, 5, 2, 3, 4, "spear", "armor_paladin",
@@ -33,7 +33,7 @@ namespace WoodsGame
             K("paladin", "SACERDOTISA", "SACERDOTISA", "HeroPriestess", true, 2, 6, 3, 3, 4, "mace_holy", "armor_paladin",
               "FE: POCIONES +50% Y REGENERA VIDA", "SANADORA DE AURELITH. RESISTE LO QUE SEA.", potions: 3),
             K("ranger", "ARQUERA", "ARQUERA", "HeroRanger", true, 2, 3, 5, 6, 2, "dagger", "armor_ranger",
-              "OJO DE HALCÓN: FLECHAS PERFORANTES", "RÁPIDA Y CERTERA CON EL ARCO.", arrows: 30, bow: "bow_long"),
+              "OJO DE HALCÓN: SUS FLECHAS ATRAVIESAN", "RÁPIDA Y CERTERA CON EL ARCO.", arrows: 30, bow: "bow_long"),
             K("samurai", "SAMURÁI", "SAMURÁI", "KnightSamurai", false, 5, 3, 5, 3, 2, "katana", "armor_leather",
               "BUSHIDO: +2 DAÑO CON KATANA", "GUERRERO DE ORIENTE. LA KATANA ES SU ALMA."),
         };
@@ -73,7 +73,7 @@ namespace WoodsGame
         public string GenderName => female ? "MUJER" : "HOMBRE";
 
         static KnightClass K(string id, string name, string shortName, string sprite, bool female, int str, int vit, int agi, int dex, int def,
-                             string weapon, string armor, string perk, string desc, int ppl = 3, int potions = 1, int arrows = 10, string bow = "bow_short")
+                             string weapon, string armor, string perk, string desc, int ppl = 1, int potions = 1, int arrows = 10, string bow = "bow_short")
             => new KnightClass { id = id, name = name, shortName = shortName, sprite = sprite, female = female, str = str, vit = vit, agi = agi,
                                  dex = dex, def = def, startWeapon = weapon, startArmor = armor, perk = perk, description = desc,
                                  pointsPerLevel = ppl, startPotions = potions, startArrows = arrows, startBow = bow };
@@ -96,7 +96,7 @@ namespace WoodsGame
         public static readonly string[] AttrShort = { "FUE", "VIT", "AGI", "DES", "DEF" };
         public static readonly string[] AttrHelp =
         {
-            "DAÑO DE LA ESPADA", "VIDA MÁXIMA Y POCIONES", "VELOCIDAD Y ESQUIVA", "DAÑO DEL ARCO Y CRÍTICOS", "REDUCE EL DAÑO RECIBIDO"
+            "DAÑO DE LA ESPADA · RINDE MENOS TRAS 12 Y 24", "VIDA, AGUANTE Y CURAS · RINDE MENOS TRAS 12 Y 24", "VELOCIDAD Y ESQUIVA · RINDE MENOS TRAS 12 Y 24", "ARCO Y CRÍTICOS · RINDE MENOS TRAS 12 Y 24", "REDUCE EL DAÑO (MÁX. 60%) · MENOS TRAS 12 Y 24"
         };
     }
 }

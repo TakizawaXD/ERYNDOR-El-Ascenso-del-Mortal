@@ -76,7 +76,7 @@ namespace WoodsGame
         public static void Choice(string title, string text, string[] options, Action[] actions, Sprite icon = null)
         {
             Talk(icon != null ? new[] { icon } : null, title, "", text, options, actions);
-            if (icon != null) { I._talkPortrait.rectTransform.sizeDelta = new Vector2(32, 32); I._talkPortrait.rectTransform.anchoredPosition = Vector2.zero; }
+            if (icon != null) { var r = I._talkPortrait.rectTransform; r.pivot = new Vector2(0.5f, 0.5f); r.sizeDelta = new Vector2(32, 32); r.anchoredPosition = Vector2.zero; }
         }
 
         void AnimateTalk()
@@ -84,10 +84,11 @@ namespace WoodsGame
             _talkAnim += Time.unscaledDeltaTime;
             if (_talkFrames != null && _talkFrames.Length > 0)
             {
-                _talkPortrait.sprite = _talkFrames[(int)(_talkAnim * 5) % _talkFrames.Length];
+                var fr = _talkFrames[(int)(_talkAnim * 5) % _talkFrames.Length];
                 _talkPortrait.color = Color.white;
                 bool big = _talkFrames[0] != null && _talkFrames[0].rect.width >= 48;
-                if (big) { _talkPortrait.rectTransform.sizeDelta = new Vector2(64, 64); _talkPortrait.rectTransform.anchoredPosition = new Vector2(0, -2); }
+                if (big) UIRoot.ShowCharacter(_talkPortrait, fr, new Vector2(0, -22));     // character: 1:1, feet in place
+                else _talkPortrait.sprite = fr;                                            // a 32 px icon (camps, signs)
             }
         }
 

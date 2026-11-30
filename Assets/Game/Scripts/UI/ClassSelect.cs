@@ -86,7 +86,8 @@ namespace WoodsGame
                 int idx = i;
                 var trig = card.gameObject.AddComponent<EventTrigger>();
                 bg.raycastTarget = true;
-                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter }; enter.callback.AddListener(_ => { if (!_naming) Select(idx); }); trig.triggers.Add(enter);
+                // no select-on-hover: the strip slides to the chosen card, which put another card under the mouse, which got
+                // chosen in turn... (the cards ran wild). Keys move it; a click picks a card, a click on the chosen one starts.
                 var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
                 click.callback.AddListener(_ => { if (_naming) return; if (idx == Index) Choose(); else Select(idx); }); trig.triggers.Add(click);
             }
@@ -185,7 +186,7 @@ namespace WoodsGame
                 Sprite[] f = null;
                 if (a != null && a.classWalk != null && c < a.classWalk.Length && c == Index) f = a.classWalk[c]?.frames;
                 if ((f == null || f.Length == 0) && a != null) f = a.ClassIdle(KnightClass.All[c].id);
-                if (f != null && f.Length > 0) { _previews[c].sprite = f[(int)(_t * 8) % f.Length]; _previews[c].color = Color.white; }
+                if (f != null && f.Length > 0) { UIRoot.ShowCharacter(_previews[c], f[(int)(_t * 8) % f.Length], Vector2.zero); _previews[c].color = Color.white; }
             }
             if (_naming) { NameInput(); return; }
             if (GameInput.Left) Select(Index - 1);

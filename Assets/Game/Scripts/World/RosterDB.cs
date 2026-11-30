@@ -16,11 +16,11 @@ namespace WoodsGame
             { 'c', (new[] { "SlimeGreen", "GoblinAxe" },               new[] { "Bat", "Tentacle" }) },                          // Lago Espejo
             { 'd', (new[] { "Tentacle", "Maw" },                       new[] { "Maw", "EyeWatcher", "Bat" }) },                 // Pantano Carmesí
             { 'e', (new[] { "GoblinViking", "WolfWarrior" },           new[] { "Werewolf", "SkeletonWarrior" }) },              // Picos Nevados
-            { 'f', (new[] { "GoblinRider", "Minotaur" },               new[] { "Hellhound", "SkeletonAxe" }) },                 // Arenas Rojas
-            { 'g', (new[] { "ImpBlade", "FireSlug", "LavaGolem", "ShieldBrute" }, new[] { "FlameSkull", "HellBat", "ImpSwarm", "DemonAxe" }) }, // Monte Ceniza
-            { 'h', (new[] { "ImpCrossbow", "ScytheCultist", "EyeWatcher" }, new[] { "Reaper", "DemonGreat", "DemonQueen", "ImpChain" }) }, // Bosque Corrupto
+            { 'f', (new[] { "GoblinRider", "Minotaur" },               new[] { "WolfWarrior", "SkeletonAxe" }) },                 // Arenas Rojas
+            { 'g', (new[] { "ScytheCultist", "FireSlug", "LavaGolem", "ShieldBrute" }, new[] { "FlameSkull", "Bat", "OrcBerserker" }) }, // Monte Ceniza
+            { 'h', (new[] { "GoblinShaman", "ScytheCultist", "EyeWatcher" }, new[] { "Reaper", "LavaGolem", "ScytheCultist" }) }, // Bosque Corrupto
             { 'i', (new string[0],                                     new[] { "SkeletonSpear", "SkeletonWarrior" }) },         // Ciudadela
-            { 'j', (new[] { "GoblinViking" },                          new[] { "Skeleton", "ImpTrident" }) },                   // Costa del Puerto
+            { 'j', (new[] { "GoblinViking" },                          new[] { "Skeleton", "DarkSpearman" }) },                   // Costa del Puerto
         };
 
         public static readonly string[] NightOnly = { "Skeleton", "SkeletonSpear", "SkeletonWarrior", "SkeletonAxe", "Reaper", "Werewolf", "Bat" };
@@ -52,7 +52,8 @@ namespace WoodsGame
                 "Gorgrak golpea el suelo y la onda recorre su guarida: rueda a través de ella.",
                 "La Madre de Sangre escupe en anillos. Busca los huecos entre los escupitajos.",
                 "Cuando un jefe cambia de fase, la arena se enciende y empuja: aléjate un paso.",
-                "El Señor Demonio marca el suelo antes de que caigan los meteoros. ¡No te quedes quieto!" } },
+                "Dicen que las almas de los jefes abren una puerta en el Monte Ceniza... y que al otro lado espera el Diablo.",
+                "En el Infierno el fuego no perdona: lleva pociones ignífugas y no pises la lava." } },
             new Hero { id = "HeroSoldier",     name = "Soldado Bruno", job = Job.Guard, lines = new[] { "Guardia del puerto. Los corsarios no desembarcan en mi turno." } },
             new Hero { id = "HeroKnight",      name = "Sir Rodrigo", job = Job.Guard, lines = new[] { "La Ciudadela no cae. Ni de día ni de noche." } },
             new Hero { id = "HeroCrusader",    name = "Hermano Tomás", job = Job.Guard, lines = new[] { "La luz guía mi lanza contra los muertos que se levantan de noche." } },

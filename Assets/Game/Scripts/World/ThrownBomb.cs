@@ -49,7 +49,7 @@ namespace WoodsGame
             if (poison) { Fx.Spawn(FxKind.Poof, _to + Vector2.left * 0.5f); Fx.Spawn(FxKind.Poof, _to + Vector2.right * 0.5f); }
             Sfx.PlayAt("bomb", transform.position);
             CameraFollow.Shake(0.2f, 0.1f);
-            int dmg = poison ? 4 + s.dex / 3 : 8 + s.str / 2;
+            int dmg = poison ? 4 + (int)(PlayerState.Eff(s.dex) / 3) : 8 + (int)(PlayerState.Eff(s.str) / 2);
             Combat.Hit(_to, poison ? 1.9f : 1.6f, new DamageInfo { amount = dmg, knockback = poison ? 2f : 9f, source = Team.Player, heavy = !poison, element = poison ? Element.Venom : Element.Fire }, _owner ? _owner.transform : null);
             Destroy(gameObject);
         }

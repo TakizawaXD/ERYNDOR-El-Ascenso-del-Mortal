@@ -5,7 +5,10 @@ namespace WoodsGame
     /// <summary>The swing trail of the equipped weapon: white arc sheets rotated to the facing and tinted by rarity/element.</summary>
     public static class WeaponFx
     {
-        public static void Swing(string fx, Vector2 at, Vector2 facing, float radius, ItemDef w)
+        public static void Swing(string fx, Vector2 at, Vector2 facing, float radius, ItemDef w) => Swing(fx, at, facing, radius, w, Element.None);
+
+        /// <summary>The swing, tinted by the element the blow really carries (oils, class perks and skills included).</summary>
+        public static void Swing(string fx, Vector2 at, Vector2 facing, float radius, ItemDef w, Element el)
         {
             var a = GameAssets.I;
             var frames = a ? a.WeaponFxFrames(fx) : null;
@@ -19,9 +22,54 @@ namespace WoodsGame
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sprite = frames[0];
             sr.sortingOrder = 120;
-            sr.color = Tint(w);
+            sr.color = el != Element.None ? ElementColor(el) : Tint(w);
             var an = go.AddComponent<SpriteAnim>();
             an.frames = frames; an.fps = fx == "greatsword" || fx == "impact" ? 16f : 22f;
+        }
+
+        // ------------------------------------------------------------ elements (2026-11-30)
+        public static Color ElementColor(Element e)
+        {
+            switch (e)
+            {
+                case Element.Fire: return new Color(1f, 0.55f, 0.2f, 0.95f);
+                case Element.Frost: return new Color(0.62f, 0.9f, 1f, 0.95f);
+                case Element.Venom: return new Color(0.6f, 1f, 0.35f, 0.95f);
+                case Element.Holy: return new Color(1f, 0.9f, 0.45f, 0.95f);
+                default: return new Color(0.95f, 0.9f, 0.82f, 0.9f);
+            }
+        }
+
+        /// <summary>What a shot of that element leaves when it hits: fire explodes, frost and venom splash, holy sparkles.</summary>
+        public static FxKind ImpactOf(Element e) => e == Element.Fire ? FxKind.Explosion : e == Element.Frost || e == Element.Venom ? FxKind.Splash : e == Element.Holy ? FxKind.Sparkle : FxKind.Hit;
+
+        /// <summary>A burst of the element where a blow lands: flames, ice shards, poison, golden runes.</summary>
+        public static void ElementBurst(Vector2 at, Element e, float scale = 1f)
+        {
+            var c = ElementColor(e);
+            switch (e)
+            {
+                case Element.Fire: Play("magic", at, c, scale, 20f, 122); Play("spark", at + Random.insideUnitCircle * 0.2f, new Color(1f, 0.8f, 0.3f, 0.9f), scale * 0.8f, 24f, 123); break;
+                case Element.Frost: Play("spark", at, c, scale, 20f, 122); Play("runes", at, new Color(0.75f, 0.95f, 1f, 0.7f), scale * 0.8f, 20f, 121); break;
+                case Element.Venom: Play("magic", at, c, scale * 0.9f, 16f, 122); break;
+                case Element.Holy: Play("runes", at, c, scale, 20f, 122); Play("spark", at, new Color(1f, 1f, 0.8f, 0.9f), scale * 0.7f, 24f, 123); break;
+            }
+        }
+
+        static Material _trailMat;
+        /// <summary>A short glowing streak behind a shot.</summary>
+        public static void Trail(GameObject go, Color c, float width)
+        {
+            if (go == null || go.GetComponent<TrailRenderer>() != null) return;
+            if (_trailMat == null) { var sh = Shader.Find("Sprites/Default"); if (sh == null) return; _trailMat = new Material(sh); }
+            var tr = go.AddComponent<TrailRenderer>();
+            tr.sharedMaterial = _trailMat;
+            tr.time = 0.18f; tr.minVertexDistance = 0.05f;
+            tr.startWidth = width; tr.endWidth = 0f;
+            var end = c; end.a = 0f;
+            tr.startColor = c; tr.endColor = end;
+            tr.sortingOrder = 117;
+            tr.numCapVertices = 2;
         }
 
         /// <summary>One-shot effect sheet (Assets/Art/Effects/Weapons/fx_&lt;name&gt;_anim_32x32.png) at a point.</summary>

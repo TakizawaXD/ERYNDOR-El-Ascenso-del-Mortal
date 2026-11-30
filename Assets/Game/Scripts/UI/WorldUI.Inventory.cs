@@ -14,54 +14,117 @@ namespace WoodsGame
         readonly List<Image> _invSlots = new List<Image>(), _invIcons = new List<Image>();
         readonly List<Text> _invMarks = new List<Text>();
         Image[] _eqIcons = new Image[3];
-        Text[] _eqNames = new Text[3];
-        Image _detIcon;
-        Text _detName, _detInfo, _detStats, _detDesc, _invHint;
+        Image _detIcon, _durFill, _tabEquip, _tabBag;
+        RectTransform _durTrack;
+        Text _detName, _detInfo, _detStats, _detDesc, _invHint, _durText, _tabEquipText, _tabBagText;
         int _invIndex, _invPage;          // page 0 equipment, 1 bag (materials and consumables)
         List<string> _invItems = new List<string>();
-        Text _invTitle;
         readonly List<Text> _invCounts = new List<Text>();
         const int Cols = 6, Rows = 4;
+        // layout (2026-11-28 redesign): tabs on top, what you wear + the grid on the left, a framed detail card on the right.
+        // Every text has a fixed box that wraps and truncates, so nothing spills over its neighbour any more.
+        const float InvW = 300, InvH = 168, DetX = 152, DetY = -23, DetW = 140, DetH = 128, DetPad = 5;
 
         static readonly Color Good = new Color32(0x8e, 0xe0, 0x7a, 0xff), Bad = new Color32(0xff, 0x7a, 0x7a, 0xff);
         static readonly Color Soft = new Color32(0xa9, 0xa3, 0xb8, 0xff);
+        static readonly Color InvGold = new Color32(0xff, 0xc8, 0x5a, 0xff);
+
+        /// <summary>A label held inside a fixed box: wraps to its width and drops whatever does not fit its height.</summary>
+        static Text BoxLabel(Transform p, Vector2 pos, Vector2 size, Color c, TextAnchor al = TextAnchor.UpperLeft)
+        {
+            var l = Label(p, "", new Vector2(0, 1), pos, al, c);
+            l.rectTransform.pivot = new Vector2(0, 1);
+            l.rectTransform.sizeDelta = size;
+            l.horizontalOverflow = HorizontalWrapMode.Wrap;
+            l.verticalOverflow = VerticalWrapMode.Truncate;
+            return l;
+        }
+
+        static Image Fill(Transform p, string name, Vector2 pos, Vector2 size, Color c)
+        {
+            var rt = UIRoot.Rect(p, name, new Vector2(0, 1), new Vector2(0, 1), pos, size);
+            var im = rt.gameObject.AddComponent<Image>(); im.color = c; im.raycastTarget = false;
+            return im;
+        }
 
         void BuildInventory()
         {
-            var a = GameAssets.I;
-            _inv = Panel("Inventory", new Vector2(300, 168));
+            _inv = Panel("Inventory", new Vector2(InvW, InvH));
             var box = _inv.Find("Box");
-            _invTitle = Label(box, "Inventario", new Vector2(0, 1), new Vector2(10, -7), TextAnchor.UpperLeft, UIRoot.Cream);
+
+            // ---------------------------------------------------------- tabs
+            _tabEquip = Fill(box, "TabEquip", new Vector2(8, -5), new Vector2(54, 13), Color.clear);
+            _tabEquipText = Label(_tabEquip.transform, "Equipo", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, Ink);
+            _tabBag = Fill(box, "TabBag", new Vector2(64, -5), new Vector2(54, 13), Color.clear);
+            _tabBagText = Label(_tabBag.transform, "Bolsa", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, Ink);
+            Label(box, "R cambiar", new Vector2(1, 1), new Vector2(-9, -6), TextAnchor.UpperRight, Soft);
+            Fill(box, "Rule", new Vector2(8, -19), new Vector2(InvW - 16, 1), new Color(1f, 0.78f, 0.35f, 0.35f));
+
+            // ---------------------------------------------------------- what you wear (labels under the slots)
             string[] slotNames = { "Arma", "Arco", "Armadura" };
             for (int i = 0; i < 3; i++)
             {
-                var s = SlotImg(box, new Vector2(10 + i * 46, -22), false);
+                float x = 12 + i * 46;
+                var s = SlotImg(box, new Vector2(x, -23), false);
                 _eqIcons[i] = Icon(s);
-                Label(box, slotNames[i], new Vector2(0, 1), new Vector2(31 + i * 46, -27), TextAnchor.UpperLeft, Soft);
-                _eqNames[i] = Label(box, "", new Vector2(0, 1), new Vector2(31 + i * 46, -31), TextAnchor.UpperLeft, UIRoot.Cream);
+                Label(box, slotNames[i], new Vector2(0, 1), new Vector2(x + 10, -44), TextAnchor.UpperCenter, Soft);
             }
+
+            // ---------------------------------------------------------- the grid
             for (int r = 0; r < Rows; r++)
                 for (int c = 0; c < Cols; c++)
                 {
-                    var s = SlotImg(box, new Vector2(10 + c * 23, -52 - r * 23), false);
+                    var s = SlotImg(box, new Vector2(8 + c * 23, -57 - r * 23), false);
                     _invSlots.Add(s);
                     _invIcons.Add(Icon(s));
-                    var m = UIRoot.Label(s.transform, "", new Vector2(1, 1), new Vector2(0, 1), TextAnchor.UpperRight, new Color32(0xff, 0xc8, 0x5a, 0xff));
-                    _invMarks.Add(m);
+                    _invMarks.Add(UIRoot.Label(s.transform, "", new Vector2(1, 1), new Vector2(0, 1), TextAnchor.UpperRight, InvGold));
                     _invCounts.Add(UIRoot.Label(s.transform, "", new Vector2(1, 0), new Vector2(1, -1), TextAnchor.LowerRight, UIRoot.Cream));
                 }
-            // details
-            var det = UIRoot.Rect(box, "Details", new Vector2(0, 1), new Vector2(0, 1), new Vector2(156, -50), new Vector2(136, 110));
-            _detIcon = UIRoot.Img(det, null, false);
-            var dr = _detIcon.rectTransform; dr.anchorMin = dr.anchorMax = new Vector2(0, 1); dr.pivot = new Vector2(0, 1);
-            dr.sizeDelta = new Vector2(32, 32); dr.anchoredPosition = new Vector2(0, 0);
-            _detName = Label(det, "", new Vector2(0, 1), new Vector2(36, -2), TextAnchor.UpperLeft, UIRoot.Cream);
-            _detInfo = Label(det, "", new Vector2(0, 1), new Vector2(36, -12), TextAnchor.UpperLeft, Soft);
-            _detStats = Label(det, "", new Vector2(0, 1), new Vector2(0, -36), TextAnchor.UpperLeft, UIRoot.Cream);
-            _detStats.rectTransform.sizeDelta = new Vector2(136, 60);
-            _detDesc = Label(det, "", new Vector2(0, 1), new Vector2(0, -88), TextAnchor.UpperLeft, Soft);
-            _detDesc.rectTransform.sizeDelta = new Vector2(136, 24); _detDesc.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _invHint = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, Soft);
+
+            // ---------------------------------------------------------- detail card
+            var det = Fill(box, "Details", new Vector2(DetX, DetY), new Vector2(DetW, DetH), new Color(0.03f, 0.02f, 0.07f, 0.55f)).transform;
+            Fill(det, "Edge", new Vector2(0, 0), new Vector2(DetW, 1), new Color(1f, 0.78f, 0.35f, 0.3f));
+            var iconBg = Fill(det, "IconBg", new Vector2(DetPad, -DetPad), new Vector2(34, 34), new Color(1f, 1f, 1f, 0.06f));
+            _detIcon = UIRoot.Img(iconBg.transform, null, false);
+            _detIcon.rectTransform.sizeDelta = new Vector2(32, 32);
+            float tx = DetPad + 39, tw = DetW - tx - DetPad;
+            _detName = BoxLabel(det, new Vector2(tx, -DetPad), new Vector2(tw, 23), UIRoot.Cream);
+            _detInfo = BoxLabel(det, new Vector2(tx, -DetPad - 23), new Vector2(tw, 12), Soft);
+            Fill(det, "Rule", new Vector2(DetPad, -43), new Vector2(DetW - DetPad * 2, 1), new Color(1f, 1f, 1f, 0.12f));
+            _detStats = BoxLabel(det, new Vector2(DetPad, -46), new Vector2(DetW - DetPad * 2, 47), UIRoot.Cream);
+            _durText = BoxLabel(det, new Vector2(DetPad, -94), new Vector2(64, 12), Soft);
+            _durTrack = Fill(det, "Dur", new Vector2(DetPad + 66, -98), new Vector2(DetW - DetPad * 2 - 66, 4), new Color(0.04f, 0.03f, 0.08f, 0.95f)).rectTransform;
+            _durFill = UIRoot.Img(_durTrack, null, false);
+            var fr = _durFill.rectTransform; fr.anchorMin = Vector2.zero; fr.anchorMax = new Vector2(0, 1); fr.pivot = new Vector2(0, 0.5f);
+            fr.anchoredPosition = Vector2.zero; fr.sizeDelta = Vector2.zero;
+            _detDesc = BoxLabel(det, new Vector2(DetPad, -106), new Vector2(DetW - DetPad * 2, 22), Soft);
+
+            // ---------------------------------------------------------- footer
+            _invHint = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 4), TextAnchor.LowerCenter, Soft);
+            _invHint.rectTransform.sizeDelta = new Vector2(InvW - 16, 12);
+            _invHint.horizontalOverflow = HorizontalWrapMode.Wrap; _invHint.verticalOverflow = VerticalWrapMode.Truncate;
+        }
+
+        void SetTabs()
+        {
+            bool eq = _invPage == 0;
+            _tabEquip.color = eq ? new Color(1f, 0.78f, 0.35f, 0.28f) : new Color(1f, 1f, 1f, 0.04f);
+            _tabBag.color = eq ? new Color(1f, 1f, 1f, 0.04f) : new Color(1f, 0.78f, 0.35f, 0.28f);
+            _tabEquipText.color = eq ? InvGold : Soft;
+            _tabBagText.color = eq ? Soft : InvGold;
+        }
+
+        /// <summary>Durability row: "Estado 62/80" and a bar that goes from red to green; hidden for bag items.</summary>
+        void SetDurability(int dur, int max, bool broken)
+        {
+            bool show = max > 0;
+            _durText.text = show ? (broken ? "ROTA" : $"Estado {dur}/{max}") : "";
+            _durText.color = broken ? Bad : Soft;
+            _durTrack.gameObject.SetActive(show);
+            if (!show) return;
+            float k = Mathf.Clamp01(dur / (float)max);
+            _durFill.color = Color.Lerp(Bad, Good, k);
+            _durFill.rectTransform.sizeDelta = new Vector2(_durTrack.sizeDelta.x * k, 0);
         }
 
         Image SlotImg(Transform parent, Vector2 pos, bool sel)
@@ -91,7 +154,7 @@ namespace WoodsGame
         void RefreshInventory()
         {
             if (_invPage == 1) { RefreshBag(); return; }
-            _invTitle.text = "Inventario   [Equipo]  Bolsa (R)";
+            SetTabs();
             foreach (var c in _invCounts) c.text = "";
             var s = GameManager.State; var a = GameAssets.I;
             _invItems = new List<string> { s.weapon, s.bow, s.armor };
@@ -102,7 +165,7 @@ namespace WoodsGame
             for (int i = 0; i < 3; i++)
             {
                 _eqIcons[i].sprite = a ? a.ItemIcon(eq[i].icon) : null; _eqIcons[i].color = Color.white;
-                _eqNames[i].text = ""; _eqIcons[i].transform.parent.GetComponent<Image>().color = eq[i].rarity == Rarity.Common ? Color.white : eq[i].RarityColor;
+                _eqIcons[i].transform.parent.GetComponent<Image>().color = eq[i].rarity == Rarity.Common ? Color.white : eq[i].RarityColor;
             }
             for (int k = 0; k < _invSlots.Count; k++)
             {
@@ -116,23 +179,23 @@ namespace WoodsGame
             ShowDetails(_invIndex < _invItems.Count ? ItemDB.Get(_invItems[_invIndex]) : null, _invIndex < 3);
         }
 
-        static string Short(string n) => n.Length > 9 ? n.Substring(0, 8) + "." : n;
-
         void ShowDetails(ItemDef it, bool equipped)
         {
             var a = GameAssets.I;
-            if (it == null) { _detName.text = _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = "I cerrar"; return; }
+            if (it == null) { _detName.text = _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; SetDurability(0, 0, false); _invHint.text = "I cerrar"; return; }
             _detIcon.sprite = a ? a.ItemIconLarge(it.icon) : null; _detIcon.color = Color.white;
             _detName.text = it.name; _detName.color = it.RarityColor;
             string type = it.slot == ItemSlot.Armor ? "Armadura" : it.Style.label;
             _detInfo.text = $"{it.RarityName} · {type}" + (it.element != Element.None ? " · " + ItemDB.ElementNames[(int)it.element] : "");
             _detStats.text = StatsText(it, Current(it.slot));
-            _detDesc.text = it.desc;
             var st = GameManager.State;
             int lvl = st.Level(it.id), dur = st.Durability(it.id), max = CraftDB.MaxDurability(it);
             if (lvl > 0) _detName.text = $"{it.name} +{lvl}";
-            _detDesc.text = $"Estado {dur}/{max}" + (st.Broken(it.id) ? " · ROTA" : "") + "\n" + it.desc;
-            _invHint.text = equipped ? "Equipado · flechas: elegir · R bolsa · I cerrar" : "Enter equipar · flechas: elegir · R bolsa · I cerrar";
+            SetDurability(dur, max, st.Broken(it.id));
+            float wf = st.WearFactor(it.id);
+            if (wf < 1f) _detStats.text += "\nDesgaste: " + (it.slot == ItemSlot.Armor ? "defensa" : "daño") + $" al {Mathf.RoundToInt(wf * 100)}%";
+            _detDesc.text = it.desc;
+            _invHint.text = equipped ? "Equipado · flechas elegir · I cerrar" : "Enter equipar · flechas elegir · I cerrar";
         }
 
         // ---------------------------------------------------------------- bag page (materials and consumables)
@@ -141,7 +204,7 @@ namespace WoodsGame
         void RefreshBag()
         {
             var s = GameManager.State; var a = GameAssets.I;
-            _invTitle.text = "Inventario   Equipo  [Bolsa] (R)";
+            SetTabs();
             _bagItems = s.bag.Where(x => CraftDB.Get(x.id) != null).OrderBy(x => CraftDB.Get(x.id).icon).ToList();
             var eq = new[] { s.Weapon, s.Bow, s.ArmorItem };
             for (int i = 0; i < 3; i++) { _eqIcons[i].sprite = a ? a.ItemIcon(eq[i].icon) : null; _eqIcons[i].color = new Color(1, 1, 1, 0.35f); }
@@ -159,13 +222,14 @@ namespace WoodsGame
             }
             var cur = _invIndex < _bagItems.Count ? _bagItems[_invIndex] : null;
             var md = cur != null ? CraftDB.Get(cur.id) : null;
-            if (md == null) { _detName.text = "Bolsa vacía"; _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = "R equipo · I cerrar"; return; }
+            SetDurability(0, 0, false);
+            if (md == null) { _detName.text = "Bolsa vacía"; _detName.color = Soft; _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = "I cerrar"; return; }
             _detIcon.sprite = a ? a.MatIcon(md.icon) : null; _detIcon.color = Color.white;
             _detName.text = md.name; _detName.color = UIRoot.Cream;
-            _detInfo.text = (md.Consumable ? "Consumible" : "Material") + $" · llevas {cur.n}/{md.BagCap}";
-            _detStats.text = $"En el almacén: {s.InStash(md.id)}";
+            _detInfo.text = md.Consumable ? "Consumible" : "Material";
+            _detStats.text = $"Llevas {cur.n}/{md.BagCap}\nEn el almacén: {s.InStash(md.id)}";
             _detDesc.text = CraftDB.Describe(md);
-            _invHint.text = md.Consumable ? "Enter usar · Q rápido · R equipo · I cerrar" : "Material de fabricación · R equipo · I cerrar";
+            _invHint.text = md.Consumable ? "Enter usar · Q objeto rápido · I cerrar" : "Material de fabricación · I cerrar";
         }
 
         void BagInput()

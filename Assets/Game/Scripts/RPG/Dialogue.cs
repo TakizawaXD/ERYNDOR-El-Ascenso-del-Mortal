@@ -36,6 +36,7 @@ namespace WoodsGame
         {
             if (m.talks == 0) { m.Note("met"); return Pick(d.first); }
             if (d.quest != null && m.quest == 1 && Ready(d, m)) return "¡" + d.quest.title.Substring(0, 1) + d.quest.title.Substring(1).ToLowerInvariant() + "! ¿Lo tienes?";
+            if (Bounties.Ready(m)) return "¿Ya está? ¡Cuéntame!";
             if (m.lastDay == S.day) return Pick(new[] { "¿Algo más?", "¿Otra vez por aquí? Dime.", "¿Sí?", "Te escucho." });
             if (d.choice != null)
                 for (int k = 0; k < 2; k++)
@@ -57,6 +58,7 @@ namespace WoodsGame
             if (d.choice != null && !m.Knows(d.choice.notes[0]) && !m.Knows(d.choice.notes[1]))
                 Opt("Charlar", () => AskChoice(v));
             if (d.quest != null) QuestOption(v, d, m, Opt);
+            Bounties.Options(v, d, m, Opt, Show);                // renewable contracts once their own job is done
             if (!string.IsNullOrEmpty(d.likes) && S.InBag(d.likes) > 0 && !m.Knows("gift_day_" + S.day) && !string.IsNullOrEmpty(d.likesThanks))
                 Opt("Regalar " + CraftDB.Get(d.likes).name.ToLowerInvariant(), () =>
                 {
@@ -131,6 +133,23 @@ namespace WoodsGame
             UIRoot.TitleCard("ENCARGO CUMPLIDO: " + q.title, q.reward);
         }
 
+        /// <summary>The inn and the general stores buy firewood by the armful (5 coins each).</summary>
+        static void SellFirewood(Villager v, Action<string, Action> opt)
+        {
+            int n = S.InBag("lena");
+            if (n <= 0) return;
+            var m = CraftDB.Get("lena");
+            int each = CraftDB.SellPrice(m, "general");
+            opt($"Vender toda la leña ({n} x {each})", () =>
+            {
+                int have = S.InBag("lena");
+                if (have <= 0 || !S.Consume("lena", have, false)) return;
+                S.coins += have * each;
+                Sfx.Play("sell");
+                Show(v, $"¡Leña seca, justo lo que hacía falta para el invierno! Aquí tienes {have * each} monedas.");
+            });
+        }
+
         // ------------------------------------------------------------ services
         static void Services(Villager v, NpcDef d, NpcMemory m, Action<string, Action> opt)
         {
@@ -142,7 +161,7 @@ namespace WoodsGame
                     opt("Mejorar equipo", () => WorldUI.OpenTrade(WorldUI.TradeMode.Upgrade, d.id));
                     opt("Reparar", () => WorldUI.OpenTrade(WorldUI.TradeMode.Repair, d.id));
                     break;
-                case "shop": opt("Comerciar", () => WorldUI.OpenShop("general", d.id)); break;
+                case "shop": opt("Comerciar", () => WorldUI.OpenShop("general", d.id)); SellFirewood(v, opt); break;
                 case "herbs": opt("Comprar ingredientes", () => WorldUI.OpenShop("herbs", d.id)); break;
                 case "exotic": opt("Comerciar", () => WorldUI.OpenShop("exotic", d.id)); break;
                 case "inn":
@@ -158,6 +177,7 @@ namespace WoodsGame
                         Show(v, "¡Aquí tienes! Sopa caliente y pan del día. Descansa: tu cuarto está listo. (Vida y aguante restaurados · partida guardada)");
                     });
                     opt("Comerciar", () => WorldUI.OpenShop("general", d.id));
+                    SellFirewood(v, opt);
                     break;
                 case "healer":
                     opt("Pedir una bendición", () =>
@@ -169,6 +189,41 @@ namespace WoodsGame
                     });
                     break;
             }
+        }
+
+        /// <summary>What to show over someone's head: 0 nothing, 1 "!" (a job or contract for you), 2 "?" (ready to hand in).</summary>
+        public static int Marker(NpcDef d)
+        {
+            if (d == null) return 0;
+            var m = S.npcs.FirstOrDefault(x => x.id == d.id);
+            if (m == null) return 1;                                     // never talked to: a job or a contract is waiting
+            if ((d.quest != null && Ready(d, m)) || Bounties.Ready(m)) return 2;
+            if ((d.quest != null && m.quest == 0) || Bounties.Offering(d, m)) return 1;
+            return 0;
+        }
+
+        /// <summary>The townsfolk job or contract to track in the HUD: the one ready to hand in first, else the one in progress.</summary>
+        public static bool ActiveJob(out string text, out bool ready)
+        {
+            text = ""; ready = false;
+            string progress = null;
+            foreach (var d in NpcDB.All)
+            {
+                var m = S.npcs.FirstOrDefault(x => x.id == d.id);
+                if (m == null) continue;
+                if (d.quest != null && m.quest == 1)
+                {
+                    if (Ready(d, m)) { text = $"Entrega a {d.name}"; ready = true; return true; }
+                    progress ??= $"{UIRoot.Pretty(d.quest.title)} {Progress(d, m)}/{d.quest.n}";
+                }
+                if (m.bounty == 1)
+                {
+                    if (Bounties.Ready(m)) { text = $"Cobra a {d.name}"; ready = true; return true; }
+                    progress ??= $"{UIRoot.Pretty(Bounties.Title(m))} {Bounties.Progress(m)}/{m.bountyN}";
+                }
+            }
+            if (progress == null) return false;
+            text = progress; return true;
         }
 
         /// <summary>NPC jobs in progress, for the journal.</summary>

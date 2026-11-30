@@ -115,12 +115,12 @@ namespace WoodsGame
         static string DefeatKey(string map, Vector2 home) =>
             map + "|" + home.x.ToString("0.0", CultureInfo.InvariantCulture) + "|" + home.y.ToString("0.0", CultureInfo.InvariantCulture);
 
-        static void RecordDefeat(EnemyController e)
+        static void RecordDefeat(EnemyController e, float gameMinutes = -1f)
         {
             if (e == null || e.spawned || e.isBoss) return;
             string key = DefeatKey(e.gameObject.scene.name, e.Home);
             ForgetDefeat(key);
-            float until = State.TotalMinutes + RespawnSeconds * DayNight.GameMinutesPerSecond;
+            float until = State.TotalMinutes + (gameMinutes > 0 ? gameMinutes : RespawnSeconds * DayNight.GameMinutesPerSecond);
             State.defeated.Add(key + "|" + until.ToString("0.0", CultureInfo.InvariantCulture));
         }
 

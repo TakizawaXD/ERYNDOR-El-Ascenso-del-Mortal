@@ -338,7 +338,7 @@ def valle(wg):
                          (31, 51, '8', 'cabana'), (45, 52, '7', 'posada')]:
         m.house_near(x, y, c, t)
     # windmills by the fields
-    m.put(12, 7, 'J', force=True); m.put(56, 43, 'J', force=True)
+    m.put(12, 7, 'J', force=True); m.put(56, 51, 'J', force=True)   # 56,43 stood on the east road
     # palisade with gaps for the roads
     for y in range(3, H - 3):
         for x in range(3, W - 3):

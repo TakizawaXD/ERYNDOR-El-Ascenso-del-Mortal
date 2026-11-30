@@ -13,6 +13,7 @@ namespace WoodsGame
         float _t;
 
         void Awake() { _sr = GetComponent<SpriteRenderer>(); }
+        void Start() { if (loop && !destroyAtEnd) PerfCuller.Register(this); }   // static decor loops sleep off screen
 
         void Update()
         {

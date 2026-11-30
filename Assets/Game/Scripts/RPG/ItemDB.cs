@@ -87,18 +87,44 @@ namespace WoodsGame
             W("axe", "Hacha de guerra", WeaponKind.Axe, Rarity.Common, 12, 2, 50, desc: "Tajos anchos y contundentes."),
             W("axe_frost", "Hacha de escarcha", WeaponKind.Axe, Rarity.Epic, 13, 5, 300, desc: "Hielo de los Picos Nevados.", e: Element.Frost),
             W("hammer", "Martillo de guerra", WeaponKind.Hammer, Rarity.Rare, 14, 4, 140, desc: "Aturde y derriba."),
-            W("mace_holy", "Maza sagrada", WeaponKind.Hammer, Rarity.Epic, 15, 4, 290, desc: "Daño x1,5 contra demonios.", e: Element.Holy),
+            W("mace_holy", "Maza sagrada", WeaponKind.Hammer, Rarity.Epic, 15, 6, 460, desc: "Daño x1,5 contra demonios.", e: Element.Holy),
             W("blade_ash", "Hoja de ceniza", WeaponKind.Sword, Rarity.Legendary, 16, 6, 600, 0.10f, Element.Fire, "Arde con el fuego del Monte Ceniza."),
             W("sword_rune", "Espada rúnica", WeaponKind.Katana, Rarity.Legendary, 17, 7, 700, 0.15f, desc: "Cada golpe te devuelve vida."),
             W("heavyaxe", "Hacha de verdugo", WeaponKind.HeavyAxe, Rarity.Rare, 33, 5, 160, desc: "A dos manos: tajos lentos que derriban."),
             W("staff_oak", "Bastón de roble", WeaponKind.Staff, Rarity.Common, 34, 1, 50, desc: "Golpea y lanza saetas mágicas (3.er golpe y K)."),
-            W("staff_frost", "Bastón de escarcha", WeaponKind.Staff, Rarity.Epic, 35, 3, 300, 0.05f, Element.Frost, "Sus saetas hielan y ralentizan."),
+            W("staff_frost", "Bastón de escarcha", WeaponKind.Staff, Rarity.Epic, 35, 5, 340, 0.05f, Element.Frost, "Sus saetas hielan y ralentizan."),
+            // ---- the class lines of the smiths (2026-11-30): five steps of power per class, see ItemDB.ClassLine
+            W("sword_steel", "Espada de acero templado", WeaponKind.Sword, Rarity.Rare, 1, 4, 210, desc: "Acero de la Ciudadela, bien equilibrado."),
+            W("sword_captain", "Espada del capitán", WeaponKind.Sword, Rarity.Epic, 2, 6, 460, 0.05f, desc: "La llevan los capitanes de la guardia."),
+            W("sword_king", "Espada del Rey", WeaponKind.Sword, Rarity.Legendary, 16, 9, 1400, 0.08f, Element.Holy, "Forjada para el primer rey de Aurelith."),
+            W("sword_guard", "Espada de la Guardia", WeaponKind.Sword, Rarity.Rare, 2, 4, 220, desc: "Hoja ancha de la guardia real."),
+            W("sword_royal", "Espada real", WeaponKind.Sword, Rarity.Epic, 2, 6, 470, 0.04f, desc: "Con el sello del rey en la guarda."),
+            W("sword_crown", "Espada de la Corona", WeaponKind.Sword, Rarity.Legendary, 16, 9, 1450, 0.06f, Element.Holy, "Solo la empuña quien protege al reino."),
+            W("spear_blessed", "Lanza bendita", WeaponKind.Spear, Rarity.Epic, 10, 6, 450, 0.04f, Element.Holy, "Bendecida en la Capilla. Castiga demonios."),
+            W("spear_seraph", "Lanza del serafín", WeaponKind.Spear, Rarity.Legendary, 11, 9, 1400, 0.06f, Element.Holy, "Su punta brilla con luz propia."),
+            W("axe_bloody", "Hacha sanguinaria", WeaponKind.Axe, Rarity.Epic, 12, 6, 460, desc: "Cada golpe te devuelve vida."),
+            W("axe_doom", "Hacha del juicio", WeaponKind.HeavyAxe, Rarity.Legendary, 13, 10, 1500, desc: "Arde con el fuego de los verdugos.", e: Element.Fire),
+            W("sabre", "Sable mercenario", WeaponKind.Sword, Rarity.Rare, 0, 3, 160, 0.08f, desc: "Rápido y barato: el arma del oficio."),
+            W("sabre_gold", "Sable de oro", WeaponKind.Sword, Rarity.Epic, 1, 6, 480, 0.10f, desc: "Pagado con el botín de cien contratos."),
+            W("sabre_corsair", "Sable del corsario", WeaponKind.Sword, Rarity.Legendary, 16, 9, 1400, 0.12f, Element.Venom, "Su filo envenena. Robado en la Costa."),
+            W("staff_ember", "Bastón de brasas", WeaponKind.Staff, Rarity.Rare, 34, 3, 170, desc: "Sus saetas son bolas de fuego que queman.", e: Element.Fire),
+            W("staff_arcane", "Bastón arcano", WeaponKind.Staff, Rarity.Epic, 35, 7, 600, 0.06f, desc: "Saetas arcanas mucho más potentes."),
+            W("staff_archmage", "Bastón del archimago", WeaponKind.Staff, Rarity.Legendary, 35, 10, 1500, 0.08f, Element.Fire, "Lanza llamaradas que lo queman todo."),
+            W("rapier_silver", "Estoque de plata", WeaponKind.Rapier, Rarity.Rare, 6, 3, 220, 0.24f, desc: "Ligero como una pluma."),
+            W("rapier_duelist", "Estoque del duelista", WeaponKind.Rapier, Rarity.Epic, 6, 6, 480, 0.28f, desc: "Nunca perdió un duelo."),
+            W("rapier_storm", "Estoque de la tormenta", WeaponKind.Rapier, Rarity.Legendary, 6, 9, 1400, 0.30f, Element.Frost, "Hiela al enemigo con cada estocada."),
+            W("mace_iron", "Maza de hierro", WeaponKind.Hammer, Rarity.Common, 14, 2, 60, desc: "Sencilla y dura."),
+            W("mace_dawn", "Maza del alba", WeaponKind.Hammer, Rarity.Legendary, 15, 9, 1400, 0.05f, Element.Holy, "Brilla como el sol al amanecer."),
+            W("dagger_shadow", "Daga de las sombras", WeaponKind.Dagger, Rarity.Epic, 8, 5, 420, 0.20f, desc: "Corta sin hacer ruido."),
+            W("katana_steel", "Katana de acero", WeaponKind.Katana, Rarity.Rare, 4, 4, 230, 0.10f, desc: "Plegada mil veces."),
+            W("katana_dragon", "Katana del dragón", WeaponKind.Katana, Rarity.Legendary, 17, 10, 1500, 0.15f, Element.Fire, "Ruge como un dragón al cortar."),
+            W("bow_storm", "Arco de la tormenta", WeaponKind.Longbow, Rarity.Epic, 21, 6, 620, 0.08f, Element.Frost, "Sus flechas hielan y frenan."),
             W("bow_short", "Arco corto", WeaponKind.Bow, Rarity.Common, 18, 0, 15, desc: "Disparo rápido."),
             W("bow_long", "Arco largo", WeaponKind.Longbow, Rarity.Common, 19, 1, 45, desc: "Flechas más rápidas y potentes."),
             W("crossbow", "Ballesta", WeaponKind.Crossbow, Rarity.Rare, 20, 3, 130, desc: "Los virotes atraviesan a un enemigo."),
             W("bow_elf", "Arco élfico", WeaponKind.Bow, Rarity.Epic, 21, 2, 280, 0.08f, desc: "Dispara tres flechas en abanico."),
             W("bow_bone", "Arco de hueso", WeaponKind.Longbow, Rarity.Rare, 22, 2, 120, 0.15f, desc: "Hecho con huesos de dragón joven."),
-            W("bow_dragon", "Arco del dragón", WeaponKind.Longbow, Rarity.Legendary, 23, 4, 650, 0.10f, Element.Fire, "Dos flechas ígneas por disparo."),
+            W("bow_dragon", "Arco del dragón", WeaponKind.Longbow, Rarity.Legendary, 23, 8, 1400, 0.10f, Element.Fire, "Dos flechas ígneas por disparo."),
             A("armor_cloth", "Ropa de viaje", Rarity.Common, 24, 0, 0, 0.05f, 10, desc: "Cómoda, no protege mucho."),
             A("armor_leather", "Armadura de cuero", Rarity.Common, 25, 1, 0, 0.02f, 40, desc: "Ligera y flexible."),
             A("armor_chain", "Cota de malla", Rarity.Rare, 26, 2, 2, -0.03f, 100, desc: "Buena defensa sin pesar demasiado."),
@@ -115,7 +141,7 @@ namespace WoodsGame
         static ItemDB()
         {
             Get("bow_elf").multishot = 3; Get("bow_dragon").multishot = 2;
-            Get("crossbow").pierce = 1; Get("sword_rune").lifesteal = 1;
+            Get("crossbow").pierce = 1; Get("sword_rune").lifesteal = 1; Get("axe_bloody").lifesteal = 1;
         }
 
         public static ItemDef Get(string id)
@@ -139,6 +165,48 @@ namespace WoodsGame
             float leg = 0.01f + threat * 0.006f, epic = 0.07f + threat * 0.015f, rare = 0.3f + threat * 0.02f;
             var res = r < leg ? Rarity.Legendary : r < leg + epic ? Rarity.Epic : r < leg + epic + rare ? Rarity.Rare : Rarity.Common;
             return res < floor ? floor : res;
+        }
+
+        /// <summary>What a smith sells to each class (2026-11-30): only what that class can wield, from the weakest to the
+        /// strongest (roughly +1, +3, +5, +7 and +9/+10 damage). The village smith keeps the first three steps; the royal smith
+        /// of the Ciudadela has them all. Armour is for everybody (ArmorStock).</summary>
+        public static readonly Dictionary<string, string[]> ClassLine = new Dictionary<string, string[]>
+        {
+            { "knight",   new[] { "sword_long", "sword_knight", "sword_steel", "greatsword", "sword_captain", "sword_king" } },
+            { "royal",    new[] { "sword_long", "sword_knight", "sword_guard", "sword_royal", "sword_crown" } },
+            { "crusader", new[] { "spear", "halberd", "trident", "spear_blessed", "spear_seraph" } },
+            { "dark",     new[] { "axe", "heavyaxe", "axe_frost", "axe_bloody", "axe_doom" } },
+            { "merc",     new[] { "sword_short", "sabre", "dagger_venom", "sabre_gold", "sabre_corsair" } },
+            { "mage",     new[] { "staff_oak", "staff_ember", "staff_frost", "staff_arcane", "staff_archmage" } },
+            { "blade",    new[] { "rapier", "rapier_silver", "rapier_duelist", "rapier_storm" } },
+            { "paladin",  new[] { "mace_iron", "hammer", "mace_holy", "mace_dawn" } },
+            { "ranger",   new[] { "bow_long", "dagger", "bow_bone", "crossbow", "bow_elf", "dagger_venom", "dagger_shadow", "bow_storm", "bow_dragon" } },
+            { "samurai",  new[] { "katana", "katana_steel", "katana_moon", "sword_rune", "katana_dragon" } },
+        };
+
+        public static readonly string[] ArmorStock = { "armor_leather", "armor_chain", "armor_ranger", "armor_plate", "armor_shadow", "armor_frost", "armor_paladin", "armor_dragon" };
+
+        /// <summary>The stock of a smith for this hero: its class line (the village smith only up to 500 coins) and armour.</summary>
+        public static List<ItemDef> ShopFor(PlayerState s, bool royalSmith)
+        {
+            var list = new List<ItemDef>();
+            if (!ClassLine.TryGetValue(s.classId, out var line)) line = ClassLine["knight"];
+            foreach (var id in line) { var it = Get(id); if (it != null && s.Class.CanUse(it) && (royalSmith || it.price <= 500)) list.Add(it); }
+            foreach (var id in ArmorStock) { var it = Get(id); if (it != null && (royalSmith || it.price <= 350)) list.Add(it); }
+            list.Sort((a, b) => a.slot != b.slot ? a.slot.CompareTo(b.slot) : a.price.CompareTo(b.price));
+            return list;
+        }
+
+        /// <summary>Loot for this hero: 75% of the time something its class can use (chests, the treasures of the dungeons).</summary>
+        public static ItemDef RollFor(PlayerState s, Rarity min, Rarity max)
+        {
+            if (Random.value < 0.75f)
+            {
+                var pool = new List<ItemDef>();
+                foreach (var i in All) if (i.rarity >= min && i.rarity <= max && s.Class.CanUse(i) && (i.slot != ItemSlot.Armor || Random.value < 0.35f)) pool.Add(i);
+                if (pool.Count > 0) return pool[Random.Range(0, pool.Count)];
+            }
+            return Roll(min, max);
         }
 
         public static readonly string[] SmithStock =

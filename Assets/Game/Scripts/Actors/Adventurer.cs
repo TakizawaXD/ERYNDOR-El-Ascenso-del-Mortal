@@ -116,11 +116,14 @@ namespace WoodsGame
             if (_anim) { _anim.SetBool("IsMoving", speed > 0.01f); _anim.SetFloat("Speed", speed > 0.01f ? 0.3f : 0f); }
         }
 
+        float _side = 1f;
+
         void Face(Vector2 d)
         {
             if (d.sqrMagnitude < 0.0001f || _anim == null) return;
             var f = Combat.Snap4(d);
-            _anim.SetFloat("MoveX", f.x); _anim.SetFloat("MoveY", f.y);
+            if (f.x != 0f) _side = Mathf.Sign(f.x);
+            _anim.SetFloat("MoveX", Combat.AnimX(f, _side)); _anim.SetFloat("MoveY", f.y);
         }
     }
 }

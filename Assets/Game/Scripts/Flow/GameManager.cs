@@ -59,6 +59,7 @@ namespace WoodsGame
         {
             var p = PlayerController.Current;
             if (_ended || p == null || p.health.IsDead || LevelInfo.Current == null || State == null) return false;
+            if (HellDimension.Contains(p.transform.position)) return false;   // Hell is built at runtime: never continue inside it
             State.hp = p.health.hp;
             Vector2 at = p.transform.position;
             State.autoX = at.x; State.autoY = at.y;
@@ -88,6 +89,7 @@ namespace WoodsGame
                 else if (GameInput.Journal) WorldUI.ToggleJournal();
                 else if (GameInput.Character) WorldUI.ToggleCharacter();
                 else if (GameInput.Inventory) WorldUI.ToggleInventory();
+                else if (GameInput.Skills) WorldUI.ToggleSkills();
                 return;
             }
             if (GameInput.Pause) SetPaused(!Paused);
@@ -95,6 +97,7 @@ namespace WoodsGame
             else if (!Paused && GameInput.Journal) WorldUI.ToggleJournal();
             else if (!Paused && GameInput.Character) WorldUI.ToggleCharacter();
             else if (!Paused && GameInput.Inventory) WorldUI.ToggleInventory();
+            else if (!Paused && GameInput.Skills) WorldUI.ToggleSkills();
         }
 
         public static void Ensure() { var _ = I; }
@@ -118,13 +121,13 @@ namespace WoodsGame
             LoadMap(MapDB.StartMap, null);              // the adventure starts in the village
         }
 
-        public static bool CanContinue => SaveSystem.HasSave;
+        public static bool CanContinue => SaveSystem.HasAny;
 
         public static void Continue()
         {
             var s = SaveSystem.Load();
             State = s ?? new PlayerState();
-            State.hp = State.maxHP;
+            State.hp = State.maxHP; State.Mana = State.MaxMana;
             bool v3 = State.Has("world_v3");
             string map = ResumeMap(State);              // the map of the last rest point
             _resumeAt = v3 && State.autoX >= 0 ? new Vector2(State.autoX, State.autoY) : (Vector2?)null;   // ...or where you autosaved
@@ -156,7 +159,7 @@ namespace WoodsGame
             _resumeAt = null;                           // dying always sends you to the rest point
             State = saved ?? new PlayerState();
             State.coins = Mathf.Max(0, Mathf.Min(State.coins, coins) - coins / 4);
-            State.hp = State.maxHP;
+            State.hp = State.maxHP; State.Mana = State.MaxMana;
             LoadMap(ResumeMap(State), null);
         }
 
@@ -211,6 +214,30 @@ namespace WoodsGame
 
         public static void CompleteLevel() { }   // the open world has no level exits
 
+        // ------------------------------------------------------------ travel (Hell)
+        /// <summary>Fades out, moves the player to a point (facing a way), fades in, then runs after.</summary>
+        public static void Travel(Vector2 to, Vector2 face, System.Action after = null) { if (!_transitioning) I.StartCoroutine(I.TravelRoutine(to, face, after)); }
+
+        IEnumerator TravelRoutine(Vector2 to, Vector2 face, System.Action after)
+        {
+            _transitioning = true;
+            Sfx.Play("summon", 0.8f);
+            yield return UIRoot.Fade(1f, 0.35f);
+            var p = PlayerController.Current;
+            if (p != null)
+            {
+                var rb = p.GetComponent<Rigidbody2D>();
+                rb.position = to; rb.linearVelocity = Vector2.zero; p.transform.position = to;
+                p.Face(face);
+            }
+            Interior.Current = null;
+            CameraFollow.SnapTo(to + Vector2.up * 0.5f);
+            yield return null;
+            yield return UIRoot.Fade(0f, 0.35f);
+            _transitioning = false;
+            after?.Invoke();
+        }
+
         // ------------------------------------------------------------ houses
         public static void EnterInterior(Interior room) { if (room != null && !_transitioning) I.StartCoroutine(I.Door(room, true)); }
         public static void ExitInterior() { if (Interior.Current != null && !_transitioning) I.StartCoroutine(I.Door(Interior.Current, false)); }
@@ -246,7 +273,7 @@ namespace WoodsGame
             bool night = DayNight.IsNight;
             yield return UIRoot.Fade(1f, 0.6f);
             DayNight.SkipTo(night ? DayNight.DawnHour : DayNight.DuskHour);
-            State.hp = State.maxHP;
+            State.hp = State.maxHP; State.Mana = State.MaxMana;
             var p = PlayerController.Current;
             if (p != null) p.health.Init(State.maxHP, State.hp);
             SetRestPoint(spot, CurrentMap);
@@ -272,15 +299,17 @@ namespace WoodsGame
         {
             _enemies.Remove(e);
             Progression.OnEnemyKilled(e);
-            if (e.isBoss) I.StartCoroutine(I.BossDown(e.bossFlag));
+            if (e.isBoss) I.StartCoroutine(I.BossDown(e.bossFlag, e.transform.position));
         }
 
-        IEnumerator BossDown(string flag)
+        IEnumerator BossDown(string flag, Vector2 where)
         {
+            if (string.IsNullOrEmpty(flag)) { UIRoot.HideBoss(); yield break; }   // a roaming boss-like foe (the infernal lich): no milestone
             UIRoot.HideBoss();
             foreach (var sb in FindObjectsByType<SummonerBoss>(FindObjectsSortMode.None)) sb.Crumble();
             yield return new WaitForSeconds(2.5f);
-            if (flag == "boss_B") { Victory(); yield break; }
+            if (flag == Souls.DevilFlag) { Victory(); yield break; }          // the Devil, in Hell: the end of the story
+            if (Souls.OnBossDown(flag)) yield return new WaitForSeconds(3.4f);  // every boss of the Earth leaves its soul
             if (flag == "boss_F") { UIRoot.TitleCard("EL CORAZÓN HELADO SE APAGA", "LOS PICOS NEVADOS VUELVEN A RESPIRAR"); yield break; }
             if (flag == "boss_I")
             {
@@ -295,12 +324,33 @@ namespace WoodsGame
                 SaveSystem.Save(State);
                 yield break;
             }
+            if (flag.StartsWith("boss_H"))                                       // the master of a dungeon of Hell
+            {
+                UIRoot.TitleCard("EL SEÑOR DE LA MAZMORRA HA CAÍDO", "EL CALOR AFLOJA... POR AHORA");
+                Chest.SpawnTreasure(where);                                      // and its treasure (2026-11-30)
+                yield break;
+            }
+            if (flag == "boss_R" || flag.StartsWith("boss_L"))                   // a lich of the dungeons
+            {
+                UIRoot.TitleCard(flag == "boss_R" ? "EL REY SEPULTADO HA CAÍDO" : "EL LICH SE DESHACE EN POLVO", "LA MAZMORRA QUEDA EN SILENCIO");
+                Chest.SpawnTreasure(where);                                      // and its treasure (2026-11-30)
+                AutoSave();
+                yield break;
+            }
             bool both = State.Has("boss_K") && State.Has("boss_Q");
             UIRoot.TitleCard(both ? "¡EL SELLO HA CAÍDO!" : "UN GUARDIÁN HA CAÍDO",
                              both ? "EL CAMINO AL MONTE CENIZA ESTÁ ABIERTO" : "EL SELLO DEL MONTE CENIZA SE DEBILITA");
         }
 
         /// <summary>A map resident died: it comes back after RespawnSeconds (the timer survives leaving the map, see GameManager.Maps).</summary>
-        public static void ScheduleRespawn(EnemyController e) { RecordDefeat(e); I.StartCoroutine(I.RespawnRoutine(e, RespawnSeconds)); }
+        public static void ScheduleRespawn(EnemyController e)
+        {
+            // caves and dungeons stay cleared: their creatures only come back when you rest at a bonfire (or after three
+            // days), never behind your back while you explore (2026-11-30: cleared zones filled up again)
+            var wi = WorldInfo.Current;
+            if (e != null && wi != null && wi.Underground(e.Home)) { RecordDefeat(e, 3 * 1440f); return; }
+            RecordDefeat(e);
+            I.StartCoroutine(I.RespawnRoutine(e, RespawnSeconds));
+        }
     }
 }

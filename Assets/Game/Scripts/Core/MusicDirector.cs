@@ -94,6 +94,12 @@ namespace WoodsGame
                 return cs != null && cs.gameObject.activeInHierarchy ? "classselect" : "menu";
             }
             var p = PlayerController.Current;
+            // a boss fighting you (with or without an arena): its own chiptune theme (2026-11-30, Tools/GameGen/chiptune.py)
+            string bossPiece = EngagedBossPiece(p);
+            if (bossPiece != null) return bossPiece;
+            // Hell: rock all the way (2026-11-28)
+            if (HellDimension.PlayerInside)
+                return HasPiece("hell") ? "hell" : HasPiece("combat_elite") ? "combat_elite" : null;
             if (_boss || BossArena.Fighting != null)
             {
                 var b = BossArena.Fighting != null ? BossArena.Fighting.boss : null;
@@ -126,6 +132,27 @@ namespace WoodsGame
                 else if (Time.unscaledTime - _regionSince > 1.5f) _region = cand;
             }
             return _region;
+        }
+
+        float _nextBossScan; string _bossPiece;
+
+        /// <summary>The theme of the nearest boss that is fighting the knight ("boss_K", "boss_L1", "boss_LichInferno"...).</summary>
+        string EngagedBossPiece(PlayerController p)
+        {
+            if (p == null) return null;
+            if (Time.unscaledTime < _nextBossScan) return _bossPiece;
+            _nextBossScan = Time.unscaledTime + 0.5f;
+            _bossPiece = null; float best = 18f * 18f;
+            foreach (var e in EnemyController.Active)
+            {
+                if (e == null || !e.isBoss || e.ally || e.health.IsDead || !e.Engaged) continue;
+                float d = ((Vector2)e.transform.position - (Vector2)p.transform.position).sqrMagnitude;
+                if (d > best) continue;
+                string id = !string.IsNullOrEmpty(e.bossFlag) ? e.bossFlag : "boss_" + e.typeId;
+                if (!HasPiece(id)) continue;
+                best = d; _bossPiece = id;
+            }
+            return _bossPiece;
         }
 
         public static string InteriorPiece(string template)

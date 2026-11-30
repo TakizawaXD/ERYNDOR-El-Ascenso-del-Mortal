@@ -42,7 +42,7 @@ namespace WoodsGame
             _root = UIRoot.CreateCanvas(transform, 101);
             var b = BossAssets.I;
             // ---------------------------------------------------- bar (top centre)
-            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 66), new Vector2(180, 30));   // above the action bar (the top-left holds the player status)
+            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(180, 30));   // above the action bar (the top-left holds the player status)
             var crest = UIRoot.Img(_bar, b ? b.barCrest : null, false);
             crest.rectTransform.anchorMin = crest.rectTransform.anchorMax = new Vector2(0.5f, 1); crest.rectTransform.pivot = new Vector2(0.5f, 1);
             crest.rectTransform.sizeDelta = new Vector2(48, 10); crest.rectTransform.anchoredPosition = new Vector2(0, 2);
@@ -68,7 +68,7 @@ namespace WoodsGame
             _phase = UIRoot.Label(_bar, "", new Vector2(0.5f, 1), new Vector2(0, -36), TextAnchor.UpperCenter, new Color(1, 1, 1, 0.75f));
             _bar.gameObject.SetActive(false);
 
-            // ---------------------------------------------------- objective (top right, under the clock)
+            // ---------------------------------------------------- objective (top right, under the minimap, where the HUD lists the quests)
             _obj = UIRoot.Rect(_root, "Objective", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-4, -76), new Vector2(112, 16));
             var pan = UIRoot.Img(_obj, b ? b.objectivePanel : null, true);
             UIRoot.Stretch(pan.rectTransform);
@@ -77,6 +77,7 @@ namespace WoodsGame
             icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0, 0.5f); icon.rectTransform.pivot = new Vector2(0, 0.5f);
             icon.rectTransform.sizeDelta = new Vector2(9, 9); icon.rectTransform.anchoredPosition = new Vector2(4, 0);
             _objText = UIRoot.Label(_obj, "", new Vector2(0, 0.5f), new Vector2(16, 5), TextAnchor.MiddleLeft, UIRoot.Cream);
+            _obj.localScale = new Vector3(Hud.Scale, Hud.Scale, 1);              // same compact scale as the HUD
             _obj.gameObject.SetActive(false);
         }
 
@@ -139,6 +140,7 @@ namespace WoodsGame
 
         void Update()
         {
+            _obj.anchoredPosition = new Vector2(-4, WorldUI.MinimapVisible ? -50 : -17);  // where the HUD lists its goals (Hud: 640x360 space)
             if (_objDoneAt > 0 && Time.unscaledTime - _objDoneAt > 6f) { _obj.gameObject.SetActive(false); _objDoneAt = -1f; }
             if (!_bar.gameObject.activeSelf) return;
             if (_boss == null || !_boss.isActiveAndEnabled) { HideBar(); return; }

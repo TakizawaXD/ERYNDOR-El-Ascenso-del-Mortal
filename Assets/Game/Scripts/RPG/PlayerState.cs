@@ -18,8 +18,13 @@ namespace WoodsGame
         // ---------------------------------------------------------------- stats + inventory
         public int maxHP = 12, hp = 12, coins, arrows = 10, potions, kills;   // potions: legacy (old saves), see Migrate
         public int level = 1, xp;
+        public int mana = -1;                                 // magic classes (Mago, Sacerdotisa): -1 = full (old saves)
         public int swordBonus, heartsBought;
-        public int orcKills, bloodKills, demonKills, chestsOpened, eliteKills, champions;
+        public int orcKills, bloodKills, demonKills, chestsOpened, eliteKills, champions, hellKills, treesCut;
+        public List<BuiltThing> built = new List<BuiltThing>();      // things you built (B): kind and position
+        public List<LookEntry> look = new List<LookEntry>();         // hero customisation: colour of each garment (HeroLook)
+        public int lookVersion = 1;
+        public List<string> skills = new List<string>();             // skill tree (SkillDB): one entry per learned rank
         public List<string> flags = new List<string>();      // boss_K, boss_Q, boss_B, chest_x_y, region_a, buy_sword_n...
         public float saveX = -1, saveY = -1;                  // last campfire / bed (respawn + continue point)
         public float autoX = -1, autoY = -1;                  // autosave: where you were (Continue starts here; dying uses the rest point)
@@ -95,6 +100,16 @@ namespace WoodsGame
 
         public int Level(string itemId) => CountIn(upgrades, itemId);
         public int Wear(string itemId) => CountIn(wear, itemId);
+        /// <summary>0..1 durability left.</summary>
+        public float Condition(string itemId) { var it = ItemDB.Get(itemId); return it == null ? 1f : Durability(itemId) / (float)Mathf.Max(1, CraftDB.MaxDurability(it)); }
+        /// <summary>How much of its power a piece of equipment keeps as it wears (2026-11-28): full above half durability,
+        /// then down to 75 % at a quarter, and half when it breaks.</summary>
+        public float WearFactor(string itemId)
+        {
+            if (Broken(itemId)) return 0.5f;
+            float c = Condition(itemId);
+            return c >= 0.5f ? 1f : c >= 0.25f ? 0.88f : 0.75f;
+        }
         public int Durability(string itemId) => Mathf.Max(0, CraftDB.MaxDurability(ItemDB.Get(itemId)) - Wear(itemId));
         public bool Broken(string itemId) => !string.IsNullOrEmpty(itemId) && ItemDB.Get(itemId) != null && Durability(itemId) <= 0;
         public void AddWear(string itemId, int n) { if (!string.IsNullOrEmpty(itemId) && Durability(itemId) > 0) AddTo(wear, itemId, Mathf.Min(n, Durability(itemId))); }
@@ -160,34 +175,112 @@ namespace WoodsGame
         public float clock = 8 * 60;
         public int day = 1;
 
-        public const int MaxLevel = 30;
-        public int XpToNext => 8 + (level - 1) * 6;
+        // ---------------------------------------------------------------- skill tree (SkillDB, 2026-11-30)
+        public int SkillRank(string id) { int n = 0; foreach (var x in skills) if (x == id) n++; return n; }
+        /// <summary>Unspent skill points: earned from the level (so old saves get theirs too) minus the ranks learned.</summary>
+        public int SkillPoints { get { CacheSkills(); return SkillDB.PointsAt(this) - skills.Count; } }
+        public List<string> abilitySlots = new List<string>();      // the actives on the keys 1, 2, 3 (skill ids, "" = empty)
+        [NonSerialized] SkillMods _mods; [NonSerialized] HashSet<string> _skillFlags; [NonSerialized] int _modsCount = -1; [NonSerialized] string _modsClass;
+        void CacheSkills()
+        {
+            if (_mods != null && _modsCount == skills.Count && _modsClass == classId) return;
+            // skills of an older tree (or of another class) give their points back
+            skills.RemoveAll(id => { var x = SkillDB.Get(id); return x == null || !id.StartsWith(classId + "_"); });
+            while (abilitySlots.Count < 3) abilitySlots.Add("");
+            for (int i = 0; i < abilitySlots.Count; i++) if (!string.IsNullOrEmpty(abilitySlots[i]) && !skills.Contains(abilitySlots[i])) abilitySlots[i] = "";
+            _mods = new SkillMods(); _skillFlags = new HashSet<string>();
+            foreach (var id in skills)
+            {
+                var d = SkillDB.Get(id);
+                if (d == null) continue;
+                _mods.Add(d.mods);
+                if (!string.IsNullOrEmpty(d.flag)) _skillFlags.Add(d.flag);
+            }
+            _modsCount = skills.Count; _modsClass = classId;
+        }
+        public SkillMods Mods { get { CacheSkills(); return _mods; } }
+        /// <summary>True when a learned skill switches this special behaviour on (see SkillDB).</summary>
+        public bool Skill(string flag) { CacheSkills(); return _skillFlags.Contains(flag); }
+        public void Learn(string id)
+        {
+            skills.Add(id); _mods = null;
+            CacheSkills();
+            // a new active goes to the first free key (1, 2, 3)
+            var d = SkillDB.Get(id);
+            if (d != null && d.kind == SkillKind.Active && !abilitySlots.Contains(id))
+            {
+                int free = abilitySlots.IndexOf("");
+                if (free >= 0) abilitySlots[free] = id;
+            }
+        }
+
+        /// <summary>Puts a learned active on key 1, 2 or 3 (moving it if it was on another key).</summary>
+        public void AssignAbility(string id, int slot)
+        {
+            CacheSkills();
+            if (slot < 0 || slot > 2 || SkillRank(id) == 0) return;
+            for (int i = 0; i < abilitySlots.Count; i++) if (abilitySlots[i] == id) abilitySlots[i] = "";
+            abilitySlots[slot] = id;
+        }
+
+        public const int MaxLevel = 80;
+        /// <summary>Each level costs more than the last, and the gap keeps growing (2026-11-30): 8, 15, 25, 37, 54... 175 at
+        /// level 10, 627 at 20, 1351 at 29 (it was a straight line: 8 + 6 per level).</summary>
+        /// Level cap 80 (2026-11-30): the curve keeps climbing and gets a cubic term, so the last levels are a long road:
+        /// 10, 20, 31... 217 at level 10, 794 at 20, 1,783 at 30, 5,185 at 50, 14,165 at 79 (enemies give more XP as you
+        /// level, see EnemyController.ScaleToHero: around 60 kills a level at 20, 300 near the cap).
+        public int XpToNext
+        {
+            get
+            {
+                int l = level - 1;
+                return 10 + l * 8 + Mathf.RoundToInt(1.6f * l * l + 0.008f * l * l * l);
+            }
+        }
+
+        // ---------------------------------------------------------------- mana (2026-11-30)
+        /// <summary>The Mago and the Sacerdotisa pay their magic (bolts, spells and their active skills) with mana instead of
+        /// stamina. Mana barely comes back on its own (1 point every 6 s): it is refilled by mana potions (crafted at a camp),
+        /// the elixir, and resting at a campfire or a bed.</summary>
+        public bool UsesMana => classId == "mage" || classId == "paladin";
+        public int MaxMana => UsesMana ? 30 + Mathf.RoundToInt(EDex * 1.5f + EVit) + Mods.stamina / 2 : 0;
+        public int Mana { get { if (mana < 0 || mana > MaxMana) mana = MaxMana; return mana; } set { mana = Mathf.Clamp(value, 0, MaxMana); } }
 
         // ---------------------------------------------------------------- derived stats
+        /// <summary>Balance (2026-11-30): attributes give less and less. Each point counts in full up to 12, half up to 24 and
+        /// a quarter beyond, so piling everything into one attribute no longer makes a god (or a one-hit corpse); spreading
+        /// the points pays. Every derived stat below reads Eff(attribute), not the raw number.</summary>
+        public static float Eff(int x) => x <= 12 ? x : x <= 24 ? 12 + (x - 12) * 0.5f : 18 + (x - 24) * 0.25f;
+        float EStr => Eff(str); float EVit => Eff(vit); float EAgi => Eff(agi); float EDex => Eff(dex); float EDef => Eff(def);
+
         public KnightClass Class => KnightClass.Get(classId);
-        public int MaxHPFromStats => 4 + vit * 2 + heartsBought * 2 + ArmorItem.hp + CraftDB.UpgradeHP(Level(armor));
+        public int MaxHPFromStats => 6 + Mathf.RoundToInt(EVit * 2) + heartsBought * 2 + ArmorItem.hp + CraftDB.UpgradeHP(Level(armor)) + Mods.hp;
         public int SwordDamage
         {
             get
             {
-                int d = 1 + str / 2 + swordBonus + Weapon.damage + CraftDB.UpgradeDamage(Level(weapon))
+                int d = 1 + Mathf.FloorToInt(EStr / 2) + swordBonus + Weapon.damage + CraftDB.UpgradeDamage(Level(weapon))
                         + (classId == "samurai" && Weapon.kind == WeaponKind.Katana ? 2 : 0);      // Samurai: bushido
-                return Broken(weapon) ? Mathf.Max(1, d / 2) : d;      // a broken blade hits at half strength
+                d += Mods.meleeDmg;
+                return Mathf.Max(1, Mathf.RoundToInt(d * (1f + Mods.meleePct) * WearFactor(weapon)));   // a worn blade cuts less (2026-11-28)
             }
         }
-        public int ArrowDamage => 1 + dex / 2 + (classId == "ranger" ? 1 : 0) + Bow.damage + CraftDB.UpgradeDamage(Level(bow)) + (ammo == "flecha_plata" ? 2 : 0);
-        public float CritChance => Mathf.Min(0.6f, 0.03f * dex + Weapon.crit + ArmorItem.crit + (classId == "blade" ? 0.1f : 0f));
-        public float BowCritChance => Mathf.Min(0.6f, 0.03f * dex + Bow.crit + ArmorItem.crit);
-        public int Armor => def / 3 + (classId == "royal" ? 1 : 0) + (Broken(armor) ? 0 : ArmorItem.defense + CraftDB.UpgradeDefense(Level(armor)));                     // flat damage reduction (never below 1 dmg)
-        public float DodgeChance => Mathf.Min(0.25f, 0.012f * agi);          // chance to avoid a hit completely
-        public float SpeedMultiplier => Mathf.Max(0.6f, 1f + (agi - 3) * 0.04f + ArmorItem.speedMod);
-        public float RollCooldown => Mathf.Max(0.3f, 0.6f - agi * 0.025f);
+        /// <summary>Arrow damage. Balance (2026-11-28): the bow scaled with half the Dexterity plus a class bonus, pierced two
+        /// enemies and every arrow of a multishot bow hit for full damage - far above the melee classes. Now a third of the
+        /// Dexterity, no flat class bonus (her perk is the piercing), see PlayerController.ShootArrows for pierce / multishot.</summary>
+        public int ArrowDamage => 1 + Mathf.FloorToInt(EDex / 3) + Bow.damage + CraftDB.UpgradeDamage(Level(bow)) + (ammo == "flecha_plata" ? 2 : 0) + Mods.arrowDmg;
+        public float CritChance => Mathf.Min(0.5f, 0.022f * EDex + Weapon.crit + ArmorItem.crit + (classId == "blade" ? 0.1f : 0f) + Mods.crit);
+        public float BowCritChance => Mathf.Min(0.45f, 0.018f * EDex + Bow.crit + ArmorItem.crit + Mods.crit);
+        public int Armor => Mathf.FloorToInt(EDef / 3) + (classId == "royal" ? 1 : 0) + Mods.armor + (Skill("bulwark") ? 1 : 0) + (Broken(armor) ? 0 : ArmorItem.defense + CraftDB.UpgradeDefense(Level(armor)));                     // flat damage reduction (never below 1 dmg)
+        public float DodgeChance => Mathf.Min(0.25f, 0.009f * EAgi + Mods.dodge);          // chance to avoid a hit completely
+        public float SpeedMultiplier => Mathf.Clamp(1f + (EAgi - 3) * 0.022f + ArmorItem.speedMod + Mods.speed, 0.6f, 1.4f);
+        public float RollCooldown => Mathf.Max(0.35f, 0.6f - EAgi * 0.012f);
         /// <summary>Healing items heal more with Vitality (and +50% for the Paladin).</summary>
-        public int HealPower(int baseHeal) => (baseHeal + vit / 3) * (classId == "paladin" ? 3 : 2) / 2;
+        public int HealPower(int baseHeal) => Mathf.RoundToInt((baseHeal + Mathf.FloorToInt(EVit / 3)) * (classId == "paladin" ? 3 : 2) / 2 * (1f + Mods.healPct));
         public int PotionHeal => HealPower(6);
         // ---------------------------------------------------------------- stamina (runtime, never saved)
-        public float MaxStamina => 60 + vit * 3 + agi * 4;
-        public float StaminaRegen => 32 + agi * 2.5f;
+        public float MaxStamina => 60 + EVit * 3 + EAgi * 3 + Mods.stamina;
+        public float StaminaRegen => (32 + EAgi * 2f) * (1f + Mods.staminaRegen);
         /// <summary>Danger grows with what you kill: more spawns, tougher enemies, more elites (1..10).</summary>
         public int Threat => Mathf.Clamp(1 + kills / 12, 1, 10);
 
@@ -206,6 +299,7 @@ namespace WoodsGame
             var s = new PlayerState { classId = k.id, str = k.str, vit = k.vit, agi = k.agi, dex = k.dex, def = k.def };
             s.arrows = k.startArrows; s.potions = 0; s.migrated = true;
             s.Give("venda", k.startPotions + 1); s.Give("tela", 2); s.Give("hierba", 2); s.quick = "venda";
+            if (s.UsesMana) { s.Give("pocion_mana", 3); s.Give("flor_luna", 1); s.Give("seta_azul", 1); s.Give("frasco", 1); }
             s.weapon = k.startWeapon; s.bow = k.startBow; s.armor = k.startArmor;
             s.heroName = (name ?? "").Trim();
             s.RecalcHP(true);
@@ -249,15 +343,82 @@ namespace WoodsGame
         public int affinity;           // how much they like you (gifts, quests, kind answers)
         public int quest;              // 0 not offered, 1 accepted, 2 completed
         public int questBase;          // counter value when the quest was accepted (kill quests)
+        // renewable contracts (Bounties.cs), offered once the personal job is done: one at a time, a new one each day
+        public int bounty;             // 0 none, 1 accepted
+        public int bountyKind, bountyN, bountyBase, bountyCoins, bountyXp, bountyDay = -1, bountiesDone;
+        public string bountyMat = "";
         public List<string> notes = new List<string>();    // things you told them / did for them
         public bool Knows(string note) => notes.Contains(note);
         public void Note(string note) { if (!notes.Contains(note)) notes.Add(note); }
     }
 
-    /// <summary>Single save slot in PlayerPrefs (JSON).</summary>
+    /// <summary>Three save slots in PlayerPrefs (JSON). Slot 1 keeps the old single-slot key, so saves made before
+    /// slots existed show up there. Everything saves to the active slot (<see cref="Key"/>); the main menu picks it
+    /// with <see cref="UseSlot"/> before a new game or a continue, so a new game never overwrites another one unasked.</summary>
     public static class SaveSystem
     {
-        public static string Key = "woods_save_v2";   // tests switch this to their own slot
+        public const int Slots = 3;
+        const string LastSlotKey = "woods_save_last_slot";
+
+        public static string KeyFor(int slot) => slot <= 0 ? "woods_save_v2" : $"woods_save_v2_s{slot + 1}";
+
+        public static string Key = KeyFor(0);         // the active slot; tests switch this to their own key
+        public static int Slot { get; private set; }
+
+        /// <summary>Makes a slot the active one (and remembers it as the last one played).</summary>
+        public static void UseSlot(int slot)
+        {
+            Slot = Mathf.Clamp(slot, 0, Slots - 1);
+            Key = KeyFor(Slot);
+            PlayerPrefs.SetInt(LastSlotKey, Slot);
+            PlayerPrefs.Save();
+        }
+
+        public static int LastSlot => Mathf.Clamp(PlayerPrefs.GetInt(LastSlotKey, 0), 0, Slots - 1);
+        public static bool HasSlot(int slot) => PlayerPrefs.HasKey(KeyFor(slot));
+        /// <summary>Is there any game to continue? With a custom <see cref="Key"/> (tests use their own) only that one counts,
+        /// so the player's real saves never leak into a test.</summary>
+        public static bool HasAny
+        {
+            get
+            {
+                bool usingSlots = false;
+                for (int i = 0; i < Slots; i++) if (Key == KeyFor(i)) usingSlots = true;
+                if (!usingSlots) return HasSave;
+                for (int i = 0; i < Slots; i++) if (HasSlot(i)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Reads a slot without making it active (for the slot list). Null when empty or unreadable.</summary>
+        public static PlayerState Peek(int slot)
+        {
+            if (!HasSlot(slot)) return null;
+            try { return JsonUtility.FromJson<PlayerState>(PlayerPrefs.GetString(KeyFor(slot))); }
+            catch { return null; }
+        }
+
+        /// <summary>"1. Andrés · Caballero · Nv 3 · Día 2" or "1. (vacía)".</summary>
+        public static string Describe(int slot)
+        {
+            var s = Peek(slot);
+            if (s == null) return $"{slot + 1}. (vacía)";
+            var k = KnightClass.Get(s.classId);
+            string cls = k != null ? Title(k.shortName) : "Héroe";
+            string who = string.IsNullOrWhiteSpace(s.heroName) ? cls : s.heroName.Trim();
+            if (who.Length > 12) who = who.Substring(0, 12);
+            return who == cls ? $"{slot + 1}. {cls} · Nv {s.level} · Día {s.day}" : $"{slot + 1}. {who} · {cls} · Nv {s.level}";
+        }
+
+        static string Title(string caps)
+        {
+            if (string.IsNullOrEmpty(caps)) return caps;
+            var sb = new System.Text.StringBuilder(caps.Length);
+            bool up = true;
+            foreach (char c in caps) { sb.Append(up ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c)); up = c == ' ' || c == '.'; }
+            return sb.ToString();
+        }
+
         public static bool HasSave => PlayerPrefs.HasKey(Key);
 
         public static void Save(PlayerState s)

@@ -32,7 +32,7 @@ namespace WoodsArt.EditorTools
 #pragma warning disable 0649 // filled by JsonUtility
         [Serializable] class Ev { public int frame; public string fn, arg; }
         [Serializable] class Clip { public string name, dir, file; public int frames; public int[] seq; public float fps; public bool loop; public Ev[] events; }
-        [Serializable] class Manifest { public string character, @base, weapon; public int cell; public float[] pivot; public int ppu; public Clip[] clips; }
+        [Serializable] class Manifest { public string character, @base, weapon, source, views; public int cell; public float[] pivot; public int ppu; public Clip[] clips; }
         public const string SetsFolder = "WeaponSets";
         static readonly string[] Dirs = { "Down", "Up", "Left", "Right" };
 #pragma warning restore 0649
@@ -112,13 +112,21 @@ namespace WoodsArt.EditorTools
         {
             string outDir = $"{AnimRoot}/{m.character}";
             var clips = BuildClips(m, srcDir, outDir);
-            if (need != null) AddPlaceholders(m.character, outDir, clips, need);
+            // the Tiny RPG pack is drawn from the side only: its Up/Down sheets are copies of Right. Dropping them makes a
+            // left/right tree, and the actor keeps its last side while walking up or down (instead of snapping to the right)
+            // ...but never a character that weapon sets override (the playable classes): their sets are drawn in four
+            // directions, and an override can only replace clips the base controller has (2026-11-28 fix: walking up
+            // showed the side view)
+            // (views = "4dir": front / back views were drawn and imported with Tools/CharAnim/import_views.py)
+            bool sideOnly = need == null && m.views != "4dir" && !string.IsNullOrEmpty(m.source) && (m.source.Contains("Tiny RPG") || m.source.Contains("side-view"));
+            if (sideOnly) foreach (var byDir in clips.Values) { byDir.Remove("Up"); byDir.Remove("Down"); }
+            if (need != null) AddPlaceholders(m.character, outDir, clips, need, sideOnly);
             BuildController(m.character, outDir, clips);
         }
 
         /// <summary>An override replaces clips, not states: a class controller that weapon sets override needs its own clip
         /// for every overridden state in all four directions. Missing ones are copies of a sibling clip.</summary>
-        static void AddPlaceholders(string character, string outDir, Dictionary<string, Dictionary<string, AnimationClip>> clips, HashSet<string> need)
+        static void AddPlaceholders(string character, string outDir, Dictionary<string, Dictionary<string, AnimationClip>> clips, HashSet<string> need, bool sideOnly = false)
         {
             foreach (var name in need)
             {
@@ -131,7 +139,7 @@ namespace WoodsArt.EditorTools
                 }
                 foreach (var d in Dirs)
                 {
-                    if (byDir.ContainsKey(d)) continue;
+                    if (byDir.ContainsKey(d) || (sideOnly && (d == "Up" || d == "Down"))) continue;
                     AnimationClip src = byDir.TryGetValue(d == "Left" ? "Left" : "Right", out var a) ? a
                                       : byDir.TryGetValue("Right", out var r) ? r : byDir.Values.First();
                     byDir[d] = Placeholder(src, $"{character}_{name}_{d}", outDir);
@@ -414,10 +422,11 @@ namespace WoodsArt.EditorTools
             }
             else
             {
-                // side-only animation: MoveX < 0 -> Left, otherwise (incl. facing up/down) -> Right
+                // side-only animation: MoveX < 0 -> Left, otherwise -> Right. Facing up/down the actor sends +-0.01 with
+                // the sign of its last side (Combat.AnimX), so the Left threshold sits right next to the Right one
                 tree.blendType = BlendTreeType.Simple1D;
                 tree.blendParameter = "MoveX";
-                if (byDir.TryGetValue("Left", out var l)) tree.AddChild(l, -1f);
+                if (byDir.TryGetValue("Left", out var l)) tree.AddChild(l, -0.0002f);
                 if (byDir.TryGetValue("Right", out var r)) tree.AddChild(r, -0.0001f);
             }
             return tree;

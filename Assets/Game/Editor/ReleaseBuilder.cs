@@ -47,6 +47,12 @@ namespace WoodsGame.EditorTools
             if (ver == null) { EditorUtility.DisplayDialog("Versión no válida", $"La versión \"{PlayerSettings.bundleVersion}\" no es del tipo 1.2.3.", "OK"); return; }
             PlayerSettings.bundleVersion = ver.ToString();          // normalise "1.0" → "1.0.0"
             PlayerSettings.productName = ProductName;               // window title + where saves live: must never change between versions
+            // performance (2026-11-28): rendering work on its own threads, sprites batched by the GPU, 60 fps (FramePacing.cs)
+            PlayerSettings.MTRendering = true;
+            PlayerSettings.graphicsJobs = true;
+            PlayerSettings.gpuSkinning = true;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
+            PerfAtlases.Rebuild();                                  // world sprites packed into atlases: far fewer draw calls
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }

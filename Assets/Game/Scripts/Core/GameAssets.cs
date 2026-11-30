@@ -66,6 +66,23 @@ namespace WoodsGame
         public string[] weaponFxNames;
         public FrameSet[] weaponFx;           // same order as weaponFxNames
         public Sprite flatPanel, flatSlot, flatSlotSelected;
+        [Tooltip("HUD: ornate minimap frame (ui_map_frame_9s12) and the green / blue bar fills (ui_bar_fills cells 1 and 2)")]
+        public Sprite hudMapFrame, barFillStamina, barFillXp;
+        [Tooltip("quest bubbles over the townsfolk: '!' a job for you, '?' ready to hand in (ui_prompts cells 2 and 3)")]
+        public Sprite promptQuest, promptReady;
+
+        [Header("Hell (HellDimension) — assigned by HellAssets / GameBuilder")]
+        public Sprite hellGround, hellSpire, hellBones, hellCrack, hellNozzle, hellBrazier, hellThrone;
+        public Sprite[] hellLava, hellFire, hellPillars, hellRune, hellPortal;
+        [Tooltip("painted ground of Hell (Tools/ArtGen2/paint_hell.py): hell_ground_<i>_<j>, 512 px chunks, j = 0 at the north")]
+        public Sprite[] hellGroundChunks;
+        public Sprite hellDeadTree, hellRuin, hellSkullPost, hellRock, hellStairs, hellWaystone;
+        public Sprite[] hellChest;
+        public Sprite[] hellVolcano;
+        public GameObject hellBossPrefab;      // the Devil (placeholder: the Demon Lord until the Hell sprites arrive)
+
+        [Header("Building (B)")]
+        public Sprite[] buildCampfire, buildTorch, buildFence, buildWall, buildBedroll, buildStash, buildWorkbench, buildTent;
 
         [Header("Crafting, camps, NPCs")]
         public Sprite[] matIcons;             // ui_materials_16x16 (MatDef.icon)

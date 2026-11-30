@@ -41,6 +41,10 @@ namespace WoodsGame
         }
 
         /// <summary>4-way snapped direction (sprites exist for down/up/left/right only).</summary>
+        /// <summary>MoveX for the Animator: the facing's x, or a tiny value with the sign of the last side when facing up/down.
+        /// 4-direction characters still pick Up/Down; side-only ones (Tiny RPG pack) keep looking left or right.</summary>
+        public static float AnimX(Vector2 facing, float side) => facing.x != 0f ? facing.x : (side < 0f ? -0.01f : 0.01f);
+
         public static Vector2 Snap4(Vector2 v)
         {
             if (v.sqrMagnitude < 0.0001f) return Vector2.down;

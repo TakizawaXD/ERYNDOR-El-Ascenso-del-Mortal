@@ -32,6 +32,15 @@ namespace WoodsGame.EditorTools
                 tint = new Color(0.85f, 0.6f, 0.68f), fog = new Color(0.7f, 0.15f, 0.3f, 0.3f), glow = new Color(1f, 0.25f, 0.35f) },
             new ArenaDef { prefab = "DemonLord", theme = 3, title = "SEÑOR DEMONIO", subtitle = "EL FUEGO BAJO EL MONTE CENIZA", objective = "Derrota al Señor Demonio",
                 tint = new Color(0.95f, 0.62f, 0.5f), fog = new Color(0.45f, 0.12f, 0.08f, 0.32f), glow = new Color(1f, 0.45f, 0.1f) },
+            // the liches of the dungeons (2026-11-28, AW Lich King: Tools/CharAnim/lichpack.py)
+            new ArenaDef { prefab = "LichSoul", theme = 0, title = "EL REY SEPULTADO", subtitle = "SEÑOR DE LAS CATACUMBAS", objective = "Derrota al Rey Sepultado",
+                tint = new Color(0.6f, 0.85f, 0.75f), fog = new Color(0.3f, 0.8f, 0.5f, 0.28f), glow = new Color(0.4f, 1f, 0.5f) },
+            new ArenaDef { prefab = "LichFrost", theme = 4, title = "EL LICH DE ESCARCHA", subtitle = "EL HIELO QUE NO MUERE", objective = "Derrota al Lich de Escarcha",
+                tint = new Color(0.72f, 0.84f, 1f), fog = new Color(0.7f, 0.85f, 1f, 0.3f), glow = new Color(0.4f, 0.8f, 1f) },
+            new ArenaDef { prefab = "LichEmber", theme = 3, title = "EL LICH DE BRASAS", subtitle = "LA LLAMA BAJO LA ROCA", objective = "Derrota al Lich de Brasas",
+                tint = new Color(1f, 0.7f, 0.55f), fog = new Color(0.6f, 0.2f, 0.08f, 0.3f), glow = new Color(1f, 0.5f, 0.15f) },
+            new ArenaDef { prefab = "LichBlood", theme = 2, title = "EL LICH DE SANGRE", subtitle = "EL QUE DUERME BAJO LA ARENA", objective = "Derrota al Lich de Sangre",
+                tint = new Color(0.9f, 0.62f, 0.66f), fog = new Color(0.6f, 0.1f, 0.2f, 0.3f), glow = new Color(1f, 0.25f, 0.3f) },
             new ArenaDef { prefab = "FrostColossus", theme = 4, title = "COLOSO DE ESCARCHA", subtitle = "EL CORAZÓN HELADO DE LOS PICOS", objective = "Derrota al Coloso de Escarcha",
                 tint = new Color(0.75f, 0.86f, 1f), fog = new Color(0.85f, 0.93f, 1f, 0.3f), glow = new Color(0.4f, 0.85f, 1f) },
         };
@@ -66,6 +75,55 @@ namespace WoodsGame.EditorTools
                 e.coins = 0; e.potionChance = 0; e.arrowChance = 0;
                 BossLook(go, "colossus", new Color(0.45f, 0.85f, 1f), new[] { "OrcFrost" }, 0.42f, 1.1f);
             });
+        }
+
+        /// <summary>A lich of the dungeons: floats, teleports around you, throws soul bolts, summons the dead (BossBrain "lich").</summary>
+        static GameObject LichPrefab(string id, string title, string flag, Color fx, string[] minions, int hp, string pattern = "lich")
+        {
+            if (!System.IO.File.Exists($"{ProjectRoot}/{Chars}/{id}/{id}_animations.json"))
+            { Debug.LogError($"[GameBuilder] lich art missing for {id} (python Tools/CharAnim/lichpack.py)"); return null; }
+            return ActorPrefab(id, id, true, 2, go =>
+            {
+                var e = go.AddComponent<EnemyController>();
+                e.kind = EnemyKind.Demon; e.typeId = id; e.ai = AIProfile.Caster; e.displayName = title;
+                e.isBoss = true; e.bossFlag = flag; e.maxHP = hp; e.damage = 4; e.walkSpeed = 1.3f; e.chaseSpeed = 1.9f;
+                e.aggroRange = 8f; e.attackRange = 1.5f; e.attackCooldown = 1.5f; e.heavyChance = 0.35f; e.knockbackResist = 0.95f; e.xpReward = 90;
+                e.ranged = true; e.rangedMin = 2.5f; e.rangedMax = 8f; e.rangedCooldown = 2.4f; e.rangedDamage = 3;
+                e.coins = 40; e.potionChance = 1f; e.arrowChance = 0; e.activeAt = ActiveTime.Always;
+                BossLook(go, pattern, fx, minions, 0.42f, 1.2f);
+                var spr = go.transform.Find("Sprite");
+                if (spr) spr.localScale = new Vector3(0.35f, 0.35f, 1);      // the pack's lich is 115 px tall: 70 % keeps him a giant, not a wall
+            });
+        }
+
+        /// <summary>The infernal lich of Hell (2026-11-28): white-hot, relentless. Not a milestone boss (no flag: it comes back
+        /// every visit) but it fights like one: fire fans, meteors, spirals and bursts with almost no pause, and fire creatures
+        /// summoned again and again. Lives in GameAssets.enemyPrefabs so Hell can place it at runtime.</summary>
+        static GameObject LichInfernoPrefab()
+        {
+            if (!System.IO.File.Exists($"{ProjectRoot}/{Chars}/LichInferno/LichInferno_animations.json"))
+            { Debug.LogError("[GameBuilder] lich art missing for LichInferno (python Tools/CharAnim/lichpack.py)"); return null; }
+            return ActorPrefab("LichInferno", "LichInferno", true, 2, go =>
+            {
+                var e = go.AddComponent<EnemyController>();
+                e.kind = EnemyKind.Demon; e.typeId = "LichInferno"; e.ai = AIProfile.Caster; e.displayName = "LICH INFERNAL";
+                e.isBoss = true; e.bossFlag = ""; e.maxHP = 60; e.damage = 4; e.walkSpeed = 1.6f; e.chaseSpeed = 2.4f;
+                e.aggroRange = 11f; e.attackRange = 1.5f; e.attackCooldown = 1.0f; e.heavyChance = 0.5f; e.knockbackResist = 0.95f; e.xpReward = 70;
+                e.ranged = true; e.rangedMin = 2f; e.rangedMax = 9f; e.rangedCooldown = 1.1f; e.rangedDamage = 3;
+                e.coins = 30; e.potionChance = 0.6f; e.arrowChance = 0; e.activeAt = ActiveTime.Always;
+                BossLook(go, "inferno", new Color(1f, 0.6f, 0.1f), new[] { "LavaSlime", "DemonWraith", "HellBat", "DemonAsh" }, 0.42f, 1.2f);
+                var b = go.GetComponent<BossBrain>(); b.cooldown = 1.6f; b.maxMinions = 5;      // barely a breath between spells
+                var spr = go.transform.Find("Sprite");
+                if (spr) { spr.localScale = new Vector3(0.35f, 0.35f, 1); }
+            });
+        }
+
+        static void LichPrefabs()
+        {
+            LichPrefab("LichSoul", "EL REY SEPULTADO", "boss_R", new Color(0.4f, 1f, 0.5f), new[] { "Skeleton", "SkeletonWarrior" }, 95, "crypt");
+            LichPrefab("LichFrost", "EL LICH DE ESCARCHA", "boss_L1", new Color(0.45f, 0.85f, 1f), new[] { "SkeletonSpear", "OrcFrost" }, 100, "frostlich");
+            LichPrefab("LichEmber", "EL LICH DE BRASAS", "boss_L2", new Color(1f, 0.5f, 0.15f), new[] { "FlameSkull", "SkeletonAxe" }, 105, "emberlich");
+            LichPrefab("LichBlood", "EL LICH DE SANGRE", "boss_L3", new Color(1f, 0.25f, 0.3f), new[] { "BloodMonster", "Skeleton" }, 105, "bloodlich");
         }
 
         /// <summary>Glowing eyes + aura per regional enemy type (their silhouettes are drawn by Tools/CharAnim/features.py).</summary>
@@ -114,6 +172,7 @@ namespace WoodsGame.EditorTools
                 Debug.LogError("[GameBuilder] boss art/audio missing (python Tools/ArtGen2/arena.py; python Tools/GameGen/music_boss.py)");
             EditorUtility.SetDirty(b);
             FrostColossusPrefab();
+            LichPrefabs();                          // the four liches of the dungeons
             BuildHeroPrefabs();                     // the roster's adventurers (GameBuilder.Roster.cs)
         }
 

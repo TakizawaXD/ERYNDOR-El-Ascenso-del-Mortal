@@ -119,6 +119,9 @@ namespace WoodsGame
                     {
                         var b = col.GetComponentInParent<Breakable>();
                         if (b != null && _done.Add(b)) { b.Break(); Hits++; TotalHits++; }
+                        // trees and rocks: felled / broken by the knight's blows (2026-11-28)
+                        var ch = col.GetComponent<Choppable>();
+                        if (ch != null && !ch.Down && _done.Add(ch) && _owner is PlayerController pc) ch.Chop(pc);
                     }
                 }
             }

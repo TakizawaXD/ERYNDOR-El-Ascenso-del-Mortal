@@ -48,6 +48,7 @@ namespace WoodsGame
         /// <summary>What the camera may show around this point: the surface, or only the cave you are in.</summary>
         public Rect ViewBounds(Vector2 pos)
         {
+            if (HellDimension.Contains(pos)) return HellDimension.ViewRect(pos);       // Hell: its open map, or one of its dungeons
             var cave = CaveAt(pos);
             if (cave != null) { var b = cave.Bounds; return new Rect(b.xMin - 1, b.yMin - 1, b.width + 2, b.height + 2); }
             return new Rect(0, height - surfaceHeight, surfaceWidth, surfaceHeight);

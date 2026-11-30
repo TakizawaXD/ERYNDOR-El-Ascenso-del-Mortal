@@ -15,16 +15,16 @@ namespace WoodsGame
         public static readonly Dictionary<char, (string[] day, string[] night)> Table = new Dictionary<char, (string[], string[])>
         {
             // each biome its own creatures (2026-11-21, one big map); the night brings wraiths and fallen knights everywhere
-            { 'a', (new[] { "Orc", "GoblinAxe", "GoblinRider", "SlimeGreen" },               new[] { "DemonWraith", "KnightFallen", "Werewolf" }) },        // Valles de Valtherion
-            { 'b', (new[] { "Werewolf", "WolfWarrior", "GoblinShaman", "GoblinAxe" },         new[] { "Werewolf", "DemonWraith", "WolfWarrior" }) },         // Bosque Eterno
-            { 'c', (new[] { "Skeleton", "SkeletonSpear", "EyeWatcher" },                      new[] { "DemonWraith", "Skeleton", "Reaper" }) },              // Aurelith
-            { 'd', (new[] { "BloodMonster", "Tentacle", "Maw", "BloodToxic" },                new[] { "BloodMonster", "DemonWraith", "ScytheCultist", "Bat" }) }, // Noxheim
-            { 'e', (new[] { "OrcFrost", "OrcFrost", "WolfWarrior", "Minotaur" },              new[] { "OrcFrost", "DemonWraith", "Werewolf" }) },            // Valgrimm
-            { 'f', (new[] { "OrcDesert", "OrcDesert", "Minotaur", "ImpTrident", "FireSlug" }, new[] { "DemonAsh", "Skeleton", "DemonWraith" }) },             // Desierto
-            { 'g', (new[] { "DemonAsh", "LavaGolem", "FireSlug", "Hellhound", "FlameSkull" }, new[] { "DemonAsh", "Hellhound", "FlameSkull", "Demon" }) },     // Drakmor
-            { 'h', (new[] { "Demon", "DemonAxe", "EyeWatcher", "ImpChain", "DarkSpearman" },  new[] { "Demon", "DemonWraith", "KnightFallen", "HellBat" }) },  // Torre Prohibida
-            { 'i', (new string[0],                                                            new[] { "KnightFallen", "DemonWraith" }) },                    // Reino (safe by day)
-            { 'j', (new[] { "OrcCorsair", "GoblinViking", "ImpCrossbow" },                    new[] { "OrcCorsair", "DemonWraith", "SkeletonAxe" }) },       // Ruinas Eternas
+            { 'a', (new[] { "Orc", "GoblinAxe", "GoblinRider", "SlimeGreen" },               new[] { "Skeleton", "KnightFallen", "Werewolf" }) },        // Valles de Valtherion
+            { 'b', (new[] { "Werewolf", "WolfWarrior", "GoblinShaman", "GoblinAxe" },         new[] { "Werewolf", "Skeleton", "WolfWarrior" }) },         // Bosque Eterno
+            { 'c', (new[] { "Skeleton", "SkeletonSpear", "EyeWatcher" },                      new[] { "Skeleton", "Reaper" }) },              // Aurelith
+            { 'd', (new[] { "BloodMonster", "Tentacle", "Maw", "BloodToxic" },                new[] { "BloodMonster", "Skeleton", "ScytheCultist", "Bat" }) }, // Noxheim
+            { 'e', (new[] { "OrcFrost", "WolfWarrior", "Minotaur" },              new[] { "OrcFrost", "Skeleton", "Werewolf" }) },            // Valgrimm
+            { 'f', (new[] { "OrcDesert", "Minotaur", "DarkSpearman", "FireSlug" }, new[] { "FlameSkull", "Skeleton" }) },             // Desierto
+            { 'g', (new[] { "FlameSkull", "LavaGolem", "FireSlug", "WolfWarrior" }, new[] { "FlameSkull", "WolfWarrior", "KnightFallen" }) },     // Drakmor
+            { 'h', (new[] { "KnightFallen", "OrcBerserker", "EyeWatcher", "ScytheCultist", "DarkSpearman" },  new[] { "KnightFallen", "Skeleton", "Bat" }) },  // Torre Prohibida
+            { 'i', (new string[0],                                                            new[] { "KnightFallen", "Skeleton" }) },                    // Reino (safe by day)
+            { 'j', (new[] { "OrcCorsair", "GoblinViking", "GoblinShaman" },                    new[] { "OrcCorsair", "Skeleton", "SkeletonAxe" }) },       // Ruinas Eternas
             // the underground: the same creatures day and night
             { 'k', (new[] { "Skeleton", "SkeletonWarrior" },                                  new[] { "Skeleton", "SkeletonWarrior" }) },
             { 'l', (new[] { "Skeleton", "SkeletonSpear", "Bat" },                             new[] { "Skeleton", "SkeletonSpear", "Bat" }) },
@@ -43,7 +43,7 @@ namespace WoodsGame
             { 'A', (new[] { "FireSlug", "FlameSkull" }, new[] { "FireSlug", "FlameSkull" }) },           // Grieta de Magma
             { 'B', (new[] { "OrcCorsair", "GoblinViking" }, new[] { "OrcCorsair", "GoblinViking" }) },   // Cueva de los Corsarios
         };
-        public static readonly HashSet<string> NightOnly = new HashSet<string> { "DemonWraith", "KnightFallen" };
+        public static readonly HashSet<string> NightOnly = new HashSet<string> { "KnightFallen" };
 
         const float MinDist = 11f, MaxDist = 15f, DespawnDist = 28f;
         readonly List<EnemyController> _spawned = new List<EnemyController>();
@@ -73,6 +73,8 @@ namespace WoodsGame
                 if (!e.health.IsDead && !e.Engaged && Vector2.Distance(e.transform.position, p.transform.position) > DespawnDist)
                 { Destroy(e.gameObject); _spawned.RemoveAt(i); }
             }
+            // no roaming spawns underground (caves, dungeons) or in Hell: what lives there was placed there
+            if (wi.Underground(p.transform.position)) return;
             if (Time.time < _next) return;
             var s = GameManager.State;
             bool night = DayNight.IsNight;

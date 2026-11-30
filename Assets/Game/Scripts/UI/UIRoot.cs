@@ -46,11 +46,7 @@ namespace WoodsGame
         void Build()
         {
             _root = CreateCanvas(transform, 100);
-            if (FindAnyObjectByType<EventSystem>() == null)
-            {
-                var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-                DontDestroyOnLoad(es);
-            }
+            EnsureEventSystem();
             var a = GameAssets.I;
 
             // HUD -------------------------------------------------------
@@ -80,11 +76,7 @@ namespace WoodsGame
             _dialog.gameObject.SetActive(false);
 
             // pause / game over / victory ------------------------------------
-            _pause = Panel("Pause", "PAUSA", out _pauseMenu, VolumeOptions.PauseLabels(),
-                new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true), () => ShowControls(true), GameManager.ToMenu });
-            _pauseVol = _pause.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
-            _pause.Find("Box").GetComponent<RectTransform>().sizeDelta = new Vector2(170, 104);
-            foreach (Transform c in _pause.Find("Box")) c.GetComponent<RectTransform>().sizeDelta = new Vector2(170, 104);
+            _pause = PausePanel();
             _over = Panel("GameOver", "HAS CAÍDO", out _overMenu, new[] { "VOLVER AL CAMPAMENTO", "MENÚ PRINCIPAL" },
                 new Action[] { () => { _over.gameObject.SetActive(false); GameManager.Respawn(); }, GameManager.ToMenu });
             _victory = Panel("Victory", "¡VICTORIA!", out _victoryMenu, new[] { "SEGUIR EXPLORANDO", "MENÚ PRINCIPAL" }, new Action[] { GameManager.KeepExploring, GameManager.ToMenu });
@@ -101,6 +93,48 @@ namespace WoodsGame
             HideAll();
         }
 
+        // ---------------------------------------------------------------- pause (2026-11-30 redesign)
+        Text _pauseWho, _pauseWhere;
+
+        /// <summary>An opaque card: who you are and where (name, class, level, day, hour, region), the options, and real
+        /// volume bars beside Música / Efectos (← → change them). "Personalizar héroe" opens the customisation panel.</summary>
+        RectTransform PausePanel()
+        {
+            const float W = 220, H = 146;
+            var dim = Rect(_root, "Pause", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.07f, 0.7f);
+            var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+            Backing(box, new Vector2(W, H));
+            Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(W, H);
+            Label(box, "PAUSA", new Vector2(0.5f, 1), new Vector2(0, -7), TextAnchor.UpperCenter, Gold);
+            _pauseWho = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -20), TextAnchor.UpperCenter, new Color32(0xf4, 0xed, 0xea, 0xff));
+            _pauseWhere = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -31), TextAnchor.UpperCenter, new Color32(0xa9, 0xa3, 0xb8, 0xff));
+            var rule = Img(box, null, false); rule.color = new Color(1f, 0.78f, 0.35f, 0.35f);
+            var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -44); rr.sizeDelta = new Vector2(W - 24, 1);
+            _pauseMenu = MenuList.Create(box, VolumeOptions.PauseLabels(),
+                new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true),
+                               () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); }, () => ShowControls(true), GameManager.ToMenu },
+                new Vector2(-24, -24), new Color32(0xa9, 0xa3, 0xb8, 0xff), Gold, 14, 140);
+            _pauseVol = dim.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
+            var bars = dim.gameObject.AddComponent<VolumeBars>();
+            bars.Build(box, _pauseMenu, VolumeOptions.MusicRow, VolumeOptions.SfxRow);
+            Label(box, "← → volumen · Esc volver", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, new Color32(0x6f, 0x68, 0x80, 0xff));
+            dim.gameObject.SetActive(false);
+            return dim;
+        }
+
+        void RefreshPauseInfo()
+        {
+            var s = GameManager.State;
+            if (s == null || _pauseWho == null) return;
+            var k = KnightClass.Get(s.classId);
+            _pauseWho.text = Pretty($"{s.DisplayName} · {(k != null ? k.name : "")} · Nivel {s.level}");
+            var wi = WorldInfo.Current; var p = PlayerController.Current;
+            string place = HellDimension.PlayerInside ? "El Infierno" : Interior.Current != null ? Interior.Current.title
+                         : wi != null && p != null ? wi.NameOf(wi.RegionAt(p.transform.position)) : "";
+            _pauseWhere.text = Pretty($"Día {s.day} · {DayNight.TimeText}" + (string.IsNullOrEmpty(place) ? "" : " · " + place));
+        }
+
         RectTransform Panel(string name, string title, out MenuList menu, string[] options, Action[] actions)
         {
             var dim = Rect(_root, name, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -114,22 +148,27 @@ namespace WoodsGame
             return dim;
         }
 
+        /// <summary>The controls sheet (pause menu and main-menu options share it). Widest line: 210 px of the 250 px box.</summary>
+        public static readonly string[] ControlLines =
+        {
+            "CONTROLES", "WASD / FLECHAS   MOVER · SHIFT CORRER", "J / CLIC        ESPADA (X2 COMBO)", "K / CLIC DER.   GOLPE FUERTE",
+            "CTRL / U        BLOQUEAR CON EL ESCUDO", "F               PARRY (JUSTO A TIEMPO)", "ESPACIO         RODAR / SALTO ATRÁS",
+            "L               ARCO", "Q / R           USAR OBJETO / CAMBIARLO", "E               USAR / HABLAR / RECOGER",
+            "V               INVOCAR (TRAS LA MALDICIÓN)", "I · C · M · TAB  BOLSA · FICHA · MAPA · DIARIO",
+        };
+
         RectTransform ControlsPanel(RectTransform parent)
         {
             var dim = Rect(parent, "Controls", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dim.gameObject.AddComponent<Image>().color = new Color(0.05f, 0.04f, 0.1f, 0.85f);
-            var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(240, 156));
-            Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(240, 156);
-            var lines = new[]
-            {
-                "CONTROLES", "WASD / FLECHAS   MOVER · SHIFT CORRER", "J / CLIC        ESPADA (X2 COMBO)", "K / CLIC DER.   GOLPE FUERTE",
-                "CTRL / U        BLOQUEAR CON EL ESCUDO", "F               PARRY (JUSTO A TIEMPO)", "ESPACIO         RODAR / SALTO ATRÁS",
-                "L               ARCO", "Q / R           USAR OBJETO / CAMBIARLO", "E               USAR / HABLAR / RECOGER",
-                "V               INVOCAR (TRAS LA MALDICIÓN)", "I · C · M · TAB  BOLSA · FICHA · MAPA · DIARIO", "ENTER PARA VOLVER"
-            };
+            var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250, 170));
+            Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(250, 170);
+            var lines = ControlLines;
             for (int i = 0; i < lines.Length; i++)
                 Label(box, lines[i], new Vector2(0.5f, 1), new Vector2(0, -8 - i * 11), TextAnchor.UpperCenter,
                     i == 0 ? (Color)new Color32(0xf4, 0xed, 0xea, 0xff) : (Color)new Color32(0xa9, 0xa3, 0xb8, 0xff));
+            var back = BackButton(box, 170, () => ShowControls(false));
+            back.gameObject.AddComponent<MenuListOwner>().owner = dim.gameObject;
             dim.gameObject.AddComponent<CloseOnConfirm>();
             dim.gameObject.SetActive(false);
             return dim;
@@ -254,12 +293,15 @@ namespace WoodsGame
         readonly List<(Text t, Transform who, float until)> _says = new List<(Text, Transform, float)>();
 
         /// <summary>A short line said by a townsperson, floating over their head for a few seconds.</summary>
-        public static void Say(Transform who, string text, float seconds = 2.4f)
+        public static void Say(Transform who, string text, float seconds = 2.4f) => Say(who, text, seconds, Cream);
+
+        /// <summary>Same, in a colour (enemies speak in red, their leaders in gold).</summary>
+        public static void Say(Transform who, string text, float seconds, Color color)
         {
             if (_i == null || who == null || !_i._hud.gameObject.activeSelf) return;
             var ui = _i;
             for (int i = ui._says.Count - 1; i >= 0; i--) if (ui._says[i].who == who) { if (ui._says[i].t) Destroy(ui._says[i].t.gameObject); ui._says.RemoveAt(i); }
-            var t = Label(ui._popups, text, Vector2.zero, Vector2.zero, TextAnchor.LowerCenter, Cream);
+            var t = Label(ui._popups, text, Vector2.zero, Vector2.zero, TextAnchor.LowerCenter, color);
             t.rectTransform.sizeDelta = new Vector2(160, 12);
             ui._says.Add((t, who, Time.time + seconds));
         }
@@ -332,7 +374,7 @@ namespace WoodsGame
         {
             if (_i == null && !on) return;
             I._pause.gameObject.SetActive(on);
-            if (on) I._pauseMenu.Select(0);
+            if (on) { I.RefreshPauseInfo(); I._pauseMenu.Select(0); }
             else I._controls.gameObject.SetActive(false);
         }
 
@@ -384,6 +426,37 @@ namespace WoodsGame
         }
 
         // ================================================================ helpers (also used by the main menu)
+        /// <summary>Mouse clicks and hovers on any UI need one EventSystem. The main menu scene has none of its own,
+        /// so without this the title options only answered the keyboard until a game had been loaded once.</summary>
+        public static void EnsureEventSystem()
+        {
+            if (FindAnyObjectByType<EventSystem>() != null) return;
+            var es = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            DontDestroyOnLoad(es);
+        }
+
+        /// <summary>A clickable "Volver" under a sheet that otherwise only closed with Enter / Esc.</summary>
+        public static MenuList BackButton(Transform box, float boxHeight, Action onBack)
+        {
+            var m = MenuList.Create(box, new[] { "Volver" }, new[] { onBack }, new Vector2(0, -boxHeight / 2f + 12),
+                new Color32(0xa9, 0xa3, 0xb8, 0xff), new Color32(0xff, 0xc8, 0x5a, 0xff));
+            return m;
+        }
+
+        /// <summary>Draws a character frame at 1:1 (one sprite pixel = one UI unit) with its FEET on the given anchored
+        /// position, whatever its cell size: the real-animation characters use 80-112 px cells, the rest 64 px, and drawing
+        /// every cell into a fixed 64x64 box shrank and sank the big ones (portraits, class cards).</summary>
+        public static void ShowCharacter(Image im, Sprite s, Vector2 feet)
+        {
+            im.sprite = s;
+            if (s == null) return;
+            var r = im.rectTransform;
+            var size = s.rect.size;
+            r.sizeDelta = size;
+            r.pivot = new Vector2(s.pivot.x / size.x, s.pivot.y / size.y);
+            r.anchoredPosition = feet;
+        }
+
         public static RectTransform CreateCanvas(Transform parent, int order)
         {
             var go = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -414,6 +487,15 @@ namespace WoodsGame
         public static void Stretch(RectTransform rt)
         {
             rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>An opaque dark plate behind a panel's art, inset by 2 px, so nothing behind shows through.</summary>
+        public static Image Backing(Transform box, Vector2 size)
+        {
+            var im = Img(box, null, false);
+            im.rectTransform.sizeDelta = size - new Vector2(4, 4);
+            im.color = new Color32(0x0e, 0x0a, 0x18, 0xff);
+            return im;
         }
 
         public static Image Img(Transform parent, Sprite s, bool sliced)

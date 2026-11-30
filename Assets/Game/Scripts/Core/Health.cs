@@ -16,6 +16,7 @@ namespace WoodsGame
         public Element element;
         public Transform attacker;  // who swung (melee hits can be parried; null for traps / damage over time)
         public bool ranged;         // arrows, fireballs, spit: can be blocked but not parried
+        public bool dot;            // a tick of damage over time (burning): never sets you alight again
     }
 
     /// <summary>Hit points, invulnerability window and damage/heal events.</summary>
@@ -52,6 +53,7 @@ namespace WoodsGame
         public bool Damage(DamageInfo info)
         {
             if (IsDead || Invulnerable || info.source == team || info.amount <= 0) return false;
+            if (team == Team.Player && info.element == Element.Fire && !info.dot) info.amount = Burning.Resist(info.amount);
             if (filter != null)
             {
                 info = filter(info);
@@ -62,6 +64,9 @@ namespace WoodsGame
             Damaged?.Invoke(info);
             Changed?.Invoke();
             if (hp == 0) Died?.Invoke();
+            // fire sets the player alight; in Hell every blow of its creatures burns (2026-11-28)
+            else if (team == Team.Player && !info.dot && (info.element == Element.Fire || (info.source == Team.Enemy && HellDimension.PlayerInside)))
+                Burning.Apply(this, 2f, 1);
             return true;
         }
 

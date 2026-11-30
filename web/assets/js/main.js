@@ -216,7 +216,7 @@
   const ASSET_SUFFIX = '-Windows.zip';                         // el mismo que usa el autoactualizador del juego
   const RELEASES = `https://github.com/${REPO}/releases`;
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const CACHE_KEY = 'eryndor-release-v1';
+  const CACHE_KEY = 'eryndor-release-v2';
   const CACHE_MS = 10 * 60 * 1000;
 
   const fmtSize = (bytes) => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.round(bytes / 1e6)} MB`;
@@ -231,7 +231,10 @@
     let value = null;
     if (res.ok) {
       const rel = await res.json();
-      const asset = (rel.assets || []).find((a) => a.name && a.name.toLowerCase().endsWith(ASSET_SUFFIX.toLowerCase()));
+      // el .zip del autoactualizador primero; si no, cualquier paquete del juego que se haya subido
+      const assets = (rel.assets || []).filter((a) => a.name && a.state === 'uploaded');
+      const rank = (n) => { n = n.toLowerCase(); return n.endsWith(ASSET_SUFFIX.toLowerCase()) ? 0 : n.endsWith('.zip') ? 1 : n.endsWith('.7z') ? 2 : n.endsWith('.exe') ? 3 : 9; };
+      const asset = assets.filter((a) => rank(a.name) < 9).sort((a, b) => rank(a.name) - rank(b.name))[0];
       if (asset) value = { version: String(rel.tag_name || '').replace(/^v/i, ''), url: asset.browser_download_url, size: asset.size, date: rel.published_at };
     } else if (res.status !== 404) {
       throw new Error(`GitHub respondió ${res.status}`);

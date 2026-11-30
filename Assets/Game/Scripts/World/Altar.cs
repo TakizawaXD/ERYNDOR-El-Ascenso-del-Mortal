@@ -5,6 +5,7 @@ namespace WoodsGame
     /// <summary>Chapel altar: a blessing that restores all health and stamina, and saves.</summary>
     public class Altar : Interactable
     {
+        protected override bool Cullable => true;
         public override void Interact(PlayerController p)
         {
             var s = GameManager.State;

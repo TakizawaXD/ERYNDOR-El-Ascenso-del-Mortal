@@ -94,9 +94,36 @@ namespace WoodsGame
             _nextSpot = Time.time + Random.Range(act == Act.Work ? 25f : 18f, act == Act.Work ? 50f : 35f);
         }
 
+        // ------------------------------------------------------------ quest bubble ("!" job or contract for you, "?" hand it in)
+        SpriteRenderer _marker;
+        float _markerCheck;
+        int _markerState = -1;
+
+        void UpdateMarker()
+        {
+            var a = GameAssets.I;
+            if (a == null || a.promptQuest == null) return;
+            if (_marker == null)
+            {
+                var go = new GameObject("QuestMarker");
+                go.transform.SetParent(transform, false);
+                _marker = go.AddComponent<SpriteRenderer>();
+                _marker.sortingOrder = DayNightLighting.OverlayOrder + 2;          // readable at night too
+            }
+            if (Time.time >= _markerCheck)
+            {
+                _markerCheck = Time.time + 0.5f;
+                _markerState = Talking || _activity == Act.Sleep ? 0 : Dialogue.Marker(Def);
+                _marker.sprite = _markerState == 2 ? a.promptReady : a.promptQuest;
+            }
+            _marker.enabled = _markerState > 0;
+            if (_marker.enabled) _marker.transform.localPosition = new Vector3(0, 2.05f + Mathf.Sin(Time.time * 3f) * 0.08f, 0);
+        }
+
         protected override void Update()
         {
             base.Update();
+            UpdateMarker();
             if (GameManager.Paused) return;
             if (Talking) { _vel = Vector2.zero; Anim(false); LookAtPlayer(true); return; }
             Plan(false);
