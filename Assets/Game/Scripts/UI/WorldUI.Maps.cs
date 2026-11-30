@@ -34,6 +34,8 @@ namespace WoodsGame
 
         // ---------------------------------------------------------------- textures
         /// <summary>The overworld map with fog over the regions not discovered yet (works from any map).</summary>
+        string _worldFogKey;            // the regions the fogged picture was drawn with
+
         Texture2D WorldMapTexture(bool fog)
         {
             var wi = Wi;
@@ -42,11 +44,22 @@ namespace WoodsGame
             var src = sprite.texture;
             string[] rows = wi != null && wi.IsWorld ? wi.regionRows : MapDB.WorldRegions;
             if (!fog || rows == null || rows.Length == 0) return src;
+            // Stutter fix (2026-11-30): this ran every 2 s from the minimap, building a "region_x" string and searching the
+            // flag list for each of the map's 345,600 pixels - a freeze every couple of seconds while walking. Now the
+            // regions you know are read once into a table, and the picture is only redrawn when that set changes.
+            var s = GameManager.State;
+            var known = new bool[128];
+            var key = new System.Text.StringBuilder();
+            foreach (var f in s.flags)
+                if (f.Length == 8 && f.StartsWith("region_") && f[7] < 128) { known[f[7]] = true; }
+            for (int c = 0; c < 128; c++) if (known[c]) key.Append((char)c);
+            string sig = key.ToString();
+            if (_worldFog != null && _worldFog.width == src.width && _worldFog.height == src.height && sig == _worldFogKey) return _worldFog;
             if (_worldFog == null || _worldFog.width != src.width || _worldFog.height != src.height)
                 _worldFog = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
             Color32[] px;
             try { px = src.GetPixels32(); } catch { return src; }
-            var s = GameManager.State;
+            _worldFogKey = sig;
             int w = src.width, h = src.height, rh = rows.Length, sw = MapDB.SurfaceW;
             for (int y = 0; y < h; y++)
             {
@@ -54,7 +67,7 @@ namespace WoodsGame
                 for (int x = 0; x < w; x++)
                 {
                     char r = row[Mathf.Min(row.Length - 1, x * Mathf.Min(sw, row.Length) / w)];
-                    if (s.Has("region_" + r)) continue;
+                    if (r < 128 && known[r]) continue;
                     int i = y * w + x;
                     var c = px[i];
                     byte g = (byte)((c.r + c.g + c.b) / 9 + 20);

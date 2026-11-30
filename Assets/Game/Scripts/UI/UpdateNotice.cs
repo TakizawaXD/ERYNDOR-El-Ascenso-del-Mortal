@@ -63,6 +63,29 @@ namespace WoodsGame
             yield return GameUpdater.Check();
             if (GameUpdater.State != GameUpdater.Phase.Available) yield break;    // up to date or offline: play as usual
 
+            // a phone cannot replace itself: offer the new .apk (it installs over this one and keeps the saves)
+            if (!GameUpdater.CanSelfInstall)
+            {
+                _line1.text = $"v{GameUpdater.CurrentVersion}  →  v{GameUpdater.LatestVersion}";
+                _line2.text = "Hay una versión nueva. Descárgala e instálala encima: tus partidas se conservan.";
+                _line2.horizontalOverflow = HorizontalWrapMode.Wrap;
+                _line2.rectTransform.sizeDelta = new Vector2(200, 24);
+                _status.text = "OK: descargar · Atrás: jugar con esta versión";
+                MenuList.Overlay = _dim;
+                _dim.SetActive(true);
+                Sfx.Play("select", 0.8f);
+                yield return new WaitForSecondsRealtime(0.4f);
+                while (true)
+                {
+                    if (GameInput.Confirm || GameInput.Interact) { if (GameUpdater.DownloadUrl != null) Application.OpenURL(GameUpdater.DownloadUrl); break; }
+                    if (GameInput.Pause) break;
+                    yield return null;
+                }
+                _dim.SetActive(false);
+                if (MenuList.Overlay == _dim) MenuList.Overlay = null;
+                yield break;
+            }
+
             // announce it and update right away
             _line1.text = $"v{GameUpdater.CurrentVersion}  →  v{GameUpdater.LatestVersion}";
             _line2.text = "El juego se actualizará y se reiniciará solo.";

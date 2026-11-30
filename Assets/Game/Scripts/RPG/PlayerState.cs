@@ -421,11 +421,20 @@ namespace WoodsGame
 
         public static bool HasSave => PlayerPrefs.HasKey(Key);
 
-        public static void Save(PlayerState s)
+        public static void Save(PlayerState s) => Save(s, true);
+
+        /// <summary>flush = also write PlayerPrefs to disk now. The minute-by-minute autosave passes false (2026-11-30): the
+        /// disk write was a small freeze every minute; the save stays in memory and reaches the disk on the next flush
+        /// (every few minutes, at rest points, important events and when the game closes).</summary>
+        public static void Save(PlayerState s, bool flush)
         {
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(s));
-            PlayerPrefs.Save();
+            if (flush) Flush();
         }
+
+        public static void Flush() { PlayerPrefs.Save(); _lastFlush = Time.unscaledTime; }
+        static float _lastFlush;
+        public static float SinceFlush => Time.unscaledTime - _lastFlush;
 
         public static PlayerState Load()
         {

@@ -38,7 +38,8 @@ namespace WoodsGame
         public static bool Heavy => Source.Heavy;
         /// <summary>Heavy button held down (charged attack). Keyboard: K / X / right mouse; tests: VirtualInput.heavyHeld.</summary>
         public static bool HeavyHeld => Source is VirtualInput v ? v.heavyHeld
-            : Source is KeyboardInput && (Input.GetKey(KeyCode.K) || Input.GetKey(KeyCode.X) || Input.GetMouseButton(1));
+            : (Source is TouchControls t && t.HeavyHeld)
+              || ((Source is KeyboardInput || Source is TouchControls) && (Input.GetKey(KeyCode.K) || Input.GetKey(KeyCode.X) || (Input.GetMouseButton(1) && !TouchControls.Active)));
         public static bool Special => Source.Special;
         public static bool Roll => Source.Roll;
         public static bool Interact => Source.Interact;
@@ -58,13 +59,16 @@ namespace WoodsGame
         public static bool Cycle => Source.Cycle;
         public static bool Summon => Source.Summon;
         /// <summary>H: the skill tree (keyboard only, outside the IInputSource interface).</summary>
-        public static bool Skills => Source is KeyboardInput && Input.GetKeyDown(KeyCode.H);
+        public static bool Skills => (Source is TouchControls t && t.Skills) || ((Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.H));
+        /// <summary>B: building mode (keyboard B or the touch "OBRAR" button).</summary>
+        public static bool Build => (Source is TouchControls t && t.Build) || ((Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.B));
         /// <summary>1, 2, 3 (top row or keypad): the active skill on that key (0..2), -1 when none was pressed.</summary>
         public static int AbilitySlot
         {
             get
             {
-                if (!(Source is KeyboardInput)) return -1;
+                if (Source is TouchControls t) { int s = t.AbilitySlot; if (s >= 0) return s; }
+                else if (!(Source is KeyboardInput)) return -1;
                 if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) return 0;
                 if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) return 1;
                 if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) return 2;
@@ -76,6 +80,11 @@ namespace WoodsGame
     /// <summary>Keyboard (legacy Input Manager) — WASD/arrows, Shift, J K L, Space, E, Q, R, F, Ctrl/U, Esc, Enter.</summary>
     public class KeyboardInput : IInputSource
     {
+        /// <summary>The mouse buttons count as attack / heavy / block. Off inside the touch controls: on a phone every touch
+        /// is also reported as a left click, so tapping any button would attack too.</summary>
+        public bool useMouse = true;
+        bool M(int b) => useMouse && Input.GetMouseButtonDown(b);
+        bool MH(int b) => useMouse && Input.GetMouseButton(b);
         static bool K(KeyCode a) => Input.GetKeyDown(a);
         static bool H(KeyCode a) => Input.GetKey(a);
 
@@ -90,8 +99,8 @@ namespace WoodsGame
             }
         }
         public bool Run => H(KeyCode.LeftShift) || H(KeyCode.RightShift);
-        public bool Attack => K(KeyCode.J) || K(KeyCode.Z) || Input.GetMouseButtonDown(0);
-        public bool Heavy => K(KeyCode.K) || K(KeyCode.X) || Input.GetMouseButtonDown(1);
+        public bool Attack => K(KeyCode.J) || K(KeyCode.Z) || M(0);
+        public bool Heavy => K(KeyCode.K) || K(KeyCode.X) || M(1);
         public bool Special => K(KeyCode.L);
         public bool Roll => K(KeyCode.Space);
         public bool Interact => K(KeyCode.E);
@@ -106,7 +115,7 @@ namespace WoodsGame
         public bool Left => K(KeyCode.A) || K(KeyCode.LeftArrow);
         public bool Right => K(KeyCode.D) || K(KeyCode.RightArrow);
         public bool Character => K(KeyCode.C);
-        public bool Block => H(KeyCode.LeftControl) || H(KeyCode.U) || Input.GetMouseButton(2);
+        public bool Block => H(KeyCode.LeftControl) || H(KeyCode.U) || MH(2);
         public bool Parry => K(KeyCode.F);
         public bool Cycle => K(KeyCode.R);
         public bool Summon => K(KeyCode.V);

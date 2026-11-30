@@ -281,7 +281,7 @@ namespace WoodsGame
             _xpBar.gameObject.SetActive(clear); _points.gameObject.SetActive(clear);
             if (_shownAt < 0) _shownAt = Time.unscaledTime;
             float helpA = Mathf.Clamp01(1f - (Time.unscaledTime - _shownAt - 20f) / 3f);
-            _help.gameObject.SetActive(clear && helpA > 0);
+            _help.gameObject.SetActive(clear && helpA > 0 && !TouchControls.Active);   // keyboard hints: not on a phone
             _help.color = new Color(1, 1, 1, 0.6f * helpA);
             float top = WorldUI.MinimapVisible ? -74 : -8;           // clock and goals sit under the minimap when it is shown
             _clock.anchoredPosition = new Vector2(-8, top);

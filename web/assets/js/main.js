@@ -216,7 +216,8 @@
   const ASSET_SUFFIX = '-Windows.zip';                         // el mismo que usa el autoactualizador del juego
   const RELEASES = `https://github.com/${REPO}/releases`;
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
-  const CACHE_KEY = 'eryndor-release-v2';
+  const CACHE_KEY = 'eryndor-release-v3';
+  const ANDROID_SUFFIX = '-Android.apk';                       // the phone build, when a release has one
   const CACHE_MS = 2 * 60 * 1000;                              // a new release shows up within 2 minutes
 
   const fmtSize = (bytes) => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.round(bytes / 1e6)} MB`;
@@ -235,7 +236,9 @@
       const assets = (rel.assets || []).filter((a) => a.name && a.state === 'uploaded');
       const rank = (n) => { n = n.toLowerCase(); return n.endsWith(ASSET_SUFFIX.toLowerCase()) ? 0 : n.endsWith('.zip') ? 1 : n.endsWith('.7z') ? 2 : n.endsWith('.exe') ? 3 : 9; };
       const asset = assets.filter((a) => rank(a.name) < 9).sort((a, b) => rank(a.name) - rank(b.name))[0];
-      if (asset) value = { version: String(rel.tag_name || '').replace(/^v/i, ''), url: asset.browser_download_url, size: asset.size, date: rel.published_at };
+      const apk = assets.find((a) => a.name.toLowerCase().endsWith(ANDROID_SUFFIX.toLowerCase()));
+      if (asset) value = { version: String(rel.tag_name || '').replace(/^v/i, ''), url: asset.browser_download_url, size: asset.size, date: rel.published_at,
+                           apk: apk ? { url: apk.browser_download_url, size: apk.size } : null };
     } else if (res.status !== 404) {
       throw new Error(`GitHub respondió ${res.status}`);
     }
@@ -253,6 +256,12 @@
       const b = document.createElement('b'); b.textContent = `v${rel.version}`; status.append(b);
       if (rel.date) status.append(`, publicada el ${fmtDate(rel.date)}.`);
       $('[data-release-meta]').textContent = `Windows 10 y 11 · 64 bits · ${fmtSize(rel.size)} · Gratis`;
+      const droid = $('[data-download-android]');
+      if (droid && rel.apk) {
+        droid.href = rel.apk.url;
+        droid.hidden = false;
+        $('[data-android-meta]').textContent = `Android 8 o superior · ${fmtSize(rel.apk.size)} · Gratis`;
+      }
     } else {
       mainBtn.href = RELEASES;
       mainBtn.setAttribute('aria-disabled', 'true');

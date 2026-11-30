@@ -212,6 +212,9 @@ namespace WoodsGame
             r.sizeDelta = new Vector2(Mathf.Max(1, Mathf.Abs(b.x - a.x) + 1), Mathf.Max(1, Mathf.Abs(b.y - a.y) + 1));
         }
 
+        /// <summary>The skill tree is on screen (the touch pad then shows the keys 1 2 3 to assign actives).</summary>
+        public static bool SkillsOpen => _i != null && _i._skills != null && _i._skills.gameObject.activeSelf;
+
         public static void ToggleSkills()
         {
             var ui = I;

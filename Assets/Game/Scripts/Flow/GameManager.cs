@@ -55,7 +55,10 @@ namespace WoodsGame
 
         /// <summary>Saves the whole game where you stand (progress, inventory, time, position). Rest points still decide
         /// where you come back after dying; Continue starts where you were.</summary>
-        public static bool AutoSave(bool toast = false)
+        public static bool AutoSave(bool toast = false) => AutoSave(toast, true);
+
+        /// <summary>flush: write to disk now (false for the periodic autosave, which reaches the disk every 5 minutes).</summary>
+        public static bool AutoSave(bool toast, bool flush)
         {
             var p = PlayerController.Current;
             if (_ended || p == null || p.health.IsDead || LevelInfo.Current == null || State == null) return false;
@@ -65,19 +68,19 @@ namespace WoodsGame
             State.autoX = at.x; State.autoY = at.y;
             if (string.IsNullOrEmpty(State.saveMap)) State.saveMap = CurrentMap;
             State.Set("world_v3");
-            SaveSystem.Save(State);
+            SaveSystem.Save(State, flush || SaveSystem.SinceFlush > 300f);
             if (toast) UIRoot.Toast("PARTIDA GUARDADA", 1.4f);
             return true;
         }
 
-        void OnApplicationQuit() { AutoSave(); }
-        void OnApplicationPause(bool paused) { if (paused) AutoSave(); }
+        void OnApplicationQuit() { AutoSave(); SaveSystem.Flush(); }                // whatever was only in memory reaches the disk
+        void OnApplicationPause(bool paused) { if (paused) { AutoSave(); SaveSystem.Flush(); } }   // phones: leaving the app
 
         void Update()
         {
             if (LevelInfo.Current != null && !_ended && !_transitioning && Time.unscaledTime >= _nextAutoSave)
             {
-                if (_nextAutoSave > 0f) AutoSave(true);
+                if (_nextAutoSave > 0f) AutoSave(true, false);              // in memory now, on disk every 5 min (no freeze)
                 _nextAutoSave = Time.unscaledTime + AutoSaveEvery;
             }
             bool inLevel = LevelInfo.Current != null;

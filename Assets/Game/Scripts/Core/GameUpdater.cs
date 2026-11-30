@@ -20,7 +20,14 @@ namespace WoodsGame
         public const string Owner = "TakizawaXD";
         public const string Repo = "ERYNDOR-El-Ascenso-del-Mortal";
         /// <summary>The release asset the updater downloads: the zip whose name ends like this.</summary>
-        public const string AssetSuffix = "-Windows.zip";
+        public const string WindowsSuffix = "-Windows.zip";
+        /// <summary>The phone build of a release (2026-11-30): an .apk the player downloads and installs over the old one.</summary>
+        public const string AndroidSuffix = "-Android.apk";
+        public static string AssetSuffix => Application.platform == RuntimePlatform.Android ? AndroidSuffix : WindowsSuffix;
+        /// <summary>Windows replaces its own files and restarts; a phone can only download the new .apk and let the system install it.</summary>
+        public static bool CanSelfInstall => Application.platform == RuntimePlatform.WindowsPlayer;
+        /// <summary>Where the newer build found by Check() can be downloaded.</summary>
+        public static string DownloadUrl => _asset != null ? _asset.browser_download_url : null;
 
         static string LatestUrl => $"https://api.github.com/repos/{Owner}/{Repo}/releases/latest";
 
@@ -34,7 +41,7 @@ namespace WoodsGame
 
         /// <summary>True only in a Windows player build: the editor and other platforms never update themselves.</summary>
         public static bool Supported =>
-#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+#if (UNITY_STANDALONE_WIN || UNITY_ANDROID) && !UNITY_EDITOR
             true;
 #else
             false;

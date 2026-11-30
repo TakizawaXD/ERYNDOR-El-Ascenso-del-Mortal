@@ -59,7 +59,7 @@ namespace WoodsGame.EditorTools
 
             string folder = GameFolder;                              // G:\Juegos\ERYNDOR\ERYNDOR.exe (always the latest build)
             Directory.CreateDirectory(BuildsRoot);
-            string zip = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.AssetSuffix}");
+            string zip = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.WindowsSuffix}");
             if (Directory.Exists(folder)) Directory.Delete(folder, true);
             ApplyIcon();
 
@@ -82,6 +82,72 @@ namespace WoodsGame.EditorTools
             EditorUtility.DisplayDialog("Versión compilada",
                 $"v{ver} lista.\n\nSube este archivo a una nueva Release de GitHub con la etiqueta  v{ver}:\n\n{Path.GetFullPath(zip)}", "Abrir carpeta");
             EditorUtility.RevealInFinder(zip);
+        }
+
+        // ---------------------------------------------------------------- Android (2026-11-30)
+        public const string AndroidId = "com.takizawaxd.eryndor";        // never change it: a new id is a different app on the phone
+
+        /// <summary>Builds Builds/ERYNDOR-v1.2.3-Android.apk for phones: landscape only, 64-bit ARM (IL2CPP), Android 8.0+.
+        /// Needs the "Android Build Support" module (Unity Hub → Installs → Add modules). Upload the .apk to the same GitHub
+        /// release as the Windows zip: the game on the phone finds it there (GameUpdater.AndroidSuffix).
+        /// To install a new version over an old one, Android requires the same signing key: set a keystore in
+        /// Player Settings → Android → Publishing Settings before the first public .apk and keep it safe.</summary>
+        [MenuItem("Tools/Release/Compilar Android (.apk para móviles)", priority = 121)]
+        public static void BuildAndroid()
+        {
+            if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
+            {
+                EditorUtility.DisplayDialog("Falta el módulo de Android",
+                    "Instala \"Android Build Support\" (con OpenJDK y Android SDK & NDK Tools) desde Unity Hub → Installs → " +
+                    "Unity 6000.6.4f1 → Add modules, y vuelve a abrir el proyecto.", "OK");
+                return;
+            }
+            var ver = GameUpdater.Parse(PlayerSettings.bundleVersion);
+            if (ver == null) { EditorUtility.DisplayDialog("Versión no válida", $"La versión \"{PlayerSettings.bundleVersion}\" no es del tipo 1.2.3.", "OK"); return; }
+            PlayerSettings.bundleVersion = ver.ToString();
+            PlayerSettings.productName = ProductName;
+            var android = UnityEditor.Build.NamedBuildTarget.Android;
+            PlayerSettings.SetApplicationIdentifier(android, AndroidId);
+            PlayerSettings.Android.bundleVersionCode = ver.Major * 10000 + ver.Minor * 100 + ver.Build;   // must grow with every release
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
+            // landscape only: the game is drawn for a wide screen
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.Android.startInFullscreen = true;
+            PlayerSettings.Android.renderOutsideSafeArea = false;
+            EditorUserBuildSettings.buildAppBundle = false;            // an .apk to share; Google Play would need an .aab
+            if (!PlayerSettings.Android.useCustomKeystore)
+                Debug.LogWarning("[Release] Android: sin keystore propio se firma con la clave de depuración de este PC. " +
+                                 "Para que las actualizaciones se instalen encima, configura un keystore antes de publicar.");
+            PerfAtlases.Rebuild();
+            ApplyIcon();
+
+            var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+            if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }
+            Directory.CreateDirectory(BuildsRoot);
+            string apk = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.AndroidSuffix}");
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = apk,
+                target = BuildTarget.Android,
+                options = BuildOptions.None,
+            });
+            if (report.summary.result != BuildResult.Succeeded)
+            {
+                EditorUtility.DisplayDialog("Compilación fallida", $"Resultado: {report.summary.result}. Revisa la consola.", "OK");
+                return;
+            }
+            long mb = new FileInfo(apk).Length / (1024 * 1024);
+            Debug.Log($"[Release] Android listo: {Path.GetFullPath(apk)} ({mb} MB)");
+            EditorUtility.DisplayDialog("APK compilada",
+                $"v{ver} para Android lista ({mb} MB).\n\nPásala al teléfono para probarla, o súbela a la Release v{ver} de GitHub junto al zip de Windows:\n\n{Path.GetFullPath(apk)}", "Abrir carpeta");
+            EditorUtility.RevealInFinder(apk);
         }
 
         public const string IconPath = "Assets/Game/Icon/GameIcon.png";

@@ -89,11 +89,11 @@ namespace WoodsGame
             if (p == null || p.health.IsDead) { if (_on) Toggle(false); return; }
             if (!_on)
             {
-                if (Input.GetKeyDown(KeyCode.B) && !GameManager.InputBlocked && !GameManager.Paused) Toggle(true);
+                if (GameInput.Build && !GameManager.InputBlocked && !GameManager.Paused) Toggle(true);
                 return;
             }
             if (GameManager.Paused || GameManager.InputBlocked && !UIRoot.DialogOpen) { Toggle(false); return; }
-            if (Input.GetKeyDown(KeyCode.B) || Input.GetKeyDown(KeyCode.Escape)) { Toggle(false); return; }
+            if (GameInput.Build || Input.GetKeyDown(KeyCode.Escape)) { Toggle(false); return; }
             int pick = -1;
             for (int i = 0; i < Pieces.Length && i < 8; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) pick = i;
             float wheel = Input.mouseScrollDelta.y;

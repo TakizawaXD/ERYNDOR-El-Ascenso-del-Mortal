@@ -120,6 +120,9 @@ namespace WoodsGame
 
         bool _heroScaled;
 
+        /// <summary>How much more life a boss has than its base (on top of the scaling with the hero's level).</summary>
+        public const float BossLifeMul = 3f;
+
         /// <summary>Enemies are always a step above the knight (2026-11-28, no more easy farming): more life and harder blows
         /// as the hero levels up, and a little quicker. Bosses grow more gently. Raised allies never.</summary>
         void ScaleToHero()
@@ -133,6 +136,14 @@ namespace WoodsGame
             maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * hpMul));
             damage += dmgAdd; rangedDamage += dmgAdd;
             if (!isBoss) attackCooldown *= 0.9f;
+            else
+            {
+                // bosses are a real fight (2026-11-30): three times the life, they shrug off knockback and stagger,
+                // and they swing a little faster
+                maxHP = Mathf.RoundToInt(maxHP * BossLifeMul);
+                knockbackResist = Mathf.Max(knockbackResist, 0.95f);
+                attackCooldown *= 0.85f;
+            }
             xpReward = Mathf.RoundToInt(xpReward * 1.15f * (1f + 0.06f * (lvl - 1)));      // tougher foes, more experience
             health.Init(maxHP);
         }
@@ -213,6 +224,8 @@ namespace WoodsGame
             bool playerAlive = tgt != null;
             float dist = playerAlive ? Vector2.Distance(Body, tgt.Body) : 999f;
             float leash = aggroRange * (ShowsBar ? 3f : 1.8f);
+            // a boss in its sealed room hunts you anywhere in it, however big the room is (2026-11-30)
+            if (isBoss && BossArena.Fighting != null && BossArena.Fighting.boss == this) { leash = 999f; _wasChasing = true; }
 
             if (_hidden)
             {

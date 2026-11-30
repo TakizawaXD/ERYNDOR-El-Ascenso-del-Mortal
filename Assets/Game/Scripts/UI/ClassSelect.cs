@@ -195,9 +195,39 @@ namespace WoodsGame
             else if (GameInput.Pause && Time.unscaledTime - _openedAt > 0.2f) onBack?.Invoke();
         }
 
+        TouchScreenKeyboard _kb;
+
+        /// <summary>Only letters, digits, spaces, hyphens and apostrophes, in capitals, up to MaxName.</summary>
+        static string CleanName(string raw)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (char ch in raw ?? "")
+                if (sb.Length < MaxName && (char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-' || ch == '\'')) sb.Append(char.ToUpperInvariant(ch));
+            return sb.ToString();
+        }
+
+        void CloseKeyboard() { if (_kb != null) { _kb.active = false; _kb = null; } }
+
         void NameInput()
         {
             bool blink = (_t % 0.8f) < 0.45f;
+            // phones: the system keyboard types the name; OK (touch pad) or its own "done" key confirms (2026-11-30)
+            if (TouchScreenKeyboard.isSupported && TouchControls.Active)
+            {
+                if (_kb == null && Time.unscaledTime - _openedAt > 0.15f)
+                    _kb = TouchScreenKeyboard.Open(_name, TouchScreenKeyboardType.Default, false, false, false, false, "Nombre del héroe", MaxName);
+                if (_kb != null)
+                {
+                    _name = CleanName(_kb.text);
+                    if (_kb.status == TouchScreenKeyboard.Status.Done) { CloseKeyboard(); Start_(); return; }
+                    if (_kb.status == TouchScreenKeyboard.Status.Canceled || _kb.status == TouchScreenKeyboard.Status.LostFocus && !_kb.active) _kb = null;
+                }
+            }
+            if (TouchControls.Active && Time.unscaledTime - _openedAt > 0.3f)
+            {
+                if (TouchControls.Instance.UiConfirm) { CloseKeyboard(); Start_(); return; }
+                if (TouchControls.Instance.UiBack) { CloseKeyboard(); _naming = false; _nameBox.gameObject.SetActive(false); _openedAt = Time.unscaledTime; Refresh(); return; }
+            }
             if (Time.unscaledTime - _openedAt > 0.15f)
             {
                 foreach (char ch in Input.inputString)
