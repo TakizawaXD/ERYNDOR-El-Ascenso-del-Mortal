@@ -217,7 +217,7 @@
   const RELEASES = `https://github.com/${REPO}/releases`;
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const CACHE_KEY = 'eryndor-release-v2';
-  const CACHE_MS = 10 * 60 * 1000;
+  const CACHE_MS = 2 * 60 * 1000;                              // a new release shows up within 2 minutes
 
   const fmtSize = (bytes) => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.round(bytes / 1e6)} MB`;
   const fmtDate = (iso) => new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
