@@ -100,7 +100,7 @@ namespace WoodsGame
         /// volume bars beside Música / Efectos (← → change them). "Personalizar héroe" opens the customisation panel.</summary>
         RectTransform PausePanel()
         {
-            const float W = 220, H = 146;
+            const float W = 220, H = 160;
             var dim = Rect(_root, "Pause", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.07f, 0.7f);
             var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
@@ -113,7 +113,7 @@ namespace WoodsGame
             var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -44); rr.sizeDelta = new Vector2(W - 24, 1);
             _pauseMenu = MenuList.Create(box, VolumeOptions.PauseLabels(),
                 new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true),
-                               () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); }, () => ShowControls(true), GameManager.ToMenu },
+                               () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); }, () => ShowControls(true), BugReport.Open, GameManager.ToMenu },
                 new Vector2(-24, -24), new Color32(0xa9, 0xa3, 0xb8, 0xff), Gold, 14, 140);
             _pauseVol = dim.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
             var bars = dim.gameObject.AddComponent<VolumeBars>();

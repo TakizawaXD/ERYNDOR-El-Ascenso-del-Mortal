@@ -232,7 +232,7 @@ namespace WoodsGame
             {
                 "ERYNDOR - El Ascenso del Mortal",
                 "",
-                "Creado por AndresTaki",
+                "Creado por AndresTaki y Etho",
                 "",
                 "Personajes: Tiny RPG Character Packs",
                 "Bosque: pixel_16 woods",

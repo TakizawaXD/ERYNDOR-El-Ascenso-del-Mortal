@@ -713,5 +713,165 @@
     });
   }
 
+
+  // ================================================================ v5: la compañía en marcha, habilidades y creadores
+  // Sprites del juego: tiras de fotogramas de 64×64 (caminar, quieto, atacar) de assets/img/classes.
+  const sheet = (id, anim) => `assets/img/classes/${anim === 'walk' ? id : `${id}-${anim}`}.png`;
+  const SAYINGS = {
+    knight: '¡Por el reino!', royal: '¡Firmes, guardia!', crusader: '¡La luz me guía!', dark: '¡Más sangre!',
+    merc: '¿Cuánto pagan?', mage: '¡Bola de fuego!', blade: '¡En guardia!', paladin: '¡Que la fe te cure!',
+    ranger: '¡Ni lo verás venir!', samurai: '¡Por el honor!',
+  };
+
+  /** Un sprite animado sobre un elemento: anim(nombre, fotogramas, fps, bucle, alTerminar). */
+  function spriteOn(el, id, size) {
+    let anim = '', n = 1, fps = 8, loop = true, f = 0, acc = 0, done = null;
+    const api = {
+      play(name, frames, speed = 8, isLoop = true, onEnd = null) {
+        if (anim === name && isLoop && loop) return;
+        anim = name; n = Math.max(1, frames || 1); fps = speed; loop = isLoop; done = onEnd; f = 0; acc = 0;
+        el.style.backgroundImage = `url("${sheet(id, name)}")`;
+        el.style.backgroundSize = `${n * size()}px ${size()}px`;
+        draw();
+      },
+      tick(dt) {
+        if (reduceMotion || n <= 1) return;
+        acc += dt;
+        while (acc >= 1 / fps) {
+          acc -= 1 / fps; f++;
+          if (f >= n) { if (loop) f = 0; else { f = n - 1; const cb = done; done = null; if (cb) cb(); break; } }
+        }
+        draw();
+      },
+    };
+    function draw() { el.style.backgroundPositionX = `${-f * size()}px`; }
+    return api;
+  }
+
+  fetch('assets/data/classes.json').then((r) => r.json()).then((FR) => {
+    const fr = (id, a) => (FR[id] && FR[id][a]) || 1;
+
+    // ---------------------------------------------------------------- el desfile
+    const road = $('[data-parade]');
+    if (road) {
+      const walkers = HEROES.map((h, i) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'walker';
+        el.setAttribute('aria-label', `${h.name}: hacer que ataque`);
+        const bubble = document.createElement('span');
+        bubble.className = 'walker__bubble';
+        el.append(bubble);
+        road.append(el);
+        const size = () => el.clientHeight || 96;
+        const w = { h, el, bubble, s: spriteOn(el, h.id, size), x: 0, speed: 34 + (i % 4) * 9, state: 'walk', until: 0 };
+        w.x = (i + Math.random() * 0.6) * (road.clientWidth / HEROES.length) - 40;   // already spread along the road
+        w.s.play('walk', fr(h.id, 'walk'), 9);
+        el.addEventListener('click', () => strike(w, true));
+        return w;
+      });
+
+      function strike(w, talk) {
+        if (w.state === 'attack') return;
+        w.state = 'attack';
+        w.s.play('attack', fr(w.h.id, 'attack'), 12, false, () => {
+          w.state = 'rest'; w.until = performance.now() + 450;
+          w.s.play('idle', fr(w.h.id, 'idle'), 4);
+        });
+        if (talk) {
+          w.bubble.textContent = SAYINGS[w.h.id] || '¡Adelante!';
+          w.el.classList.remove('is-talking'); void w.el.offsetWidth; w.el.classList.add('is-talking');
+          Sound.sfx('swing', 0.6);
+        }
+      }
+
+      let last = 0, visible = false;
+      new IntersectionObserver((en) => { visible = en[0].isIntersecting; }).observe(road);
+      function step(t) {
+        const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+        if (visible) {
+          const W = road.clientWidth;
+          for (const w of walkers) {
+            if (w.state === 'walk' && !reduceMotion) {
+              w.x += w.speed * dt;
+              if (w.x > W + 40) w.x = -140 - Math.random() * 200;
+              if (Math.random() < dt / 9) strike(w, Math.random() < 0.35);       // de vez en cuando, un tajo al aire
+            } else if (w.state === 'rest' && t >= w.until) {
+              w.state = 'walk'; w.s.play('walk', fr(w.h.id, 'walk'), 9);
+            }
+            w.el.style.transform = `translateX(${Math.round(reduceMotion ? (walkers.indexOf(w) + 0.5) * W / walkers.length - 48 : w.x)}px)`;
+            w.s.tick(dt);
+          }
+        }
+        requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // ---------------------------------------------------------------- avatares de los creadores
+    $$('[data-creator]').forEach((el) => {
+      const id = el.dataset.creator;
+      const s = spriteOn(el, id, () => el.clientHeight || 128);
+      s.play('idle', fr(id, 'idle'), 4);
+      let last = 0;
+      const loop = (t) => { s.tick(last ? (t - last) / 1000 : 0); last = t; requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+      el.addEventListener('mouseenter', () => s.play('attack', fr(id, 'attack'), 12, false, () => s.play('idle', fr(id, 'idle'), 4)));
+    });
+
+    // ---------------------------------------------------------------- explorador de habilidades
+    const tabs = $('[data-skill-tabs]');
+    if (!tabs) return;
+    fetch('assets/data/skills.json').then((r) => r.json()).then((SK) => {
+      const spriteEl = $('[data-skill-sprite]');
+      const hero = spriteOn(spriteEl, 'knight', () => spriteEl.clientHeight || 192);
+      let last = 0;
+      const loop = (t) => { hero.tick(last ? (t - last) / 1000 : 0); last = t; requestAnimationFrame(loop); };
+      requestAnimationFrame(loop);
+      let cur = 0;
+
+      HEROES.forEach((h, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'skills__tab'; b.setAttribute('role', 'tab');
+        const face = document.createElement('span'); face.className = 'skills__face';
+        face.style.backgroundImage = `url("${sheet(h.id, 'idle')}")`;
+        const label = document.createElement('span'); label.textContent = h.name;
+        b.append(face, label);
+        b.addEventListener('click', () => { show(i); Sound.sfx('select', 0.5); });
+        tabs.append(b);
+      });
+
+      function card(sk) {
+        const c = document.createElement('article');
+        c.className = 'skill-card';
+        const t = document.createElement('h4'); t.textContent = sk.name;
+        const d = document.createElement('p'); d.className = 'skill-card__desc'; d.textContent = sk.desc;
+        const u = document.createElement('p'); u.className = 'skill-card__use'; u.textContent = sk.use;
+        c.append(t, d, u);
+        c.addEventListener('mouseenter', () => {
+          const id = HEROES[cur].id;
+          hero.play('attack', fr(id, 'attack'), 12, false, () => hero.play('idle', fr(id, 'idle'), 4));
+        });
+        return c;
+      }
+
+      function show(i) {
+        cur = (i + HEROES.length) % HEROES.length;
+        const h = HEROES[cur], data = SK[h.id];
+        $$('.skills__tab', tabs).forEach((b, k) => b.setAttribute('aria-selected', String(k === cur)));
+        $('[data-skill-name]').textContent = h.name;
+        $('[data-skill-perk]').textContent = h.perk;
+        spriteEl.setAttribute('aria-label', h.name);
+        hero.play('idle', fr(h.id, 'idle'), 4);
+        $$('[data-band]').forEach((band) => {
+          band.replaceChildren(...(data ? data.actives.filter((a) => a.band === band.dataset.band).map(card) : []));
+        });
+        const list = $('[data-skill-passives]');
+        list.replaceChildren(...(data ? data.passives : []).map((p) => { const li = document.createElement('li'); li.textContent = p; return li; }));
+      }
+      show(0);
+    }).catch(() => {});
+  }).catch(() => {});
+
   $$('[data-year]').forEach((el) => { el.textContent = String(new Date().getFullYear()); });
 })();

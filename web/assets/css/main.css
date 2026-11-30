@@ -608,3 +608,106 @@ tbody tr:last-child > * { border-bottom: 0; }
   .support__heart { width: 108px; height: 108px; }
 }
 @media (prefers-reduced-motion: reduce) { .support__heart svg { animation: none; } }
+
+/* ==========================================================================
+   v6 (2026-11-30): una página con vida — el desfile de los héroes, el explorador
+   de habilidades, los creadores y el reporte de errores. Sprites del propio juego.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- la compañía en marcha */
+.parade { position: relative; height: 300px; overflow: hidden; background: linear-gradient(#0b0820, #1a1048 55%, #24164f); }
+.parade__sky {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(1px 1px at 8% 20%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 22% 8%, #fff6 50%, transparent 51%),
+    radial-gradient(2px 2px at 37% 26%, #ffe9b066 50%, transparent 51%), radial-gradient(1px 1px at 55% 12%, #fff7 50%, transparent 51%),
+    radial-gradient(1px 1px at 71% 30%, #fff5 50%, transparent 51%), radial-gradient(2px 2px at 86% 10%, #fff8 50%, transparent 51%),
+    radial-gradient(60px 60px at 82% 22%, #f4ede8 48%, #f4ede833 52%, transparent 70%);
+}
+.parade__hills {
+  position: absolute; inset: auto 0 96px; height: 120px;
+  background:
+    radial-gradient(120px 70px at 10% 100%, #2a1a5c 98%, transparent 100%), radial-gradient(160px 90px at 32% 100%, #2f1d66 98%, transparent 100%),
+    radial-gradient(140px 80px at 58% 100%, #2a1a5c 98%, transparent 100%), radial-gradient(180px 100px at 84% 100%, #321f6e 98%, transparent 100%);
+}
+.parade__road {
+  position: absolute; inset: auto 0 0; height: 112px;
+  background:
+    linear-gradient(#3b8a3a 0 10px, #2f6b2a 10px 16px, transparent 16px),
+    repeating-linear-gradient(90deg, #8a6a3e 0 24px, #7a5c34 24px 48px) 0 16px / 100% 64px no-repeat,
+    linear-gradient(transparent 80px, #2f6b2a 80px 88px, #3b8a3a 88px);
+  box-shadow: inset 0 3px 0 #ffffff14;
+}
+.parade__torch { position: absolute; bottom: 70px; transform: scale(.75); transform-origin: bottom center; }
+.parade__torch--a { left: 12%; } .parade__torch--b { left: 50%; } .parade__torch--c { left: 86%; }
+.walker {
+  position: absolute; left: 0; bottom: 18px; width: 150px; height: 150px; padding: 0; border: 0; background-color: transparent;
+  background-repeat: no-repeat; image-rendering: pixelated; filter: drop-shadow(0 4px 0 #00000077);
+  will-change: transform; z-index: 2;
+}
+.walker:focus-visible { outline: 3px solid var(--gold); }
+.walker__bubble {
+  position: absolute; left: 50%; bottom: 100%; translate: -50% 0; white-space: nowrap; pointer-events: none;
+  padding: .35rem .6rem .45rem; font: 400 1rem/1 var(--pixel); color: #1d1105; background: var(--cream);
+  box-shadow: 0 3px 0 #00000066; opacity: 0;
+}
+.walker__bubble::after { content: ""; position: absolute; left: 50%; top: 100%; translate: -50% 0; border: 6px solid transparent; border-top-color: var(--cream); }
+.walker.is-talking .walker__bubble { animation: say 1.8s var(--ease) forwards; }
+@keyframes say { 0% { opacity: 0; transform: translateY(6px); } 12%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+.parade__hint { position: absolute; left: 50%; top: 1.2rem; translate: -50% 0; margin: 0; font: 400 1.25rem/1 var(--pixel); color: var(--gold); text-shadow: 0 2px 0 #000; white-space: nowrap; }
+@media (max-width: 620px) { .parade { height: 250px; } .walker { width: 110px; height: 110px; } .parade__hint { font-size: 1rem; } }
+
+/* ---------------------------------------------------------------- habilidades */
+.skills { background: radial-gradient(60% 50% at 50% 0%, #2a1a6a55 0%, transparent 70%), var(--night-2); }
+.skills__tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin: 0 0 1.25rem; }
+.skills__tab {
+  display: inline-flex; align-items: center; gap: .5rem; padding: .35rem .8rem .35rem .35rem; border: 0;
+  font: 400 1rem/1 var(--pixel); color: var(--soft); background: var(--panel); box-shadow: inset 0 0 0 2px var(--line);
+  transition: color .15s, box-shadow .15s, transform .15s var(--ease);
+}
+.skills__tab:hover { color: var(--cream); transform: translateY(-2px); }
+.skills__tab[aria-selected="true"] { color: #1d1105; background: var(--gold); box-shadow: inset 0 -3px 0 var(--gold-dk); }
+.skills__face { width: 40px; height: 40px; background-repeat: no-repeat; background-size: auto 40px; image-rendering: pixelated; }
+.skills__stage { display: grid; grid-template-columns: 260px 1fr; gap: 2rem; padding: clamp(1.4rem, 3vw, 2.2rem); }
+.skills__hero { display: grid; justify-items: center; align-content: center; text-align: center; background: radial-gradient(70% 50% at 50% 70%, #7b3fe033, transparent 70%); padding: 1rem 0; }
+.skills__sprite { width: 192px; height: 192px; background-repeat: no-repeat; image-rendering: pixelated; filter: drop-shadow(0 6px 0 #00000066); }
+.skills__name { margin: .4rem 0 .3rem; font: 400 2.5rem/1 var(--pixel); color: var(--cream); text-shadow: 0 3px 0 #000; }
+.skills__perk { margin: 0; font: 400 1rem/1.3 var(--pixel); color: var(--gold); }
+.skills__tree { display: grid; gap: 1rem; }
+.skills__band { position: relative; padding-left: 1.2rem; }
+.skills__band::before { content: ""; position: absolute; left: 0; top: .4rem; bottom: -.6rem; width: 3px; background: linear-gradient(var(--violet-hi), transparent); }
+.skills__band-name { margin: 0 0 .5rem; font: 400 1.25rem/1 var(--pixel); color: var(--lilac); }
+.skills__band-name span { color: var(--soft); font-size: .85em; margin-left: .4rem; }
+.skills__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .75rem; }
+.skill-card { padding: 1rem 1.1rem; background: linear-gradient(165deg, #1a1248, #0d0a2e); box-shadow: inset 0 0 0 2px var(--line); transition: box-shadow .2s, transform .2s var(--ease); }
+.skill-card:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--gold), 0 0 24px #ffc85a22; }
+.skill-card h4 { margin: 0 0 .35rem; font: 400 1.25rem/1.15 var(--pixel); color: var(--cream); }
+.skill-card__desc { margin: 0 0 .35rem; color: #ddd6ea; font-size: .95rem; }
+.skill-card__use { margin: 0; color: var(--soft); font-size: .88rem; }
+.skills__passives-title { margin: .4rem 0 0; font: 400 1.25rem/1 var(--pixel); color: var(--lilac); }
+.skills__passives { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0; padding: 0; list-style: none; }
+.skills__passives li { padding: .3rem .6rem .4rem; font: 400 1rem/1 var(--pixel); color: var(--cream); background: #ffffff0d; box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 860px) { .skills__stage { grid-template-columns: 1fr; } .skills__tab span:last-child { display: none; } .skills__tab { padding: .35rem; } }
+
+/* ---------------------------------------------------------------- los creadores */
+.creators { background: radial-gradient(50% 50% at 50% 30%, #3a1f6e55, transparent 70%), var(--night); }
+.creators__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; max-width: 900px; margin-inline: auto; }
+.creator { min-width: 0; display: grid; grid-template-columns: 128px 1fr; gap: 1.4rem; align-items: center; padding: 1.6rem; }
+.creator__sprite { width: 128px; height: 128px; background-repeat: no-repeat; image-rendering: pixelated; background-color: #ffffff08; box-shadow: inset 0 0 0 2px var(--line); filter: drop-shadow(0 4px 0 #00000055); }
+.creator__role { margin: 0 0 .25rem; font: 400 1rem/1 var(--pixel); color: var(--gold); }
+.creator__name { margin: 0 0 .4rem; font: 400 2.5rem/1 var(--pixel); color: var(--cream); text-shadow: 0 3px 0 #000; }
+.creator p:last-child { margin: 0; color: #ddd6ea; }
+@media (max-width: 760px) { .creators__grid { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .creator { grid-template-columns: 1fr; justify-items: center; text-align: center; } .creator__name { font-size: 2rem; overflow-wrap: anywhere; } }
+
+/* ---------------------------------------------------------------- reportar un error */
+.bug { display: grid; grid-template-columns: auto 1fr; gap: 1.6rem; align-items: center; margin-top: 1.5rem; padding: clamp(1.4rem, 4vw, 2.2rem); box-shadow: inset 0 0 0 3px #2f6b2a, inset 0 0 0 6px #00000055; }
+.bug__icon { display: grid; place-items: center; width: 100px; height: 100px; background: #7bd36b12; box-shadow: inset 0 0 0 2px #7bd36b55; }
+.bug__icon svg { image-rendering: pixelated; }
+.bug__title { margin: 0 0 .5rem; font: 400 1.9rem/1.1 var(--pixel); color: var(--cream); }
+.bug__body > p { margin: 0 0 1rem; color: #ddd6ea; }
+.bug__mail { margin: .6rem 0 0 !important; font-size: .92rem; color: var(--soft) !important; }
+.btn--bug { --b: #4f9e4a; color: #0b1a08; box-shadow: inset 0 -5px 0 #2f6b2a, inset 0 3px 0 #a8e89a; }
+.btn--bug:hover { color: #0b1a08; }
+@media (max-width: 700px) { .bug { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .walker.is-talking .walker__bubble { animation: none; opacity: 1; } }

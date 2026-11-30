@@ -6,7 +6,8 @@
 
 <p align="center">
   Action-RPG de mundo abierto en pixel art con vista superior.<br>
-  Unity 6 (6000.6.4f1) · 2D · C# · herramientas de contenido en Python
+  Unity 6 (6000.6.4f1) · 2D · C# · herramientas de contenido en Python<br>
+  Creado por <b>AndresTaki</b> y <b>Etho</b>
 </p>
 
 <p align="center">
@@ -997,6 +998,10 @@ Capturas anteriores al mapa único: el arte coincide, pero la interfaz y algunos
 ---
 
 ## 22. Créditos
+
+**Autores: AndresTaki y Etho.**
+
+¿Encontraste un error? Escríbenos a **andresmontalvo2222@gmail.com** (también desde el juego: Pausa → Reportar un error).
 
 - Personajes base: *Tiny RPG Character Asset Pack* 01 (Soldier & Orc) y 02 (Demon & Blood Monster).
 - Héroes y enemigos animados: *Tiny RPG Character Asset Pack v1.03 – Full 20 Characters*.

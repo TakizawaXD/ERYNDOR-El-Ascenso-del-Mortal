@@ -27,8 +27,8 @@
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="assets/fonts/eryndor-pixel.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/img/title.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="assets/css/main.css?v=9">
-  <script src="assets/js/main.js?v=9" defer></script>
+  <link rel="stylesheet" href="assets/css/main.css?v=11">
+  <script src="assets/js/main.js?v=11" defer></script>
 
   <script type="application/ld+json">
   {
@@ -41,7 +41,7 @@
     "operatingSystem": "Windows 10, Windows 11",
     "applicationCategory": "Game",
     "inLanguage": "es",
-    "author": { "@type": "Person", "name": "AndresTaki" },
+    "author": [{ "@type": "Person", "name": "AndresTaki" }, { "@type": "Person", "name": "Etho" }],
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "image": "https://eryndor-mu.vercel.app/og.jpg"
   }
@@ -62,8 +62,8 @@
         <span></span><span></span><span></span>
       </button>
       <nav class="nav__links" id="nav-links" aria-label="Secciones">
-        <a href="#cronica">Crónica</a>
         <a href="#novedades">Novedades</a>
+        <a href="#habilidades">Habilidades</a>
         <a href="#mundo">El mundo</a>
         <a href="#heroes">Héroes</a>
         <a href="#jefes">Jefes</a>
@@ -129,6 +129,18 @@
           <li><b data-count="80">80</b><span>niveles</span></li>
         </ul>
       </div>
+    </section>
+
+    <!-- ============================================================ el desfile de los héroes -->
+    <section class="parade" id="compania" aria-label="La compañía de héroes en marcha">
+      <div class="parade__sky" aria-hidden="true"></div>
+      <div class="parade__hills" aria-hidden="true"></div>
+      <div class="parade__road" data-parade>
+        <span class="prop prop--torch parade__torch parade__torch--a" aria-hidden="true"></span>
+        <span class="prop prop--torch parade__torch parade__torch--b" aria-hidden="true"></span>
+        <span class="prop prop--torch parade__torch parade__torch--c" aria-hidden="true"></span>
+      </div>
+      <p class="parade__hint"><span aria-hidden="true">▶</span> La compañía está en marcha · toca a un héroe</p>
     </section>
 
     <!-- ============================================================ características -->
@@ -271,6 +283,32 @@
       </div>
     </section>
 
+    <!-- ============================================================ habilidades -->
+    <section class="section skills" id="habilidades" data-music="world" aria-labelledby="skills-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">El árbol de cada héroe</p>
+          <h2 id="skills-title" class="title">Habilidades</h2>
+          <p class="section__sub">Cada clase tiene cinco técnicas propias en las teclas 1, 2 y 3, repartidas por la profundidad de su árbol. Elige un héroe.</p>
+        </header>
+        <div class="skills__tabs" role="tablist" aria-label="Clases" data-skill-tabs></div>
+        <div class="skills__stage panel" role="tabpanel" aria-live="polite" data-skill-panel>
+          <div class="skills__hero">
+            <span class="skills__sprite" data-skill-sprite role="img" aria-label=""></span>
+            <h3 class="skills__name" data-skill-name></h3>
+            <p class="skills__perk" data-skill-perk></p>
+          </div>
+          <div class="skills__tree">
+            <div class="skills__band"><p class="skills__band-name">Mesos <span>nivel 2</span></p><div class="skills__cards" data-band="Mesos"></div></div>
+            <div class="skills__band"><p class="skills__band-name">Termos <span>nivel 10</span></p><div class="skills__cards" data-band="Termos"></div></div>
+            <div class="skills__band"><p class="skills__band-name">Exos <span>nivel 20</span></p><div class="skills__cards" data-band="Exos"></div></div>
+            <p class="skills__passives-title">Pasivas de la clase</p>
+            <ul class="skills__passives" data-skill-passives></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ============================================================ jefes -->
     <section class="section bosses" id="jefes" data-music="boss" aria-labelledby="bosses-title">
       <div class="bosses__glow" aria-hidden="true"></div>
@@ -351,7 +389,6 @@
               <span>Descargar para Android (.apk)</span>
             </a>
             <p class="download__meta" data-android-meta></p>
-            <a class="download__all" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases" rel="noopener">Todas las versiones y novedades</a>
           </div>
           <ol class="steps">
             <li><b>Descomprime</b> el .zip en una carpeta tuya, por ejemplo <code>C:\Juegos\ERYNDOR</code> (no dentro de «Archivos de programa»).</li>
@@ -394,6 +431,35 @@
         </div>
       </div>
     </section>
+    <!-- ============================================================ los creadores -->
+    <section class="section creators" id="creadores" data-music="camp" aria-labelledby="creators-title">
+      <div class="container">
+        <header class="section__head">
+          <p class="eyebrow">Detrás de ERYNDOR</p>
+          <h2 id="creators-title" class="title">Los creadores</h2>
+          <p class="section__sub">Dos aventureros que se propusieron forjar un reino entero, píxel a píxel.</p>
+        </header>
+        <div class="creators__grid">
+          <article class="creator panel reveal">
+            <span class="creator__sprite" data-creator="knight" role="img" aria-label="Caballero, el héroe de AndresTaki"></span>
+            <div>
+              <p class="creator__role">Autor</p>
+              <h3 class="creator__name">AndresTaki</h3>
+              <p>Creador de ERYNDOR: su mundo, sus héroes y sus jefes.</p>
+            </div>
+          </article>
+          <article class="creator panel reveal">
+            <span class="creator__sprite" data-creator="mage" role="img" aria-label="Mago, el héroe de Etho"></span>
+            <div>
+              <p class="creator__role">Autor</p>
+              <h3 class="creator__name">Etho</h3>
+              <p>Creador de ERYNDOR: su mundo, sus héroes y sus jefes.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- ============================================================ apoyar -->
     <section class="section support" id="apoyar" data-music="camp" aria-labelledby="support-title">
       <div class="container narrow">
@@ -414,6 +480,20 @@
             </div>
           </div>
         </div>
+        <div class="bug panel reveal" id="reportar">
+          <div class="bug__icon" aria-hidden="true">
+            <svg viewBox="0 0 13 13" width="64" height="64" shape-rendering="crispEdges"><path d="M5 1h3v1h1v1H4V2h1zM3 4h7v1h1v5h-1v1H9v1H4v-1H3v-1H2V5h1z" fill="#7bd36b"/><path d="M6 4h1v8H6z" fill="#2f6b2a"/><path d="M1 5h1v1H1zM11 5h1v1h-1zM0 8h2v1H0zM11 8h2v1h-2zM1 11h1v1H1zM11 11h1v1h-1z" fill="#7bd36b"/><path d="M4 6h1v1H4zM8 6h1v1H8z" fill="#ffe08a"/></svg>
+          </div>
+          <div class="bug__body">
+            <h3 class="bug__title">¿Encontraste un error?</h3>
+            <p>Escríbenos y cuéntanos qué pasó, qué estabas haciendo y si pasa siempre. Desde el juego también puedes hacerlo: <b>Pausa → Reportar un error</b> (el correo sale ya con tu versión y dónde estabas).</p>
+            <a class="btn btn--bug" href="mailto:andresmontalvo2222@gmail.com?subject=Error%20en%20ERYNDOR&amp;body=Hola%2C%20encontr%C3%A9%20un%20error%20en%20ERYNDOR.%0A%0A%C2%BFQu%C3%A9%20pas%C3%B3%3F%0A%0A%0A%C2%BFQu%C3%A9%20estabas%20haciendo%20justo%20antes%3F%0A%0A%0A%C2%BFPasa%20siempre%20o%20solo%20a%20veces%3F%0A%0A%0AVersi%C3%B3n%20del%20juego%3A%20%0AWindows%3A%20">
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M1 3h14v10H1zM2 4v1h1v1h1v1h1v1h1v1h4V8h1V7h1V6h1V5h1V4zM2 7v5h12V7h-1v1h-1v1h-1v1H5V9H4V8H3V7z"/></svg>
+              <span>Reportar un error</span>
+            </a>
+            <p class="bug__mail">andresmontalvo2222@gmail.com</p>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -423,13 +503,13 @@
     <div class="container footer__inner">
       <div>
         <p class="footer__brand">ERYNDOR</p>
-        <p>El Ascenso del Mortal · Creado por AndresTaki</p>
+        <p>El Ascenso del Mortal · Creado por AndresTaki y Etho</p>
       </div>
       <p class="footer__credits">
         Personajes base: Tiny RPG Character Asset Packs · Bosque: pixel_16 woods · Granja: Cute Fantasy · Catacumbas: Szadi art.
         Música, efectos y el resto del arte, hechos para el juego.
       </p>
-      <p class="footer__legal">© <span data-year>2026</span> AndresTaki · <a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal" rel="noopener">Código en GitHub</a> · <a href="https://paypal.me/takizawa23" target="_blank" rel="noopener noreferrer">♥ Apoyar con PayPal</a></p>
+      <p class="footer__legal">© <span data-year>2026</span> AndresTaki y Etho · <a href="#reportar">Reportar un error</a> · <a href="https://paypal.me/takizawa23" target="_blank" rel="noopener noreferrer">♥ Apoyar con PayPal</a></p>
     </div>
   </footer>
 
