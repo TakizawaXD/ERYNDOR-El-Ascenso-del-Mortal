@@ -66,7 +66,7 @@ namespace WoodsGame
             // a phone cannot replace itself: offer the new .apk (it installs over this one and keeps the saves)
             if (!GameUpdater.CanSelfInstall)
             {
-                _line1.text = $"v{GameUpdater.CurrentVersion}  →  v{GameUpdater.LatestVersion}";
+                _line1.text = $"v{GameUpdater.CurrentVersion}  >  v{GameUpdater.LatestVersion}";
                 _line2.text = "Hay una versión nueva. Descárgala e instálala encima: tus partidas se conservan.";
                 _line2.horizontalOverflow = HorizontalWrapMode.Wrap;
                 _line2.rectTransform.sizeDelta = new Vector2(200, 24);
@@ -87,7 +87,7 @@ namespace WoodsGame
             }
 
             // announce it and update right away
-            _line1.text = $"v{GameUpdater.CurrentVersion}  →  v{GameUpdater.LatestVersion}";
+            _line1.text = $"v{GameUpdater.CurrentVersion}  >  v{GameUpdater.LatestVersion}";
             _line2.text = "El juego se actualizará y se reiniciará solo.";
             MenuList.Overlay = _dim;
             _dim.SetActive(true);
@@ -113,7 +113,10 @@ namespace WoodsGame
             // failed: say why and let the player continue with the current version
             _line2.text = GameUpdater.Error ?? "No se pudo actualizar.";
             _line2.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _line2.rectTransform.sizeDelta = new Vector2(200, 24);
+            _line2.verticalOverflow = VerticalWrapMode.Truncate;                 // at most two lines, never over the prompt
+            _line2.rectTransform.sizeDelta = new Vector2(200, 26);
+            _barFill.parent.gameObject.SetActive(false);                       // no progress bar when it failed
+            _status.rectTransform.anchoredPosition = new Vector2(0, -70);
             _status.text = "Enter para jugar con esta versión";
             yield return new WaitForSecondsRealtime(0.3f);
             while (!(GameInput.Confirm || GameInput.Pause || GameInput.Interact)) yield return null;

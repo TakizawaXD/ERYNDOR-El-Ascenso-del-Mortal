@@ -16,8 +16,10 @@ namespace WoodsGame
         Vector2 _scatter;
         float _scatterUntil;
         Vector2 _origin;
+        Vector2 _anchor;               // a spot the hero can surely reach: where the hero stood when it fell
         bool _settled;
         static readonly Collider2D[] Hits = new Collider2D[8];
+        static readonly RaycastHit2D[] Rays = new RaycastHit2D[8];
 
         public static Pickup Drop(GameObject prefab, Vector2 at)
         {
@@ -26,6 +28,8 @@ namespace WoodsGame
             p._scatter = Random.insideUnitCircle.normalized * Random.Range(1.5f, 3f);
             p._scatterUntil = Time.time + 0.25f;
             p._origin = at;
+            var hero = PlayerController.Current;
+            p._anchor = hero != null && Vector2.Distance(hero.transform.position, at) < 8f ? (Vector2)hero.transform.position : at;
             return p;
         }
 
@@ -67,12 +71,12 @@ namespace WoodsGame
             {
                 // the scatter stops at walls, furniture and room edges (2026-11-30: coins ended inside walls, out of reach)
                 Vector2 next = (Vector2)transform.position + _scatter * Time.deltaTime;
-                if (Blocked(next)) _scatterUntil = 0; else transform.position = next;
+                if (Blocked(next) || WallBetween(transform.position, next, out _)) _scatterUntil = 0; else transform.position = next;
             }
             else if (!_settled)
             {
                 _settled = true;
-                if (Blocked(transform.position) && !Blocked(_origin)) transform.position = _origin;   // still somewhere impossible: back where it fell
+                Settle();
             }
             if (_gfx != transform) _gfx.localPosition = new Vector3(0, Mathf.Round((Mathf.Sin((Time.time + _t0) * 4f) * 0.5f + 0.5f) * 2f) / 16f, 0);
             var p = PlayerController.Current;
@@ -82,6 +86,46 @@ namespace WoodsGame
                 if (d < magnetRadius) transform.position = Vector2.MoveTowards(transform.position, p.transform.position, (5f - d * 2f) * Time.deltaTime);
                 if (d < 0.35f) Collect(p);
             }
+        }
+
+        /// <summary>2026-11-30: loot still ended behind walls, counters and room edges, out of reach. Now it must be
+        /// in plain sight of where the hero stood: if a wall is in the way, it slides back along that line to just
+        /// before the wall; if that spot is bad too, it lands at the hero's feet.</summary>
+        void Settle()
+        {
+            Vector2 at = transform.position;
+            if (!Blocked(at) && !WallBetween(_anchor, at, out _)) return;
+            Vector2 d = at - _anchor; float len = d.magnitude;
+            if (len > 0.01f)
+            {
+                WallBetween(_anchor, at, out float hit);
+                float safe = Mathf.Min(len, hit) - 0.3f;
+                for (; safe > 0.2f; safe -= 0.2f)
+                {
+                    Vector2 q = _anchor + d / len * safe;
+                    if (!Blocked(q)) { transform.position = q; return; }
+                }
+            }
+            transform.position = _anchor + Random.insideUnitCircle * 0.25f;   // at the hero's feet: always reachable
+        }
+
+        /// <summary>Is something solid between a and b? hitDist = distance to the first wall (or the full length).</summary>
+        bool WallBetween(Vector2 a, Vector2 b, out float hitDist)
+        {
+            Vector2 d = b - a; float len = d.magnitude; hitDist = len;
+            if (len < 0.01f) return false;
+            int n = Physics2D.CircleCast(a, 0.08f, d / len, ContactFilter2D.noFilter, Rays, len);
+            bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                var c = Rays[i].collider;
+                if (c == null || c.isTrigger || c.transform.IsChildOf(transform)) continue;
+                if (c.GetComponentInParent<Actor>() != null || c.GetComponentInParent<Pickup>() != null) continue;
+                if (c.OverlapPoint(a)) continue;                              // the thing it was thrown from (a chest, a dead foe)
+                if (Rays[i].distance < hitDist) hitDist = Rays[i].distance;
+                any = true;
+            }
+            return any;
         }
 
         /// <summary>A spot the knight cannot reach: inside something solid, outside the room it fell in, or in lava.</summary>

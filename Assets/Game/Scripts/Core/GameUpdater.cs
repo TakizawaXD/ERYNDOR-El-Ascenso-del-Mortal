@@ -80,6 +80,7 @@ namespace WoodsGame
         public static IEnumerator Check()
         {
             State = Phase.Checking; Error = null; _asset = null;
+            LeaveTempFolder();
             using (var req = UnityWebRequest.Get(LatestUrl))
             {
                 req.SetRequestHeader("User-Agent", "ERYNDOR-Updater");
@@ -111,10 +112,13 @@ namespace WoodsGame
         {
             if (State != Phase.Available || _asset == null) yield break;
             State = Phase.Downloading; Progress = 0;
-            string work = Path.Combine(Path.GetTempPath(), "ERYNDOR_update");
+            // 2026-11-30: a fresh folder each time. The old fixed "ERYNDOR_update" could stay locked (the game
+            // relaunched by the previous update kept it as its working folder), and every later update failed.
+            CleanOldWork();
+            string work = Path.Combine(Path.GetTempPath(), "ERYNDOR_update_" + DateTime.Now.ToString("yyyyMMddHHmmss"));
             string zip = Path.Combine(work, "update.zip");
-            try { if (Directory.Exists(work)) Directory.Delete(work, true); Directory.CreateDirectory(work); }
-            catch (Exception e) { Fail("No se pudo preparar la carpeta temporal: " + e.Message); yield break; }
+            try { Directory.CreateDirectory(work); }
+            catch (Exception e) { Fail("No se pudo preparar la descarga. Cierra el juego y vuelve a abrirlo.", e.Message); yield break; }
 
             using (var req = new UnityWebRequest(_asset.browser_download_url, UnityWebRequest.kHttpVerbGET))
             {
@@ -122,7 +126,7 @@ namespace WoodsGame
                 req.SetRequestHeader("User-Agent", "ERYNDOR-Updater");
                 var op = req.SendWebRequest();
                 while (!op.isDone) { Progress = req.downloadProgress; yield return null; }
-                if (req.result != UnityWebRequest.Result.Success) { Fail("Falló la descarga: " + req.error); yield break; }
+                if (req.result != UnityWebRequest.Result.Success) { Fail("Falló la descarga. Revisa tu conexión.", req.error); yield break; }
             }
             Progress = 1;
 
@@ -139,7 +143,7 @@ namespace WoodsGame
 
             State = Phase.Installing;
             try { StartInstaller(work, zip); }
-            catch (Exception e) { Fail("No se pudo iniciar la instalación: " + e.Message); yield break; }
+            catch (Exception e) { Fail("No se pudo iniciar la instalación.", e.Message); yield break; }
             yield return new WaitForSecondsRealtime(0.5f);
             Application.Quit();
         }
@@ -159,6 +163,7 @@ namespace WoodsGame
             var sb = new StringBuilder();
             sb.AppendLine("@echo off");
             sb.AppendLine("chcp 65001 >nul");
+            sb.AppendLine($"cd /d \"{installDir}\"");                                   // never sit inside the temp folder
             sb.AppendLine($"set \"LOG={log}\"");
             sb.AppendLine("echo Actualizando ERYNDOR... > \"%LOG%\"");
             // wait (max ~60 s) for the game to close so its files are no longer locked
@@ -172,13 +177,12 @@ namespace WoodsGame
             // copy over the install folder (robocopy: 0-7 = success, 8+ = error)
             sb.AppendLine($"robocopy \"{files}\" \"{installDir}\" /E /R:3 /W:1 /NFL /NDL /NP >> \"%LOG%\" 2>&1");
             sb.AppendLine("if errorlevel 8 goto fail");
-            sb.AppendLine($"start \"\" \"{exe}\"");
+            sb.AppendLine($"start \"\" /D \"{installDir}\" \"{exe}\"");
             sb.AppendLine($"rmdir /s /q \"{files}\" >nul 2>&1");
-            sb.AppendLine($"del /q \"{zip}\" >nul 2>&1");
-            sb.AppendLine("exit /b 0");
+            sb.AppendLine($"(goto) 2>nul & rmdir /s /q \"{work}\"");                     // the script removes its own folder
             sb.AppendLine(":fail");
             sb.AppendLine("echo ERROR durante la actualizacion. >> \"%LOG%\"");
-            sb.AppendLine($"start \"\" \"{exe}\"");
+            sb.AppendLine($"start \"\" /D \"{installDir}\" \"{exe}\"");
             sb.AppendLine("exit /b 1");
             File.WriteAllText(bat, sb.ToString(), new UTF8Encoding(false));
 
@@ -188,10 +192,34 @@ namespace WoodsGame
                 Arguments = $"/c \"\"{bat}\"\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WorkingDirectory = work,
+                WorkingDirectory = installDir,
             });
         }
 
-        static void Fail(string msg) { Error = msg; State = Phase.Failed; Debug.LogWarning("[Updater] " + msg); }
+        /// <summary>Short message for the player; the technical detail only goes to the log.</summary>
+        static void Fail(string msg, string detail = null)
+        {
+            Error = msg; State = Phase.Failed;
+            Debug.LogWarning("[Updater] " + msg + (detail != null ? " | " + detail : ""));
+        }
+
+        /// <summary>A game relaunched by an older updater starts with the temp folder as its working folder,
+        /// which locks it. Move to the install folder so it can be cleaned.</summary>
+        static void LeaveTempFolder()
+        {
+            if (!CanSelfInstall) return;
+            try { Directory.SetCurrentDirectory(Path.GetDirectoryName(Application.dataPath)); } catch { }
+        }
+
+        /// <summary>Best-effort removal of folders left by earlier updates; one that is still locked is just skipped.</summary>
+        static void CleanOldWork()
+        {
+            try
+            {
+                foreach (var d in Directory.GetDirectories(Path.GetTempPath(), "ERYNDOR_update*"))
+                    try { Directory.Delete(d, true); } catch { }
+            }
+            catch { }
+        }
     }
 }
