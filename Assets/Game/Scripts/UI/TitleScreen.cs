@@ -6,21 +6,23 @@ using UnityEngine.UI;
 namespace WoodsGame
 {
     /// <summary>ERYNDOR title screen: the illustration (with its own menu texts) shown full screen without distortion,
-    /// and invisible buttons laid exactly over the five options printed in it. Hover / W-S highlight an option with a
+    /// and invisible buttons laid exactly over the six options printed in it. Hover / W-S highlight an option with a
     /// soft glow and a retro blip; click / Enter runs it. Nothing is drawn over the texts except that discreet glow.</summary>
     public class TitleScreen : MonoBehaviour
     {
         // option boxes measured on the 1672x941 image (pixels from the top-left), one per printed option
         public const float ImgW = 1672, ImgH = 941;
-        static readonly float[] RowCenterY = { 527.5f, 580f, 627.5f, 675.5f, 722.5f };
-        const float RowX0 = 672, RowX1 = 1000, RowH = 46;
-        public static readonly string[] Names = { "Continuar", "Nueva Partida", "Opciones", "Créditos", "Salir" };
+        // 2026-12-04: six options (Cooperativo added under Nueva Partida, the image re-laid with 42 px rows)
+        static readonly float[] RowCenterY = { 516f, 558f, 600f, 642f, 684f, 726f };
+        public const int Count = 6;
+        const float RowX0 = 672, RowX1 = 1000, RowH = 40;
+        public static readonly string[] Names = { "Continuar", "Nueva Partida", "Cooperativo", "Opciones", "Créditos", "Salir" };
 
         Action[] _actions;
         bool[] _enabled;
-        readonly Image[] _glow = new Image[5];
-        readonly Image[] _shade = new Image[5];
-        readonly Button[] _buttons = new Button[5];
+        readonly Image[] _glow = new Image[Count];
+        readonly Image[] _shade = new Image[Count];
+        readonly Button[] _buttons = new Button[Count];
         int _index = -1;
         float _t, _openedAt;
         // the selection cursor: a purple frame with a soft fill and a white arrow, sliding to the chosen option
@@ -34,7 +36,17 @@ namespace WoodsGame
         public int Index => _index;
         public bool IsEnabled(int i) => _enabled[i];
 
-        /// <summary>Builds the screen. actions: Continuar, Nueva Partida, Opciones, Créditos, Salir.</summary>
+        /// <summary>Turns an option on or off (Continuar appears when a save arrives from the cloud).</summary>
+        public void SetEnabled(int i, bool on)
+        {
+            if (i < 0 || i >= Count || _enabled[i] == on) return;
+            _enabled[i] = on;
+            _buttons[i].interactable = on;
+            _shade[i].color = new Color(0.03f, 0.02f, 0.08f, on ? 0f : 0.62f);
+            if (!on && _index == i) Move(1);
+        }
+
+        /// <summary>Builds the screen. actions: Continuar, Nueva Partida, Cooperativo, Opciones, Créditos, Salir.</summary>
         public static TitleScreen Create(Transform parent, Sprite art, Action[] actions, bool canContinue)
         {
             var go = new GameObject("TitleScreen", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -58,8 +70,8 @@ namespace WoodsGame
 
             var t = go.AddComponent<TitleScreen>();
             t._actions = actions;
-            t._enabled = new[] { canContinue, true, true, true, true };
-            for (int i = 0; i < 5; i++) t.MakeHitbox(frame, i);
+            t._enabled = new[] { canContinue, true, true, true, true, true };
+            for (int i = 0; i < Count; i++) t.MakeHitbox(frame, i);
             t.MakeCursor(frame);
             t.Select(canContinue ? 0 : 1, false);
             t.Row(t._index, out t._curMin, out t._curMax);
@@ -70,7 +82,7 @@ namespace WoodsGame
         /// <summary>Anchors of a printed option row (fractions of the picture).</summary>
         void Row(int i, out Vector2 min, out Vector2 max)
         {
-            i = Mathf.Clamp(i, 0, 4);
+            i = Mathf.Clamp(i, 0, Count - 1);
             float cy = RowCenterY[i];
             min = new Vector2(RowX0 / ImgW, 1f - (cy + RowH / 2) / ImgH);
             max = new Vector2(RowX1 / ImgW, 1f - (cy - RowH / 2) / ImgH);
@@ -160,7 +172,7 @@ namespace WoodsGame
 
         public void Select(int i, bool sound)
         {
-            if (i < 0 || i >= 5 || !_enabled[i]) return;
+            if (i < 0 || i >= Count || !_enabled[i]) return;
             if (i != _index && sound) Sfx.Play("select", 0.55f);
             _index = i;
         }
@@ -175,14 +187,14 @@ namespace WoodsGame
         void Move(int dir)
         {
             int i = _index;
-            for (int n = 0; n < 5; n++) { i = (i + dir + 5) % 5; if (_enabled[i]) break; }
+            for (int n = 0; n < Count; n++) { i = (i + dir + Count) % Count; if (_enabled[i]) break; }
             Select(i, true);
         }
 
         void Update()
         {
             _t += Time.unscaledDeltaTime;
-            for (int i = 0; i < 5; i++) _glow[i].color = new Color(0.85f, 0.7f, 1f, 0f);
+            for (int i = 0; i < Count; i++) _glow[i].color = new Color(0.85f, 0.7f, 1f, 0f);
             if (_cursor != null && _index >= 0)
             {
                 // the cursor glides to the chosen row; the arrow bobs a little

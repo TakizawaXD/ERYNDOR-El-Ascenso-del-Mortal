@@ -11,6 +11,9 @@ namespace WoodsGame
     public class MainMenu : MonoBehaviour
     {
         GameObject _controls, _options, _credits, _exit, _slots, _overwrite;
+        AccountPanel _account;
+        CoopPanel _coop;
+        Text _accountBadge;
         ClassSelect _classes;
         TitleScreen _title;
         MenuList _optMenu, _slotMenu, _overwriteMenu;
@@ -25,13 +28,14 @@ namespace WoodsGame
         void Start()
         {
             GameManager.Ensure();
+            Account.Init();                                             // restores the saved session and syncs the cloud saves
             UIRoot.EnsureEventSystem();                                 // the mouse works on the title from the first frame
             UIRoot.HideAll();
             Sfx.Music(true);
             var a = GameAssets.I;
             bool cont = GameManager.CanContinue;
             _title = TitleScreen.Create(transform, a ? a.titleScreen : null,
-                new Action[] { ContinueGame, Play, ShowOptions, ShowCredits, AskQuit }, cont);
+                new Action[] { ContinueGame, Play, OpenCoop, ShowOptions, ShowCredits, AskQuit }, cont);
             _title.blocked = () => (MenuList.Overlay != null && MenuList.Overlay.activeInHierarchy);
 
             var root = UIRoot.CreateCanvas(transform, 20);            // dialogs on the game's 320x180 pixel canvas
@@ -45,6 +49,47 @@ namespace WoodsGame
             _classes.onChosenNamed = (id, name) => { _classes.enabled = false; GameManager.NewGame(id, name); };
             _classes.onBack = () => { Close(_classes.gameObject); OpenSlots(true); };
             UpdateNotice.Create(root);                                  // version tag + "new version" notice and auto-update
+            _account = AccountPanel.Create(root);
+            _coop = CoopPanel.Create(root);
+            _accountBadge = BuildAccountBadge(root);
+            Account.Changed += OnAccountChanged;
+            OnAccountChanged();
+        }
+
+        void OnDestroy() { Account.Changed -= OnAccountChanged; }
+
+        // ---------------------------------------------------------------- account (2026-12-04)
+        Text BuildAccountBadge(RectTransform root)
+        {
+            var rt = UIRoot.Rect(root, "AccountBadge", new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -4), new Vector2(150, 12));
+            rt.pivot = new Vector2(0, 1);
+            var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0.35f);
+            var t = UIRoot.Label(rt, "", new Vector2(0, 0.5f), new Vector2(4, -1), TextAnchor.MiddleLeft, Soft);
+            var b = rt.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = hit;
+            b.onClick.AddListener(() => { if (MenuList.Overlay == null || !MenuList.Overlay.activeInHierarchy) { Sfx.Play("confirm", 0.6f); _account.Open(); } });
+            return t;
+        }
+
+        void OnAccountChanged()
+        {
+            if (_accountBadge == null) return;
+            _accountBadge.text = Account.SignedIn ? $"● {Account.DisplayName}" + (Account.Busy ? "  (sincronizando…)" : "") : "Iniciar sesión";
+            _accountBadge.color = Account.SignedIn ? (Color)new Color32(0x8b, 0xe0, 0x8f, 0xff) : Gold;
+            var bg = _accountBadge.transform.parent.GetComponent<RectTransform>();
+            bg.sizeDelta = new Vector2(_accountBadge.preferredWidth + 10, 12);
+            _title.SetEnabled(0, GameManager.CanContinue);              // a save may have just arrived from the cloud
+            if (_slots != null && _slots.activeSelf) FillCards();
+        }
+
+        void OpenCoop()
+        {
+            if (!Account.SignedIn)
+            {
+                _account.onSignedIn = () => _coop.Open();
+                _account.Open("Inicia sesión para jugar en cooperativo");
+                return;
+            }
+            _coop.Open();
         }
 
         void Open(GameObject panel) { panel.transform.SetAsLastSibling(); MenuList.Overlay = panel; panel.SetActive(true); }
@@ -72,7 +117,6 @@ namespace WoodsGame
             var actions = new Action[n];
             for (int i = 0; i < SaveSystem.Slots; i++) { int k = i; labels[i] = ""; actions[i] = () => PickSlot(k); }
             labels[SaveSystem.Slots] = "Volver"; actions[SaveSystem.Slots] = () => Close(dim.gameObject);
-            float h = SaveSystem.Slots * (CardH + 4) + 14;
             _slotMenu = MenuList.Create(box, labels, actions, new Vector2(0, -10), Soft, Gold, CardH + 4, CardW);
             _slotMenu.plain = true;
             // the last item ("Volver") is a normal line, a little shorter
@@ -232,8 +276,8 @@ namespace WoodsGame
             {
                 "ERYNDOR - El Ascenso del Mortal",
                 "",
-                "Creado por AndresTaki y Etho",
-                "",
+                "Programación y guion: Takizawa",
+                "Diseño, música y arte: Etho",
                 "Personajes: Tiny RPG Character Packs",
                 "Bosque: pixel_16 woods",
                 "Granja: Cute Fantasy (Free)",
@@ -267,7 +311,7 @@ namespace WoodsGame
         // ---------------------------------------------------------------- options: volumes, resolution, full screen
         GameObject BuildOptions(RectTransform root)
         {
-            var dim = Dialog(root, "Options", new Vector2(230, 120), "Opciones");
+            var dim = Dialog(root, "Options", new Vector2(230, 133), "Opciones");
             _resolutions = Screen.resolutions.GroupBy(r => (r.width, r.height)).Select(g => g.Last()).Where(r => r.width >= 640).ToArray();
             if (_resolutions.Length == 0) _resolutions = new[] { new Resolution { width = 1280, height = 720 } };
             _resIndex = Array.FindIndex(_resolutions, r => r.width == Screen.width && r.height == Screen.height);
@@ -289,6 +333,7 @@ namespace WoodsGame
                 $"Resolución  < {r.width}x{r.height} >",
                 $"Pantalla completa  < {(Screen.fullScreen ? "Sí" : "No")} >",
                 "Controles",
+                Account.SignedIn ? $"Cuenta: {Account.DisplayName}" : "Cuenta: iniciar sesión",
                 "Volver",
             };
         }
@@ -304,6 +349,7 @@ namespace WoodsGame
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
                     () => Open(_controls),
+                    () => { Close(dim.gameObject); _account.Open(); },
                     () => Close(dim.gameObject),
                 }, new Vector2(0, -8), Soft, new Color32(0xff, 0xc8, 0x5a, 0xff), 13);
                 _optMenu.gameObject.AddComponent<MenuListOwner>().owner = dim.gameObject;

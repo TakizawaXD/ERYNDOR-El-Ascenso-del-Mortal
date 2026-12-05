@@ -11,7 +11,7 @@ namespace WoodsGame
 
         /// <summary>Pause menu rows (2026-11-30): the volume rows are plain words, their bars are drawn beside them
         /// (VolumeBars: the pixel font has no '|', the old text bars showed only dots).</summary>
-        public static string[] PauseLabels() => new[] { "CONTINUAR", "MÚSICA", "EFECTOS", "PERSONALIZAR HÉROE", "CONTROLES", "REPORTAR UN ERROR", "MENÚ PRINCIPAL" };
+        public static string[] PauseLabels() => new[] { "CONTINUAR", "MÚSICA", "EFECTOS", "PERSONALIZAR HÉROE", "LOGROS", "CUENTA", "CONTROLES", "REPORTAR UN ERROR", "MENÚ PRINCIPAL" };
         public static string MusicLabel => "MÚSICA  " + Bar(Sfx.MusicVolume);
         public static string SfxLabel => "EFECTOS  " + Bar(Sfx.SfxVolume);
 

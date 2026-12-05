@@ -10,6 +10,7 @@ namespace WoodsGame
     {
         // ---------------------------------------------------------------- class + attributes
         public string classId = KnightClass.Default;
+        public long savedAt;                                  // when it was last saved (Unix seconds): the cloud keeps the newest
         public string heroName = "";                          // the name the player gave the character ("" = the class name)
         public string DisplayName => string.IsNullOrEmpty(heroName) ? Class.shortName : heroName;
         public int str = 3, vit = 4, agi = 3, dex = 3, def = 3;   // FUERZA, VITALIDAD, AGILIDAD, DESTREZA, DEFENSA
@@ -54,6 +55,9 @@ namespace WoodsGame
         public List<NpcMemory> npcs = new List<NpcMemory>();       // what every townsperson remembers about you
         public List<string> summons = new List<string>();          // enemy types bound by the Summoner's curse (max 4)
         public bool migrated;                                      // old saves: potions turned into medicine once
+        public List<string> achievements = new List<string>();     // unlocked achievements (Achievements)
+        public List<JournalEntry> journal = new List<JournalEntry>();   // written on save, for the account page on the web
+        public List<AchView> achView = new List<AchView>();             // idem: every achievement with its progress
 
         static int Find(List<ItemStack> l, string id) { for (int i = 0; i < l.Count; i++) if (l[i].id == id) return i; return -1; }
         public static int CountIn(List<ItemStack> l, string id) { int i = Find(l, id); return i < 0 ? 0 : l[i].n; }
@@ -428,11 +432,30 @@ namespace WoodsGame
         /// (every few minutes, at rest points, important events and when the game closes).</summary>
         public static void Save(PlayerState s, bool flush)
         {
+            s.savedAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Achievements.Snapshot(s);                         // readable summary for the account page (cheap)
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(s));
             if (flush) Flush();
         }
 
-        public static void Flush() { PlayerPrefs.Save(); _lastFlush = Time.unscaledTime; }
+        /// <summary>Writes the saves to disk and, with an account, queues the active slot for the cloud.</summary>
+        public static void Flush()
+        {
+            PlayerPrefs.Save(); _lastFlush = Time.unscaledTime;
+            for (int i = 0; i < Slots; i++)
+                if (Key == KeyFor(i) && PlayerPrefs.HasKey(Key)) { Account.QueueUpload(i, PlayerPrefs.GetString(Key)); break; }
+        }
+
+        // ---------------------------------------------------------------- raw access for the cloud sync
+        [Serializable] class Stamp { public long savedAt; }
+        public static string Raw(int slot) => HasSlot(slot) ? PlayerPrefs.GetString(KeyFor(slot)) : null;
+        public static void WriteRaw(int slot, string json) => PlayerPrefs.SetString(KeyFor(slot), json);
+        /// <summary>Keeps the local copy of a slot before the cloud replaces it ("woods_save_v2..._bak").</summary>
+        public static void Backup(int slot) { if (HasSlot(slot)) PlayerPrefs.SetString(KeyFor(slot) + "_bak", Raw(slot)); }
+        public static long SavedAt(string json)
+        {
+            try { var t = JsonUtility.FromJson<Stamp>(json); return t != null ? t.savedAt : 0; } catch { return 0; }
+        }
         static float _lastFlush;
         public static float SinceFlush => Time.unscaledTime - _lastFlush;
 

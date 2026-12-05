@@ -211,7 +211,7 @@ namespace WoodsGame
             lines.Add("");
             lines.Add(next != null ? next.description : "HAS COMPLETADO LA HISTORIA. EL MUNDO SIGUE ABIERTO.");
             lines.Add("");
-            lines.Add($"ENEMIGOS {s.kills}   COFRES {s.chestsOpened}   REGIONES {s.flags.Count(f => f.StartsWith("region_"))}/10   AMENAZA {s.Threat}");
+            lines.Add($"ENEMIGOS {s.kills}   COFRES {s.chestsOpened}   REGIONES {s.flags.Count(f => f.StartsWith("region_"))}/10   AMENAZA {s.Threat}   LOGROS {Achievements.Count(s)}/{Achievements.All.Count}");
             I._journalText.text = UIRoot.Pretty(string.Join("\n", lines));
             I._journalText.horizontalOverflow = HorizontalWrapMode.Wrap;
             Open(I._journal);

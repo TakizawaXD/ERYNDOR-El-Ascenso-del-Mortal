@@ -1,0 +1,88 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace WoodsGame
+{
+    /// <summary>Open-world performance (2026-11-30). The one big map holds ~2,700 placed creatures and items (600 animals,
+    /// 1,500 enemies, 300 potions and arrow bundles). Even "asleep", each one still ran its Update and FixedUpdate every
+    /// frame. Far from the hero their script is now switched off completely, so Unity does not call it at all; a few
+    /// hundred per frame are re-checked, so the whole list is covered several times a second, and they wake well before
+    /// they come into view.
+    /// Enemies are only switched off once they have put themselves to sleep (their own AI decides that, as before).</summary>
+    public class CreatureSleep : MonoBehaviour
+    {
+        const int PerFrame = 400;                 // entries re-checked each frame
+        const float AnimalSleep = 24f, AnimalWake = 21f;
+        const float PickupSleep = 22f, PickupWake = 19f;
+        const float EnemyMargin = 5f;             // beyond the enemy's own sleep range (EnemyController.ActiveRange)
+
+        static CreatureSleep _i;
+        static readonly List<Behaviour> All = new List<Behaviour>();
+        static readonly HashSet<Behaviour> Slept = new HashSet<Behaviour>();
+        int _cursor;
+        Vector2 _lastHero;
+
+        public static void Add(Behaviour b)
+        {
+            if (b == null || !Application.isPlaying) return;
+            if (_i == null)
+            {
+                var go = new GameObject("CreatureSleep");
+                DontDestroyOnLoad(go);                    // survives map changes; dead entries are pruned as it goes
+                _i = go.AddComponent<CreatureSleep>();
+            }
+            All.Add(b);
+        }
+
+        /// <summary>Wakes one right now (an enemy called to arms from afar).</summary>
+        public static void Wake(Behaviour b)
+        {
+            if (b != null && Slept.Remove(b)) b.enabled = true;
+        }
+
+        void OnDestroy()
+        {
+            if (_i != this) return;
+            _i = null; All.Clear(); Slept.Clear();
+        }
+
+        void Update()
+        {
+            var p = PlayerController.Current;
+            if (p == null || All.Count == 0) return;
+            Vector2 hero = p.transform.position;
+            // a teleport (door, gate, fast travel): check everything at once so nothing is left frozen in view
+            int budget = (hero - _lastHero).sqrMagnitude > 100f ? All.Count : Mathf.Min(PerFrame, All.Count);
+            _lastHero = hero;
+            for (int n = 0; n < budget; n++)
+            {
+                if (_cursor >= All.Count) _cursor = 0;
+                var b = All[_cursor];
+                if (b == null) { Slept.Remove(b); All.RemoveAt(_cursor); continue; }
+                _cursor++;
+                if (!b.gameObject.activeInHierarchy) continue;          // dead / waiting to respawn / night: not ours
+                float d = Vector2.Distance(hero, b.transform.position);
+                bool ours = Slept.Contains(b);
+                switch (b)
+                {
+                    case EnemyController e:
+                        float range = EnemyController.ActiveRange * e.Scale;
+                        if (!ours && b.enabled && e.Dormant && d > range + EnemyMargin) Sleep(b);
+                        else if (ours && d < range + EnemyMargin - 2f) WakeUp(b);
+                        break;
+                    case Animal a:
+                        if (!ours && b.enabled && a.CanSleep && d > AnimalSleep) { a.Freeze(); Sleep(b); }
+                        else if (ours && d < AnimalWake) WakeUp(b);
+                        break;
+                    case Pickup k:
+                        if (!ours && b.enabled && k.Settled && d > PickupSleep) Sleep(b);
+                        else if (ours && d < PickupWake) WakeUp(b);
+                        break;
+                }
+            }
+        }
+
+        static void Sleep(Behaviour b) { b.enabled = false; Slept.Add(b); }
+        static void WakeUp(Behaviour b) { Slept.Remove(b); b.enabled = true; }
+    }
+}

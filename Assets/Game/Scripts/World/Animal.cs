@@ -44,7 +44,12 @@ namespace WoodsGame
             _home = _target = transform.position;
             _anim = Random.value * 2f;
             _nextThink = Time.time + Random.Range(0.5f, 3f);
+            CreatureSleep.Add(this);
         }
+
+        /// <summary>CreatureSleep may switch it off when it is far, alone and calm.</summary>
+        public bool CanSleep => !_hp.IsDead && !_petting && !Following;
+        public void Freeze() { _vel = Vector2.zero; if (_rb.simulated) { _rb.linearVelocity = Vector2.zero; _rb.simulated = false; } }
 
         float _nextCall;
 
@@ -53,7 +58,10 @@ namespace WoodsGame
             if (_hp.IsDead || GameManager.Paused) return;
             var p = PlayerController.Current;
             float dPlayer = p ? Vector2.Distance(p.transform.position, transform.position) : 99f;
-            if (dPlayer > 18f) { _vel = Vector2.zero; return; }                       // far away: stand still, cheap
+            // far away: stand still with its physics off (2026-11-30: before, every animal on the map kept its body
+            // awake by setting a zero speed every physics step - ~600 bodies simulated for nothing)
+            if (dPlayer > 18f) { Freeze(); return; }
+            if (!_rb.simulated) _rb.simulated = true;
             if (dPlayer < 9f && Time.time > _nextCall)                                 // moo, oink, baa, cluck, meow now and then
             {
                 if (_nextCall > 0 && !_petting) Sfx.PlayAt(Sfx.AnimalSound(species), transform.position, 0.45f);
@@ -112,7 +120,11 @@ namespace WoodsGame
             if (frames != null && frames.Length > 0) _sr.sprite = frames[(int)_anim % frames.Length];
         }
 
-        void FixedUpdate() { if (!_hp.IsDead) _rb.linearVelocity = _vel; }
+        void FixedUpdate()
+        {
+            if (_hp.IsDead || !_rb.simulated) return;
+            if (_rb.linearVelocity != _vel) _rb.linearVelocity = _vel;     // only when it changes: lets a still body sleep
+        }
 
         /// <summary>Stroking the kitten: you kneel, it sits and purrs with its eyes shut while hearts float up,
         /// then it follows you for a while.</summary>

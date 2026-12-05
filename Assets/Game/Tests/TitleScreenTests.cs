@@ -36,7 +36,7 @@ namespace WoodsGame.Tests
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator Title_ShowsTheIllustration_WithFiveHitboxes()
+        public IEnumerator Title_ShowsTheIllustration_WithSixHitboxes()
         {
             var t = Find<TitleScreen>();
             Assert.IsNotNull(t, "title screen");
@@ -45,7 +45,7 @@ namespace WoodsGame.Tests
             Assert.IsTrue(bg.preserveAspect, "keeps its proportions");
             Assert.AreEqual(1672f / 941f, bg.sprite.rect.width / bg.sprite.rect.height, 0.01f, "original size");
             var buttons = t.GetComponentsInChildren<Button>();
-            Assert.AreEqual(5, buttons.Length, "one hitbox per printed option");
+            Assert.AreEqual(TitleScreen.Count, buttons.Length, "one hitbox per printed option");
             Assert.IsTrue(buttons.All(b => b.GetComponent<Image>().color.a == 0f), "hitboxes are invisible");
             // hitboxes are stacked top to bottom over the menu box in the middle of the picture
             var ys = buttons.Select(b => ((RectTransform)b.transform).anchorMin.y).ToArray();
@@ -60,8 +60,9 @@ namespace WoodsGame.Tests
         {
             var t = Find<TitleScreen>();
             yield return new WaitForSecondsRealtime(0.3f);
+            yield return Press("Down");                          // Cooperativo
             yield return Press("Down");                          // Opciones
-            Assert.AreEqual(2, t.Index);
+            Assert.AreEqual(3, t.Index);
             yield return Press("Confirm");
             var opt = GameObject.Find("Options");
             Assert.IsTrue(opt != null && opt.activeInHierarchy, "options open");
@@ -79,7 +80,7 @@ namespace WoodsGame.Tests
             yield return Press("Confirm");
             var cred = GameObject.Find("Credits");
             Assert.IsTrue(cred != null && cred.activeInHierarchy, "credits open");
-            Assert.IsTrue(cred.GetComponentsInChildren<Text>().Any(x => x.text.Contains("AndresTaki")), "creator credited");
+            Assert.IsTrue(cred.GetComponentsInChildren<Text>().Any(x => x.text.Contains("Takizawa")), "creator credited");
             yield return Shot("00c_title_credits");
             yield return new WaitForSecondsRealtime(0.3f);
             yield return Press("Pause");

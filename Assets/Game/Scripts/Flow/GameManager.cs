@@ -95,6 +95,7 @@ namespace WoodsGame
                 else if (GameInput.Skills) WorldUI.ToggleSkills();
                 return;
             }
+            if (UIRoot.AccountOpen) return;                                   // the account panel handles its own Esc
             if (GameInput.Pause) SetPaused(!Paused);
             else if (!Paused && GameInput.Map) WorldUI.ToggleMap();
             else if (!Paused && GameInput.Journal) WorldUI.ToggleJournal();

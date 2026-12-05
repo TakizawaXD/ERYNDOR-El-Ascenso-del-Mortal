@@ -23,7 +23,7 @@ namespace WoodsGame
             QualitySettings.pixelLightCount = 0;
             QualitySettings.antiAliasing = 0;                    // pixel art: MSAA only blurs nothing and costs fill rate
             QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
-            Time.maximumDeltaTime = 1f / 10f;                    // a hitch never makes physics catch up for several frames
+            Time.maximumDeltaTime = 1f / 15f;                    // at most ~3 physics steps after a slow frame (was 5: one hitch fed the next)
         }
     }
 }

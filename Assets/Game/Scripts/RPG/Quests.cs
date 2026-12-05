@@ -80,6 +80,7 @@ namespace WoodsGame
                 Sfx.Play("victory", 0.6f);
                 UIRoot.TitleCard("MISIÓN COMPLETADA: " + q.title, q.rewardText);
             }
+            Achievements.Refresh();
         }
 
         public static IEnumerable<Quest> Visible(PlayerState s) => All.Where(q => q.visible(s));

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tu cuenta · ERYNDOR: El Ascenso del Mortal</title>
+  <meta name="description" content="Crea tu cuenta de ERYNDOR para jugar en cooperativo con hasta 5 amigos y guardar tus partidas en la nube.">
+  <meta name="theme-color" content="#0b0820">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://upanuojuzcwpgtrnawrf.supabase.co; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://eryndor-mu.vercel.app/cuenta">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+  <link rel="preload" href="assets/fonts/eryndor-pixel.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/main.css?v=13">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=4">
+  <script src="assets/js/config.js?v=1" defer></script>
+  <script src="assets/js/cuenta.js?v=4" defer></script>
+</head>
+<body class="account-page">
+  <div class="account-bg" aria-hidden="true"></div>
+
+  <header class="account-top">
+    <a class="nav__brand" href="./" aria-label="Volver a la portada de ERYNDOR">
+      <img src="icon-32.png" width="32" height="32" alt="">
+      <span>ERYNDOR</span>
+    </a>
+    <a class="account-top__back" href="./">← Volver a la web</a>
+  </header>
+
+  <main class="account" id="contenido">
+    <section class="account__box panel" aria-labelledby="account-title">
+      <div class="account__hero" aria-hidden="true"><span class="account__sprite" data-sprite></span></div>
+
+      <h1 id="account-title" class="account__title" data-title>Tu cuenta</h1>
+      <p class="account__lead" data-lead>Con una cuenta juegas en <strong>cooperativo</strong> con hasta 5 aventureros y tus partidas se guardan en la nube.</p>
+
+      <!-- pestañas: entrar / crear cuenta -->
+      <div class="account__tabs" role="tablist" data-tabs>
+        <button type="button" role="tab" id="tab-login" aria-controls="view-login" aria-selected="true" data-tab="login">Entrar</button>
+        <button type="button" role="tab" id="tab-register" aria-controls="view-register" aria-selected="false" data-tab="register">Crear cuenta</button>
+      </div>
+
+      <!-- entrar -->
+      <form class="account__form" id="view-login" role="tabpanel" aria-labelledby="tab-login" data-view="login" novalidate>
+        <label class="field">
+          <span class="field__label">Correo</span>
+          <input class="field__input" type="email" name="email" autocomplete="email" required maxlength="120">
+        </label>
+        <label class="field">
+          <span class="field__label">Contraseña</span>
+          <input class="field__input" type="password" name="password" autocomplete="current-password" required minlength="6" maxlength="72">
+        </label>
+        <p class="account__msg" role="status" aria-live="polite" data-msg></p>
+        <button class="btn btn--lg account__submit" type="submit">▶ Entrar</button>
+        <button class="account__link" type="button" data-go="forgot">¿Olvidaste tu contraseña?</button>
+      </form>
+
+      <!-- crear cuenta -->
+      <form class="account__form" id="view-register" role="tabpanel" aria-labelledby="tab-register" data-view="register" hidden novalidate>
+        <label class="field">
+          <span class="field__label">Nombre de aventurero</span>
+          <input class="field__input" type="text" name="username" autocomplete="username" required minlength="3" maxlength="16"
+                 pattern="[A-Za-z0-9_ÁÉÍÓÚáéíóúÑñ]{3,16}" spellcheck="false" placeholder="El que verán los demás en las salas">
+          <span class="field__hint" data-name-hint></span>
+        </label>
+        <label class="field">
+          <span class="field__label">Correo</span>
+          <input class="field__input" type="email" name="email" autocomplete="email" required maxlength="120" placeholder="tu@correo.com">
+        </label>
+        <label class="field">
+          <span class="field__label">Contraseña</span>
+          <input class="field__input" type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="Mínimo 8 caracteres">
+        </label>
+        <label class="field">
+          <span class="field__label">Repite la contraseña</span>
+          <input class="field__input" type="password" name="password2" autocomplete="new-password" required minlength="8" maxlength="72">
+        </label>
+        <p class="account__msg" role="status" aria-live="polite" data-msg></p>
+        <button class="btn btn--lg account__submit" type="submit">✦ Forjar mi cuenta</button>
+      </form>
+
+      <!-- olvidé la contraseña -->
+      <form class="account__form" data-view="forgot" hidden novalidate>
+        <p class="account__note">Te enviaremos un correo con un enlace para elegir una contraseña nueva.</p>
+        <label class="field">
+          <span class="field__label">Correo</span>
+          <input class="field__input" type="email" name="email" autocomplete="email" required maxlength="120">
+        </label>
+        <p class="account__msg" role="status" aria-live="polite" data-msg></p>
+        <button class="btn btn--lg account__submit" type="submit">Enviar enlace</button>
+        <button class="account__link" type="button" data-go="login">← Volver</button>
+      </form>
+
+      <!-- contraseña nueva (al abrir el enlace del correo) -->
+      <form class="account__form" data-view="reset" hidden novalidate>
+        <label class="field">
+          <span class="field__label">Contraseña nueva</span>
+          <input class="field__input" type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="72">
+        </label>
+        <p class="account__msg" role="status" aria-live="polite" data-msg></p>
+        <button class="btn btn--lg account__submit" type="submit">Guardar contraseña</button>
+      </form>
+
+      <!-- mensaje (correo enviado, cuenta confirmada...) -->
+      <div class="account__form" data-view="notice" hidden>
+        <p class="account__note account__note--big" data-notice></p>
+        <button class="btn btn--lg account__submit" type="button" data-go="login">Ir a entrar</button>
+      </div>
+
+      <!-- vuelta desde el correo de confirmación -->
+      <div class="account__form account__done" data-view="authorized" hidden>
+        <p class="account__seal" aria-hidden="true">✦</p>
+        <p class="account__note account__note--big">Tu correo quedó confirmado, <b data-auth-name>aventurero</b>.<br>Ya puedes entrar en el juego con este correo y tu contraseña, jugar en cooperativo y guardar tus partidas en la nube.</p>
+        <a class="btn btn--gold btn--lg account__submit" href="index.html#descargar">Descargar el juego</a>
+        <button class="btn btn--ghost btn--lg account__submit" type="button" data-go="profile">Ver mi cuenta</button>
+      </div>
+
+      <!-- con sesión -->
+      <div class="account__form" data-view="profile" hidden>
+        <dl class="account__who">
+          <div><dt>Aventurero</dt><dd data-username>—</dd></div>
+          <div><dt>Correo</dt><dd data-email>—</dd></div>
+        </dl>
+        <h2 class="account__sub">Partidas en la nube</h2>
+        <ul class="saves" data-saves><li class="saves__empty">Cargando…</li></ul>
+        <p class="account__note">Inicia sesión en el juego con este correo y contraseña: tus partidas se suben solas al guardar y aparecen en cualquier PC.</p>
+        <div class="account__actions">
+          <a class="btn btn--lg" href="./#descargar">Descargar el juego</a>
+          <button class="btn btn--lg btn--ghost" type="button" data-logout>Cerrar sesión</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="account-foot">
+    <p>ERYNDOR: El Ascenso del Mortal · <a href="./">Volver a la web</a></p>
+  </footer>
+</body>
+</html>

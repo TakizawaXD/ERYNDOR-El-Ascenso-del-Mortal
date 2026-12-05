@@ -1,0 +1,110 @@
+/* ERYNDOR · página de cuenta: el marco morado del menú del título sobre la ilustración del juego */
+.account-page { min-height: 100vh; display: flex; flex-direction: column; }
+.account-bg {
+  position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(#0b0820cc, #0b0820ee 60%, #0b0820), url("../img/title.webp") center / cover no-repeat;
+  filter: saturate(1.1);
+}
+.account-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  width: min(100% - 2.5rem, 1180px); margin: 1.2rem auto 0;
+}
+.account-top__back { font: 400 1rem/1 var(--pixel); color: var(--soft); text-decoration: none; }
+.account-top__back:hover { color: var(--gold); }
+
+.account { flex: 1; display: grid; place-items: center; padding: 2.5rem 1.25rem 3rem; }
+.account__box {
+  width: min(100%, 470px); padding: 2.2rem 2rem 2rem; text-align: center;
+  box-shadow: inset 0 0 0 3px var(--violet), inset 0 0 0 6px #00000066, inset 0 0 0 8px var(--line), 0 18px 60px #000a;
+}
+/* las esquinas del marco del menú del juego */
+.account__box::before, .account__box::after {
+  content: ""; position: absolute; width: 14px; height: 14px; top: 10px; left: 10px;
+  background: var(--lilac); transform: rotate(45deg); box-shadow: 0 0 12px var(--violet-hi);
+}
+.account__box::after { left: auto; right: 10px; }
+
+.account__hero { display: grid; place-items: center; margin: -1rem auto 0; height: 150px; overflow: hidden; }
+.account__sprite {
+  --frames: 6; width: 192px; height: 192px; display: block;
+  background-repeat: no-repeat; background-size: auto 100%; image-rendering: pixelated;
+  animation: account-walk .9s steps(var(--frames)) infinite;
+  filter: drop-shadow(0 4px 0 #0008);
+}
+@keyframes account-walk { to { background-position-x: calc(-192px * var(--frames)); } }
+@media (prefers-reduced-motion: reduce) { .account__sprite { animation: none; } }
+
+.account__title { font: 400 2.4rem/1.05 var(--pixel); margin: 0 0 .6rem; color: var(--cream); text-shadow: 0 3px 0 #000; }
+.account__lead { margin: 0 auto 1.4rem; max-width: 34ch; color: #ddd6ea; }
+.account__sub { font: 400 1.25rem/1 var(--pixel); color: var(--lilac); margin: 1.6rem 0 .8rem; }
+
+.account__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: 1.4rem; }
+.account__tabs button {
+  font: 400 1.1rem/1 var(--pixel); padding: .8rem .5rem; color: var(--soft); background: #ffffff08; border: 0;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.account__tabs button[aria-selected="true"] { color: var(--night); background: var(--gold); box-shadow: inset 0 -4px 0 var(--gold-dk); }
+.account__tabs button:not([aria-selected="true"]):hover { color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
+
+.account__form { display: grid; gap: 1rem; text-align: left; }
+.field { display: grid; gap: .4rem; }
+.field__label { font: 400 1rem/1 var(--pixel); color: var(--lilac); letter-spacing: .02em; }
+.field__input {
+  width: 100%; font: 500 1.05rem/1.2 var(--body); color: var(--cream); background: #04031f;
+  border: 0; padding: .85rem .9rem; box-shadow: inset 0 0 0 2px var(--line), inset 0 3px 0 #0008;
+  transition: box-shadow .15s;
+}
+.field__input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--gold), 0 0 0 3px #ffc85a33; }
+.field__input::placeholder { color: #6f6890; opacity: 1; }
+/* rojo solo cuando el campo ya se tocó y está mal (nunca al abrir el formulario) */
+.field__input.is-bad { box-shadow: inset 0 0 0 2px var(--red); }
+.field__hint:empty { display: none; }
+.field__hint { font-size: .85rem; color: var(--soft); }
+.field__hint.is-ok, .account__msg.is-ok, .account__note.is-ok { color: #8be08f; }
+.field__hint.is-bad, .account__msg.is-bad { color: #ff8a97; }
+
+.account__msg { min-height: 1.3em; margin: 0; font-size: .95rem; }
+.account__submit { width: 100%; }
+.account__submit.is-busy { filter: saturate(.4) brightness(.85); pointer-events: none; }
+.account__submit.is-busy::after { content: " …"; }
+.account__link { justify-self: center; background: none; border: 0; color: var(--soft); font: inherit; font-size: .95rem; text-decoration: underline; text-underline-offset: 3px; }
+.account__link:hover { color: var(--gold); }
+.account__note { margin: 0; color: #cfc7e0; font-size: .95rem; }
+.account__note--big { font-size: 1.05rem; color: var(--cream); text-align: center; }
+
+.account__who { display: grid; gap: .6rem; margin: 0; }
+.account__who div { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem .9rem; background: #ffffff08; box-shadow: inset 0 0 0 2px var(--line); }
+.account__who dt { font: 400 .95rem/1.3 var(--pixel); color: var(--soft); }
+.account__who dd { margin: 0; font-weight: 650; color: var(--cream); overflow-wrap: anywhere; text-align: right; }
+.account__actions { display: grid; gap: .7rem; margin-top: .4rem; }
+
+.saves { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.saves__item { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: .8rem; padding: .5rem .8rem .5rem .5rem; background: #140e22; box-shadow: inset 0 0 0 2px #ffffff22; }
+.saves__item:not(.saves__item--empty) { box-shadow: inset 0 0 0 2px var(--gold); }
+.saves__face { width: 52px; height: 52px; background: #221836 no-repeat -31px -44px / auto 220%; image-rendering: pixelated; }
+.saves__txt { display: grid; gap: .15rem; min-width: 0; }
+.saves__txt b { font: 400 1.05rem/1.1 var(--pixel); color: var(--cream); }
+.saves__item--empty b { color: var(--soft); }
+.saves__txt small { color: var(--soft); font-size: .85rem; }
+.saves__num { font: 400 1.1rem/1 var(--pixel); color: var(--soft); }
+.saves__empty { color: var(--soft); text-align: center; padding: .8rem; }
+
+.account-foot { text-align: center; padding: 0 1rem 1.6rem; color: var(--soft); font-size: .9rem; }
+.account-foot a { color: var(--lilac); }
+
+@media (max-width: 480px) {
+  .account__box { padding: 1.8rem 1.15rem 1.5rem; }
+  .account__title { font-size: 2rem; }
+}
+
+/* «Cuenta autorizada» */
+.account__done { text-align: center; }
+.account__seal {
+  margin: 0 auto .2rem; width: 64px; height: 64px; display: grid; place-items: center;
+  font: 400 2rem/1 var(--pixel); color: var(--night); background: var(--gold);
+  box-shadow: inset 0 -5px 0 var(--gold-dk), 0 0 0 4px #ffc85a33, 0 0 28px #ffc85a66;
+  transform: rotate(45deg); animation: seal-in .6s cubic-bezier(.2,1.6,.4,1) both;
+}
+@keyframes seal-in { from { transform: rotate(45deg) scale(0); } }
+@media (prefers-reduced-motion: reduce) { .account__seal { animation: none; } }
+.account__done b { color: var(--gold); }

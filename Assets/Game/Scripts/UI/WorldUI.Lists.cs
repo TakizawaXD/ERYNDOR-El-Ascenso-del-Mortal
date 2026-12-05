@@ -482,6 +482,8 @@ namespace WoodsGame
             _craft = MakeBook("Craft", false);
             _stash = MakeBook("Stash", true);
             _trade = MakeBook("Trade", false);
+            _loot = MakeBook("Loot", false);
+            _ach = MakeBook("Achievements", false);
         }
 
         void ListsInput()
@@ -489,6 +491,8 @@ namespace WoodsGame
             if (_craft.panel.gameObject.activeSelf) BookInput(_craft, CraftTabs.Length, RefreshCraft);
             else if (_stash.panel.gameObject.activeSelf) StashInput();
             else if (_trade.panel.gameObject.activeSelf) BookInput(_trade, _tradeModes.Length, RefreshTrade);
+            else if (_loot.panel.gameObject.activeSelf) LootInput();
+            else if (_ach.panel.gameObject.activeSelf) AchievementsInput();
         }
 
         /// <summary>For tests: act on the selected row of the open list panel.</summary>

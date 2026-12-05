@@ -35,9 +35,20 @@ namespace WoodsGame
         static readonly int IdStrength = Shader.PropertyToID("_WindStrength"), IdGust = Shader.PropertyToID("_WindGust"),
             IdDir = Shader.PropertyToID("_WindDir");
 
+        /// <summary>The weather of the moment (2026-11-30): it is not only rain any more. Dry skies (clear, passing
+        /// clouds, morning fog, a windy day with leaves in the air) alternate with wet ones (drizzle, a shower, a storm
+        /// with thunder). In Valgrimm a storm is a blizzard, in the desert a sandstorm. After a daytime shower a rainbow
+        /// may appear.</summary>
+        public enum Sky { Clear, Cloudy, Fog, Windy, Drizzle, Rain, Storm }
+        public Sky Weather { get; private set; } = Sky.Clear;
+
         /// <summary>0 = clear, 1 = full shower.</summary>
         public float Intensity { get; private set; }
         public bool Raining => _target > 0f;
+        /// <summary>0..1 how covered the sky is (clouds, fog, rain): dims the sunset glow.</summary>
+        public float Overcast => Mathf.Clamp01(Mathf.Max(_cloudK * 0.8f, Mathf.Max(_fogK, Intensity)));
+        public float CloudCover => _cloudK;
+        public float FogAmount => _fogK;
         public float Wind { get; private set; }
         public float Gust { get; private set; }
         public int ActiveDrops { get; private set; }
@@ -45,6 +56,7 @@ namespace WoodsGame
         public int VisibleSpores { get; private set; }
 
         float _target, _timer, _fadeSpeed = 1f / 7f, _flash, _nextFlash;
+        float _cloudK, _cloudT, _fogK, _fogT, _windK, _windT, _rainbowK, _rainbowLeft, _thunderIn = -1f;
         float _windDir = 1f;
         Camera _cam;
         Transform _root;
@@ -61,6 +73,12 @@ namespace WoodsGame
         struct Drop { public Transform t; public SpriteRenderer sr; public Vector2 pos; public float groundY, speed, phase; public bool live; public Precip kind; }
         struct Splash { public SpriteRenderer sr; public float age; }
         struct Spore { public Transform t; public SpriteRenderer sr; public Vector2 pos, vel; public float phase, size; }
+        struct Blob { public Transform t; public SpriteRenderer sr; public Vector2 pos; public float size, speed, phase, unit; }
+        struct Leaf { public Transform t; public SpriteRenderer sr; public Vector2 pos; public float spin, phase, speed; }
+        Blob[] _clouds, _fogBanks;
+        Leaf[] _leaves;
+        SpriteRenderer _fogVeil, _rainbow;
+        AudioSource _thunder;
         Drop[] _drops;
         readonly List<Splash> _splashes = new List<Splash>();
         readonly Queue<SpriteRenderer> _splashPool = new Queue<SpriteRenderer>();
@@ -118,6 +136,90 @@ namespace WoodsGame
 
             _audio = gameObject.AddComponent<AudioSource>();
             _audio.clip = rainLoop; _audio.loop = true; _audio.playOnAwake = false; _audio.volume = 0f; _audio.spatialBlend = 0f;
+
+            // cloud shadows sliding over the land, fog banks, leaves in the wind
+            var light = a ? a.lightSprite : DayNightLighting.White;
+            _clouds = new Blob[7];
+            for (int i = 0; i < _clouds.Length; i++) _clouds[i] = NewBlob("cloud", light, RainOrder - 1, Random.Range(9f, 16f));
+            _fogBanks = new Blob[9];
+            for (int i = 0; i < _fogBanks.Length; i++) _fogBanks[i] = NewBlob("fog", light, RainOrder, Random.Range(7f, 12f));
+            var leafCols = new[] { new Color(0.42f, 0.66f, 0.26f), new Color(0.58f, 0.74f, 0.3f), new Color(0.85f, 0.6f, 0.2f), new Color(0.74f, 0.36f, 0.16f) };
+            _leaves = new Leaf[46];
+            for (int i = 0; i < _leaves.Length; i++)
+            {
+                var go = new GameObject("leaf"); go.transform.SetParent(_root, false);
+                var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = DayNightLighting.White; sr.sortingOrder = RainOrder; sr.enabled = false;
+                go.transform.localScale = new Vector3(0.1f, 0.065f, 1);
+                sr.color = leafCols[i % leafCols.Length];
+                _leaves[i] = new Leaf { t = go.transform, sr = sr, spin = Random.Range(-400f, 400f), phase = Random.value * 30f, speed = Random.Range(0.7f, 1.3f) };
+            }
+            if (_cam)
+            {
+                _fogVeil = Overlay("FogVeil", null, RainOrder);
+                _rainbow = new GameObject("Rainbow").AddComponent<SpriteRenderer>();
+                _rainbow.transform.SetParent(_cam.transform, false);
+                _rainbow.transform.localPosition = new Vector3(0, 0, 9f);
+                _rainbow.sprite = RainbowSprite(); _rainbow.sortingOrder = DayNightLighting.OverlayOrder + 1; _rainbow.enabled = false;
+                if (a && a.matAdditive) _rainbow.sharedMaterial = a.matAdditive;
+            }
+            _thunder = gameObject.AddComponent<AudioSource>();
+            _thunder.playOnAwake = false; _thunder.spatialBlend = 0f; _thunder.clip = ThunderClip();
+        }
+
+        Blob NewBlob(string name, Sprite sp, int order, float size)
+        {
+            var go = new GameObject(name); go.transform.SetParent(_root, false);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = sp; sr.sortingOrder = order; sr.enabled = false;
+            var b = new Blob { t = go.transform, sr = sr, size = size, speed = Random.Range(0.5f, 1.1f), phase = Random.value * 40f,
+                               unit = sp ? sp.pixelsPerUnit / Mathf.Max(1f, sp.rect.width) : 1f };      // sprite width -> 1 world unit
+            b.pos = (_cam ? (Vector2)_cam.transform.position : Vector2.zero) + new Vector2(Random.Range(-20f, 20f), Random.Range(-12f, 12f));
+            return b;
+        }
+
+        /// <summary>A soft seven-band arc drawn once (screen blend, so it glows over the scene).</summary>
+        static Sprite RainbowSprite()
+        {
+            const int W = 192, H = 96;
+            var t = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[W * H];
+            var bands = new[] { new Color(1f, 0.2f, 0.2f), new Color(1f, 0.55f, 0.1f), new Color(1f, 0.95f, 0.2f), new Color(0.3f, 0.9f, 0.3f),
+                                new Color(0.2f, 0.6f, 1f), new Color(0.35f, 0.3f, 0.9f), new Color(0.6f, 0.3f, 0.85f) };
+            float cx = W / 2f, outer = W * 0.48f, width = W * 0.12f;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float r = Mathf.Sqrt((x - cx) * (x - cx) + y * y);
+                    float k = (outer - r) / width;                                   // 0 at the red edge, 1 at the violet edge
+                    if (k < 0f || k >= 1f) { px[y * W + x] = new Color32(0, 0, 0, 0); continue; }
+                    var c = bands[Mathf.Min(bands.Length - 1, (int)(k * bands.Length))];
+                    float edge = Mathf.Sin(k * Mathf.PI);                            // soft inner and outer rims
+                    float foot = Mathf.Clamp01(y / (H * 0.35f));                     // fades where it meets the ground
+                    px[y * W + x] = new Color(c.r, c.g, c.b, edge * foot);
+                }
+            t.SetPixels32(px); t.Apply();
+            return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0f), 16);
+        }
+
+        /// <summary>A rolling thunderclap made on the fly (low rumble with a crack at the start), so no sound file is needed.</summary>
+        static AudioClip ThunderClip()
+        {
+            const int rate = 22050; int n = rate * 4;
+            var data = new float[n];
+            float lp = 0f, lp2 = 0f;
+            var rng = new System.Random(7);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float white = (float)(rng.NextDouble() * 2 - 1);
+                lp += (white - lp) * 0.035f;                                         // deep rumble
+                lp2 += (white - lp2) * 0.25f;                                        // the first crack
+                float env = Mathf.Exp(-t * 0.9f) * (0.75f + 0.25f * Mathf.Sin(t * 7.3f) * Mathf.Sin(t * 2.1f));
+                float crack = t < 0.35f ? lp2 * Mathf.Exp(-t * 9f) * 0.8f : 0f;
+                data[i] = Mathf.Clamp((lp * 5.5f * env + crack) * Mathf.Min(1f, t * 30f), -1f, 1f);
+            }
+            var clip = AudioClip.Create("thunder", n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
         }
 
         SpriteRenderer Overlay(string name, Material m, int order)
@@ -142,13 +244,52 @@ namespace WoodsGame
 
         // ------------------------------------------------------------ control
         /// <summary>Starts or stops a shower (fades over `fade` seconds; 0 = instantly).</summary>
-        public void SetRain(bool on, float fade = -1f)
+        public void SetRain(bool on, float fade = -1f) => SetSky(on ? Sky.Rain : Sky.Clear, fade);
+
+        static bool Wet(Sky k) => k >= Sky.Drizzle;
+
+        /// <summary>Changes the weather (fades over `fade` seconds; 0 = instantly).</summary>
+        public void SetSky(Sky sky, float fade = -1f)
         {
             if (fade < 0) fade = fadeTime;
-            _target = on ? 1f : 0f;
+            bool wasRain = Wet(Weather) && Kind == Precip.Rain;
+            Weather = sky;
+            _target = sky == Sky.Drizzle ? 0.35f : sky >= Sky.Rain ? 1f : 0f;
+            _cloudT = sky == Sky.Clear ? 0.2f : sky == Sky.Fog ? 0f : sky == Sky.Windy ? 0.5f : sky == Sky.Drizzle ? 0.8f : 1f;
+            _fogT = sky == Sky.Fog ? 1f : sky == Sky.Drizzle ? 0.2f : 0f;
+            _windT = sky == Sky.Windy ? 1f : sky == Sky.Storm ? 1.2f : 0f;
             _fadeSpeed = fade <= 0.01f ? 1000f : 1f / fade;
-            _timer = on ? Random.Range(rainTime.x, rainTime.y) : Random.Range(clearTime.x, clearTime.y);
-            if (on) _nextFlash = Random.Range(12f, 30f);
+            _timer = Wet(sky) ? Random.Range(rainTime.x, rainTime.y) * (sky == Sky.Drizzle ? 0.8f : 1f)
+                              : Random.Range(clearTime.x, clearTime.y) * (sky == Sky.Fog ? 0.6f : 1f);
+            if (Wet(sky)) _nextFlash = sky == Sky.Storm ? Random.Range(4f, 10f) : Random.Range(12f, 30f);
+            // after a daytime shower the sun comes back through the drops: sometimes a rainbow
+            if (wasRain && !Wet(sky) && sky != Sky.Fog && !DayNight.IsNight && Random.value < 0.55f) _rainbowLeft = Random.Range(60f, 100f);
+
+            bool outside = Interior.Current == null && !WorldInfo.PlayerUnderground && fade > 0.01f;
+            if (!outside) return;
+            switch (sky)
+            {
+                case Sky.Fog: UIRoot.Toast("UNA NIEBLA ESPESA CUBRE EL CAMPO", 2.4f); break;
+                case Sky.Windy: UIRoot.Toast("SE LEVANTA UN VIENTO FUERTE", 2.4f); break;
+                case Sky.Storm:
+                    UIRoot.Toast(Kind == Precip.Snow ? "SE DESATA UNA VENTISCA" : Kind == Precip.Sand ? "SE ACERCA UNA TORMENTA DE ARENA" : "SE DESATA UNA TORMENTA", 2.4f);
+                    break;
+            }
+            if (_rainbowLeft > 0f && !Wet(sky)) UIRoot.Toast("UN ARCOIRIS TRAS LA LLUVIA", 2.4f);
+        }
+
+        /// <summary>The next weather: dry and wet skies take turns; fog is a thing of the early morning.</summary>
+        Sky NextSky()
+        {
+            int h = DayNight.Hour;
+            if (!Wet(Weather))
+            {
+                float r = Random.value * 9f;
+                return r < 3f ? Sky.Drizzle : r < 7f ? Sky.Rain : Sky.Storm;
+            }
+            float fog = h >= 3 && h <= 10 ? 4f : 0.6f;
+            float x = Random.value * (4f + 3f + 2f + fog);
+            return x < 4f ? Sky.Clear : x < 7f ? Sky.Cloudy : x < 9f ? Sky.Windy : Sky.Fog;
         }
 
         // ------------------------------------------------------------ update
@@ -160,14 +301,20 @@ namespace WoodsGame
             if (AutoCycle && dt > 0f)
             {
                 _timer -= dt;
-                if (_timer <= 0f) SetRain(!Raining);
+                if (_timer <= 0f) SetSky(NextSky());
             }
-            Intensity = Mathf.MoveTowards(Intensity, _target, _fadeSpeed * Mathf.Max(dt, 0f));
+            float step = _fadeSpeed * Mathf.Max(dt, 0f);
+            Intensity = Mathf.MoveTowards(Intensity, _target, step);
+            _cloudK = Mathf.MoveTowards(_cloudK, _cloudT, step * 0.6f);
+            _fogK = Mathf.MoveTowards(_fogK, _fogT, step * 0.35f);                 // fog gathers and lifts slowly
+            _windK = Mathf.MoveTowards(_windK, _windT, step);
+            if (_rainbowLeft > 0f) _rainbowLeft -= dt;
+            _rainbowK = Mathf.MoveTowards(_rainbowK, _rainbowLeft > 0f && !DayNight.IsNight && !Wet(Weather) ? 1f : 0f, dt / 8f);
 
             // wind: a steady breeze, slow gusts (stronger in the rain); direction flips now and then between showers
             float g = Mathf.PerlinNoise(t * 0.11f, 3.7f);
-            Gust = Mathf.Clamp01((g - 0.45f) * 2.4f) * (0.8f + Intensity * 0.9f);
-            Wind = baseWind * (0.75f + 0.25f * Mathf.PerlinNoise(t * 0.05f, 9.1f)) + Intensity * 0.8f;
+            Gust = Mathf.Clamp01((g - 0.45f) * 2.4f + _windK * 0.35f) * (0.8f + Intensity * 0.9f + _windK * 0.8f);
+            Wind = baseWind * (0.75f + 0.25f * Mathf.PerlinNoise(t * 0.05f, 9.1f)) + Intensity * 0.8f + _windK * 1.4f;
             if (!Raining && Gust < 0.02f && Random.value < dt * 0.01f) _windDir = -_windDir;
             Shader.SetGlobalFloat(IdStrength, Wind);
             Shader.SetGlobalFloat(IdGust, Gust);
@@ -182,9 +329,11 @@ namespace WoodsGame
             Vector2 c = _cam.transform.position;
             var view = new Rect(c.x - w - 1f, c.y - h - 1f, 2 * w + 2f, 2 * h + 3f);
 
-            UpdateRain(dt, inside ? 0f : Intensity, view);
+            float storm = Weather == Sky.Storm ? 1.25f : 1f;                     // blizzards and sandstorms are thicker
+            UpdateRain(dt, inside ? 0f : Mathf.Min(1f, Intensity * (Kind == Precip.Rain ? 1f : storm)), view);
             UpdateSpores(dt, inside, view, t);
             UpdateOverlays(dt, inside, h, w);
+            UpdateSkyLife(dt, inside, view, h, w, t);
 
             if (_audio && _audio.clip)
             {
@@ -337,10 +486,25 @@ namespace WoodsGame
             }
             if (_flashSr)
             {
-                if (!inside && Intensity > 0.8f && dt > 0f && Kind == Precip.Rain)
+                bool lightning = Kind == Precip.Rain && Intensity > 0.8f && (Weather == Sky.Storm || Weather == Sky.Rain);
+                if (lightning && dt > 0f)
                 {
                     _nextFlash -= dt;
-                    if (_nextFlash <= 0f) { _flash = 1f; _nextFlash = Random.Range(14f, 40f); }
+                    if (_nextFlash <= 0f)
+                    {
+                        if (!inside) _flash = 1f;
+                        _nextFlash = Weather == Sky.Storm ? Random.Range(5f, 14f) : Random.Range(14f, 40f);
+                        _thunderIn = Random.Range(0.3f, 2.2f);                       // the thunder comes after the flash
+                    }
+                }
+                if (_thunderIn >= 0f && dt > 0f)
+                {
+                    _thunderIn -= dt;
+                    if (_thunderIn < 0f && _thunder && _thunder.clip)
+                    {
+                        _thunder.pitch = Random.Range(0.8f, 1.1f);
+                        _thunder.PlayOneShot(_thunder.clip, (inside ? 0.35f : 0.8f) * Sfx.sfxVolume);
+                    }
                 }
                 _flash = Mathf.MoveTowards(_flash, 0f, dt * 3.5f);
                 // a double flicker: bright, dim, bright, fade
@@ -350,5 +514,91 @@ namespace WoodsGame
                 _flashSr.color = new Color(0.75f, 0.82f, 1f, 0.35f * f);
             }
         }
+
+        // ------------------------------------------------------------ clouds, fog, leaves, rainbow
+        void UpdateSkyLife(float dt, bool inside, Rect view, float h, float w, float t)
+        {
+            var wi = WorldInfo.Current;
+            char reg = wi != null && _cam ? wi.RegionAt(_cam.transform.position) : 'a';
+            bool green = reg != 'e' && reg != 'f' && reg != 'g' && reg != 'h';
+            float dark = DayNight.Darkness(DayNight.Clock);
+            Vector2 drift = new Vector2(_windDir, 0.25f) * (0.8f + Wind * 0.6f);
+
+            // cloud shadows: big soft dark patches gliding over the ground with the wind (none at night: no sun)
+            float ck = inside ? 0f : _cloudK * (1f - dark);
+            for (int i = 0; i < _clouds.Length; i++)
+            {
+                ref var b = ref _clouds[i];
+                bool on = ck > 0.02f && i < Mathf.CeilToInt(_clouds.Length * ck);
+                b.sr.enabled = on;
+                if (!on) continue;
+                b.pos += drift * b.speed * dt;
+                if (Far(b.pos, view, b.size)) b.pos = Upwind(view, b.size);
+                b.t.position = new Vector3(b.pos.x, b.pos.y, 0);
+                b.t.localScale = new Vector3(b.size * 1.4f * b.unit, b.size * b.unit, 1);
+                b.sr.color = new Color(0.08f, 0.08f, 0.16f, 0.2f * ck);
+            }
+
+            // fog: a pale veil over everything plus thicker banks drifting slowly through it
+            float fk = inside || reg == 'f' || reg == 'g' || reg == 'h' ? 0f : _fogK;
+            if (_fogVeil)
+            {
+                _fogVeil.enabled = fk > 0.01f;
+                _fogVeil.transform.localScale = new Vector3(w * 2f + 2f, h * 2f + 2f, 1);
+                _fogVeil.color = new Color(0.84f, 0.87f, 0.92f, 0.38f * fk);
+            }
+            for (int i = 0; i < _fogBanks.Length; i++)
+            {
+                ref var b = ref _fogBanks[i];
+                b.sr.enabled = fk > 0.01f;
+                if (!b.sr.enabled) continue;
+                b.pos += new Vector2(_windDir * 0.35f, Mathf.Sin(t * 0.2f + b.phase) * 0.08f) * b.speed * dt;
+                if (Far(b.pos, view, b.size)) b.pos = Upwind(view, b.size);
+                b.t.position = new Vector3(b.pos.x, b.pos.y, 0);
+                float breathe = 1f + 0.08f * Mathf.Sin(t * 0.3f + b.phase);
+                b.t.localScale = new Vector3(b.size * 1.6f * breathe * b.unit, b.size * 0.8f * breathe * b.unit, 1);
+                b.sr.color = new Color(0.9f, 0.92f, 0.96f, 0.45f * fk);
+            }
+
+            // leaves torn from the trees on a windy day or in a storm (only where there are trees)
+            float lk = inside || !green ? 0f : Mathf.Clamp01(_windK);
+            int wantLeaves = Mathf.RoundToInt(_leaves.Length * lk);
+            for (int i = 0; i < _leaves.Length; i++)
+            {
+                ref var l = ref _leaves[i];
+                if (i >= wantLeaves) { l.sr.enabled = false; continue; }
+                if (!l.sr.enabled || Far(l.pos, view, 1f))
+                {
+                    l.pos = new Vector2(_windDir > 0 ? view.xMin - Random.Range(0f, 4f) : view.xMax + Random.Range(0f, 4f), Random.Range(view.yMin, view.yMax));
+                    if (!l.sr.enabled) l.pos.x = Random.Range(view.xMin, view.xMax);
+                    l.sr.enabled = true;
+                }
+                float flutter = Mathf.Sin(t * 3.1f + l.phase);
+                l.pos += new Vector2(_windDir * (3.5f + Gust * 4f) * l.speed, flutter * 1.2f - 0.3f) * dt;
+                l.t.position = new Vector3(l.pos.x, l.pos.y, 0);
+                l.t.rotation = Quaternion.Euler(0, 0, t * l.spin + l.phase * 20f);
+                var c = l.sr.color; c.a = 0.9f * Mathf.Min(1f, lk * 2f); l.sr.color = c;
+            }
+
+            // the rainbow: high in the sky, fades in and out
+            if (_rainbow)
+            {
+                float rk = inside || Kind != Precip.Rain ? 0f : _rainbowK;
+                _rainbow.enabled = rk > 0.01f;
+                if (_rainbow.enabled)
+                {
+                    float scale = w * 2f * 0.9f / (192f / 16f);
+                    _rainbow.transform.localScale = new Vector3(scale, scale, 1);
+                    _rainbow.transform.localPosition = new Vector3(w * 0.15f, -h * 0.1f, 9f);
+                    _rainbow.color = new Color(1f, 1f, 1f, 0.33f * rk);
+                }
+            }
+        }
+
+        static bool Far(Vector2 p, Rect view, float size) =>
+            p.x < view.xMin - size * 2f || p.x > view.xMax + size * 2f || p.y < view.yMin - size * 2f || p.y > view.yMax + size * 2f;
+
+        Vector2 Upwind(Rect view, float size) =>
+            new Vector2(_windDir > 0 ? view.xMin - size * 1.5f : view.xMax + size * 1.5f, Random.Range(view.yMin - size, view.yMax + size));
     }
 }

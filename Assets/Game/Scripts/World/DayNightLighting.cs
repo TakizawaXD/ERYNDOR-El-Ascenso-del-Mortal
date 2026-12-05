@@ -9,7 +9,7 @@ namespace WoodsGame
     public class DayNightLighting : MonoBehaviour
     {
         public const int OverlayOrder = 1000;
-        SpriteRenderer _overlay;
+        SpriteRenderer _overlay, _sunGlow;
         Camera _cam;
         LightGlow _lantern;
         static Sprite _white;
@@ -25,6 +25,15 @@ namespace WoodsGame
             _overlay.sprite = White;
             _overlay.sortingOrder = OverlayOrder;
             if (a && a.matMultiply) _overlay.sharedMaterial = a.matMultiply;
+            // sunrise / sunset: a warm light that falls from the top of the screen, as if the low sun lit the sky
+            var sg = new GameObject("SunsetGlow");
+            sg.transform.SetParent(transform, false);
+            sg.transform.localPosition = new Vector3(0, 0, 9f);
+            _sunGlow = sg.AddComponent<SpriteRenderer>();
+            _sunGlow.sprite = SkyGradient;
+            _sunGlow.sortingOrder = OverlayOrder + 1;
+            if (a && a.matAdditive) _sunGlow.sharedMaterial = a.matAdditive;
+            _sunGlow.enabled = false;
             if (GetComponent<ZoneAtmosphere>() == null) gameObject.AddComponent<ZoneAtmosphere>();   // region light, fog and particles
             // the player's lantern: small, so the night stays dark but you always see yourself
             var p = PlayerController.Current;
@@ -43,6 +52,27 @@ namespace WoodsGame
             }
         }
 
+        static Sprite _sky;
+        /// <summary>A tall soft gradient: opaque at the top, gone by the middle of the screen.</summary>
+        static Sprite SkyGradient
+        {
+            get
+            {
+                if (_sky) return _sky;
+                const int H = 64;
+                var t = new Texture2D(1, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[H];
+                for (int y = 0; y < H; y++)
+                {
+                    float k = Mathf.Clamp01((y / (float)(H - 1) - 0.35f) / 0.65f);       // 0 below 35 % height, 1 at the top
+                    k = k * k;
+                    px[y] = new Color32(255, 255, 255, (byte)(255 * k));
+                }
+                t.SetPixels32(px); t.Apply();
+                return _sky = Sprite.Create(t, new Rect(0, 0, 1, H), new Vector2(0.5f, 0.5f), 1);
+            }
+        }
+
         void LateUpdate()
         {
             if (_cam == null || _overlay == null) return;
@@ -58,6 +88,21 @@ namespace WoodsGame
             amb.a = 1f;
             _overlay.color = amb;
             _overlay.enabled = amb != Color.white;
+            if (_sunGlow)
+            {
+                float glow = inside || hell || cave ? 0f : DayNight.SunsetGlow(DayNight.Clock);
+                var ws = WeatherSystem.Current;
+                if (ws != null) glow *= 1f - 0.7f * ws.Overcast;                 // clouds and rain hide the sunset
+                _sunGlow.enabled = glow > 0.01f;
+                if (_sunGlow.enabled)
+                {
+                    float hh = _cam.orthographicSize * 2f + 2f;
+                    _sunGlow.transform.localScale = new Vector3(hh * _cam.aspect + 2f, hh / 64f, 1);
+                    bool evening = DayNight.Clock > 12 * 60;
+                    var col = evening ? new Color(1f, 0.45f, 0.18f) : new Color(1f, 0.55f, 0.45f);   // orange sunset, pink dawn
+                    _sunGlow.color = new Color(col.r * glow * 0.32f, col.g * glow * 0.32f, col.b * glow * 0.32f, 1f);
+                }
+            }
             float dark = inside ? 0.35f : hell ? 0.62f : cave ? 0.75f : Mathf.Max(DayNight.Darkness(DayNight.Clock), ZoneAtmosphere.Gloom);   // caves: was 0.95, glows washed out
             LightGlow.SetIntensity(dark);
             if (_lantern) _lantern.extra = inside ? 0f : 1f;

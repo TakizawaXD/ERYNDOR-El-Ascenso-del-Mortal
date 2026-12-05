@@ -28,6 +28,7 @@ namespace WoodsGame
             p._scatter = Random.insideUnitCircle.normalized * Random.Range(1.5f, 3f);
             p._scatterUntil = Time.time + 0.25f;
             p._origin = at;
+            p._settled = false;                    // only dropped loot gets checked for reach (map-placed items stay put)
             var hero = PlayerController.Current;
             p._anchor = hero != null && Vector2.Distance(hero.transform.position, at) < 8f ? (Vector2)hero.transform.position : at;
             return p;
@@ -59,8 +60,13 @@ namespace WoodsGame
             return p;
         }
 
+        /// <summary>Landed and lying still (CreatureSleep may switch it off when far).</summary>
+        public bool Settled => _settled && Time.time > _scatterUntil;
+
         void Awake()
         {
+            _settled = true;                       // placed on the map by hand: already where it belongs
+            CreatureSleep.Add(this);
             _gfx = transform.childCount > 0 ? transform.GetChild(0) : transform;
             _t0 = Random.value * 6f;
         }
@@ -153,16 +159,17 @@ namespace WoodsGame
             UIRoot.MatToast(m, n, stored);
         }
 
-        void Collect(PlayerController p)
+        /// <summary>Gives loot to the hero: used by pickups on the ground and by looted corpses.</summary>
+        public static void Grant(PickupKind kind, string itemId, int amount, PlayerController p)
         {
             var s = GameManager.State;
             switch (kind)
             {
-                case PickupKind.Coin: s.coins += Mathf.RoundToInt((s.classId == "merc" ? amount + (amount + 1) / 2 : amount) * (1f + s.Mods.coinPct)); Sfx.Play("coin", 0.7f); break;   // Mercenario: codicia
+                case PickupKind.Coin: s.coins += CoinValue(amount); Sfx.Play("coin", 0.7f); break;
                 case PickupKind.Potion: Give(s, "medicina", amount); break;      // old map potions are now medicine
                 case PickupKind.Material: Give(s, itemId, amount); break;
                 case PickupKind.Arrows: s.arrows += amount; Sfx.Play("coin", 0.7f); UIRoot.Toast("+" + amount + " FLECHAS"); break;
-                case PickupKind.Heart: p.Heal(amount); break;
+                case PickupKind.Heart: if (p != null) p.Heal(amount); break;
                 case PickupKind.Item:
                 {
                     var it = ItemDB.Get(itemId);
@@ -173,6 +180,18 @@ namespace WoodsGame
                     break;
                 }
             }
+        }
+
+        /// <summary>Coins really gained from a pile of n (Mercenario: codicia, and the coin bonus of the gear).</summary>
+        public static int CoinValue(int n)
+        {
+            var s = GameManager.State;
+            return Mathf.RoundToInt((s.classId == "merc" ? n + (n + 1) / 2 : n) * (1f + s.Mods.coinPct));
+        }
+
+        void Collect(PlayerController p)
+        {
+            Grant(kind, itemId, amount, p);
             Fx.Spawn(FxKind.Sparkle, transform.position + Vector3.up * 0.3f);
             Destroy(gameObject);
         }

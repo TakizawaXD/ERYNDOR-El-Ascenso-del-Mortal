@@ -68,6 +68,8 @@ namespace WoodsGame
 
         public bool Stunned => Time.time < _stunUntil && !health.IsDead;
         public bool Asleep => _asleep;
+        /// <summary>Asleep far from the hero and not an ally: CreatureSleep may switch the whole script off.</summary>
+        public bool Dormant => _asleep && !ally;
         public float DiedAt { get; private set; } = -1f;
 
         Vector2 _home, _wanderTarget;
@@ -114,6 +116,7 @@ namespace WoodsGame
             // bosses already beaten in this save stay beaten
             if (isBoss && !string.IsNullOrEmpty(bossFlag) && GameManager.State.Has(bossFlag)) { gameObject.SetActive(false); return; }
             GameManager.RegisterEnemy(this);
+            CreatureSleep.Add(this);
             ScaleToHero();
             ApplyLook();
         }
@@ -366,6 +369,7 @@ namespace WoodsGame
         {
             if (ally || health.IsDead) return;
             _wasChasing = true; _alerted = true;
+            CreatureSleep.Wake(this);
             if (_asleep) { _asleep = false; if (anim) anim.enabled = true; rb.simulated = true; }
         }
 
@@ -798,26 +802,52 @@ namespace WoodsGame
             Combat.Hit(Body, 1.5f * Scale, new DamageInfo { amount = Mathf.Max(2, damage + 1), knockback = 9f, source = health.team, heavy = true }, transform);
         }
 
+        /// <summary>What this enemy carried: rolled when it dies and left inside its body (see Corpse).</summary>
+        List<Corpse.Loot> _loot;
+
         void DropLoot()
         {
-            var a = GameAssets.I;
-            for (int i = 0; i < coins; i++) Pickup.Drop(a.coinPrefab, transform.position);
-            if (Random.value < potionChance) Pickup.DropMat(Random.value < 0.25f ? "venda" : "hierba", transform.position);
-            if (HellDimension.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
-                Pickup.DropMat("brasa", transform.position);                        // Hell's embers
-            foreach (var (id, chance) in CraftDB.Drops(typeId, kind))
-                if (Random.value < chance * (rank == EnemyRank.Normal ? 1f : 1.6f)) Pickup.DropMat(id, transform.position, rank == EnemyRank.Champion ? 2 : 1);
-            float ac = arrowChance + (GameManager.State.classId == "ranger" ? 0.3f : 0f);
-            if (Random.value < ac) Pickup.Drop(a.arrowsPickupPrefab, transform.position);
-            // equipment: rare from normal enemies, likely from elites, always from champions and bosses
             var s = GameManager.State;
+            var l = new List<Corpse.Loot>();
+            void Add(PickupKind k, string id, int n)
+            {
+                var same = l.Find(x => x.kind == k && x.id == id);
+                if (same != null) same.n += n; else l.Add(new Corpse.Loot { kind = k, id = id, n = n });
+            }
+            if (coins > 0) Add(PickupKind.Coin, "", coins);
+            if (Random.value < potionChance) Add(PickupKind.Material, Random.value < 0.25f ? "venda" : "hierba", 1);
+            if (HellDimension.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
+                Add(PickupKind.Material, "brasa", 1);                                // Hell's embers
+            foreach (var (id, chance) in CraftDB.Drops(typeId, kind))
+                if (Random.value < chance * (rank == EnemyRank.Normal ? 1f : 1.6f)) Add(PickupKind.Material, id, rank == EnemyRank.Champion ? 2 : 1);
+            float ac = arrowChance + (s.classId == "ranger" ? 0.3f : 0f);
+            if (Random.value < ac) Add(PickupKind.Arrows, "", 5);
+            // equipment: rare from normal enemies, likely from elites, always from champions and bosses
             float itemChance = isBoss ? 1f : rank == EnemyRank.Champion ? 1f : rank == EnemyRank.Elite ? 0.35f : 0.04f;
             if (Random.value < itemChance)
             {
                 var floor = isBoss ? Rarity.Epic : rank == EnemyRank.Champion ? Rarity.Rare : Rarity.Common;
                 var item = ItemDB.Roll(ItemDB.RollRarity(s.Threat, floor), isBoss ? Rarity.Legendary : rank == EnemyRank.Normal ? Rarity.Epic : Rarity.Legendary);
-                if (item != null) Pickup.DropItem(item, transform.position);
+                if (item != null) Add(PickupKind.Item, item.id, 1);
             }
+            _loot = l;
+        }
+
+        /// <summary>Leaves the body with the loot. If the body can't be drawn (no sprite) the loot falls to the ground as before.</summary>
+        void LeaveCorpse()
+        {
+            var l = _loot; _loot = null;
+            if (l == null || l.Count == 0) return;
+            if (Corpse.Leave(this, sr, displayName, l) != null) return;
+            var a = GameAssets.I;
+            foreach (var e in l)
+                switch (e.kind)
+                {
+                    case PickupKind.Coin: for (int i = 0; i < e.n; i++) Pickup.Drop(a.coinPrefab, transform.position); break;
+                    case PickupKind.Arrows: Pickup.Drop(a.arrowsPickupPrefab, transform.position); break;
+                    case PickupKind.Item: { var it = ItemDB.Get(e.id); if (it != null) Pickup.DropItem(it, transform.position); break; }
+                    default: Pickup.DropMat(e.id, transform.position, e.n); break;
+                }
         }
 
         IEnumerator FadeOut()
@@ -825,6 +855,7 @@ namespace WoodsGame
             // with the Summoner's curse the body lingers a few seconds so it can be raised (V)
             yield return new WaitForSeconds(ShowsBar ? 2.5f : !ally && summoner == null && Summoning.Cursed ? Summoning.CorpseSeconds : 1.1f);
             if (this == null) yield break;
+            LeaveCorpse();
             Fx.Spawn(FxKind.Poof, Body);
             if (ShowsBar) UIRoot.HideBoss();
             if (isBoss || spawned || ally)

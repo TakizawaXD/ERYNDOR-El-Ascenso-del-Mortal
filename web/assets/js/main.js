@@ -276,6 +276,12 @@
 
   // ================================================================ pantalla de título: menú con teclado y paralaje
   const titleScreen = $('#inicio');
+  // con la sesión abierta (guardada por la página de cuenta), «Iniciar sesión» pasa a «Mi cuenta»
+  try {
+    const ses = JSON.parse(localStorage.getItem('eryndor_session') || 'null');
+    if (ses && ses.refresh) $$('[data-account-link]').forEach((a) => { a.textContent = 'Mi cuenta'; a.href = 'perfil.html'; });
+  } catch { /* sin almacenamiento: se queda «Iniciar sesión» */ }
+
   const titleItems = $$('.title-menu a');
   let titleIndex = 0;
   const selectTitle = (i, sound = true) => {
@@ -727,6 +733,8 @@
   function spriteOn(el, id, size) {
     let anim = '', n = 1, fps = 8, loop = true, f = 0, acc = 0, done = null;
     const api = {
+      /** Cambia de personaje (el explorador de habilidades reutiliza el mismo elemento para todas las clases). */
+      setId(newId) { if (newId !== id) { id = newId; anim = ''; } },
       play(name, frames, speed = 8, isLoop = true, onEnd = null) {
         if (anim === name && isLoop && loop) return;
         anim = name; n = Math.max(1, frames || 1); fps = speed; loop = isLoop; done = onEnd; f = 0; acc = 0;
@@ -862,6 +870,7 @@
         $('[data-skill-name]').textContent = h.name;
         $('[data-skill-perk]').textContent = h.perk;
         spriteEl.setAttribute('aria-label', h.name);
+        hero.setId(h.id);
         hero.play('idle', fr(h.id, 'idle'), 4);
         $$('[data-band]').forEach((band) => {
           band.replaceChildren(...(data ? data.actives.filter((a) => a.band === band.dataset.band).map(card) : []));

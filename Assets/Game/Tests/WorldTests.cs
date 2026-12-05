@@ -144,7 +144,7 @@ namespace WoodsGame.Tests
         }
 
         [UnityTest]
-        public IEnumerator Kill_GivesXp_DropsCoins_AndEnemyWaitsToRespawn()
+        public IEnumerator Kill_GivesXp_LeavesLootableCorpse_AndEnemyWaitsToRespawn()
         {
             yield return LoadWorld();
             var orc = NearbyFrozen(EnemyKind.Orc, Vector2.right * 3f);
@@ -152,9 +152,18 @@ namespace WoodsGame.Tests
             yield return new WaitForSeconds(0.3f);
             Assert.AreEqual(1, GameManager.State.kills);
             Assert.AreEqual(Progression.XpFor(orc), GameManager.State.xp);
-            Assert.IsTrue(All<Pickup>().Any(p => p.kind == PickupKind.Coin && Vector2.Distance(p.transform.position, orc.transform.position) < 3), "coins");
             yield return new WaitForSeconds(1.4f);
             Assert.IsTrue(orc != null && !orc.gameObject.activeSelf, "hidden, not destroyed (it will respawn)");
+            var body = All<Corpse>().FirstOrDefault(c => Vector2.Distance(c.transform.position, orc.transform.position) < 1f);
+            Assert.IsNotNull(body, "the body stays on the ground");
+            Assert.IsTrue(body.loot.Any(l => l.kind == PickupKind.Coin), "coins inside");
+            int coins0 = GameManager.State.coins;
+            body.Interact(Player);
+            Assert.IsTrue(WorldUI.LootOpen, "E opens the loot list");
+            body.TakeAll(Player);
+            Assert.Greater(GameManager.State.coins, coins0, "looted");
+            Assert.AreEqual(0, body.loot.Count);
+            WorldUI.CloseAll();
             orc.Respawn();
             Assert.IsTrue(orc.gameObject.activeSelf && orc.health.hp == orc.maxHP, "respawned");
         }
@@ -560,12 +569,13 @@ namespace WoodsGame.Tests
             var c = go.GetComponent<EnemyController>(); c.spawned = true; c.Setup(EnemyRank.Champion, 3, true); c.enabled = false;
             yield return null;
             Kill(c.health);
-            yield return new WaitForSeconds(0.2f);
-            var drop = All<Pickup>().FirstOrDefault(p => p.kind == PickupKind.Item);
-            Assert.IsNotNull(drop, "equipment dropped");
-            Assert.GreaterOrEqual((int)ItemDB.Get(drop.itemId).rarity, (int)Rarity.Rare, "champion loot is at least rare");
-            Teleport(Player, drop.transform.position);
-            yield return Until(() => GameManager.State.Owns(drop.itemId), 3f, "picked up");
+            yield return Until(() => All<Corpse>().Any(), 4f, "body left");
+            var body = All<Corpse>().First();
+            var drop = body.loot.FirstOrDefault(l => l.kind == PickupKind.Item);
+            Assert.IsNotNull(drop, "equipment in the body");
+            Assert.GreaterOrEqual((int)ItemDB.Get(drop.id).rarity, (int)Rarity.Rare, "champion loot is at least rare");
+            body.Take(drop, Player);
+            Assert.IsTrue(GameManager.State.Owns(drop.id), "looted");
         }
 
         [UnityTest]
