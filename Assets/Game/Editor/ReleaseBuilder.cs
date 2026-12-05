@@ -126,6 +126,7 @@ namespace WoodsGame.EditorTools
                                  "Para que las actualizaciones se instalen encima, configura un keystore antes de publicar.");
             PerfAtlases.Rebuild();
             ApplyIcon();
+            ApplyAndroidIcons();
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }
@@ -158,6 +159,29 @@ namespace WoodsGame.EditorTools
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (tex == null) { Debug.LogWarning($"[Release] No se encontró el icono {IconPath}; el .exe usará el de Unity."); return; }
             PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { tex }, IconKind.Any);
+        }
+
+        /// <summary>The phone icon (2026-12-05, drawn by Tools/AppIcon/android_icon.py): the adaptive icon takes the night
+        /// sky as its background layer and the knight as its foreground (the launcher crops it to a circle, squircle or
+        /// square); the round and legacy icons take the full framed picture.</summary>
+        static void ApplyAndroidIcons()
+        {
+            var bg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Icon/icon_android_bg.png");
+            var fg = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Icon/icon_android_fg.png");
+            var full = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Game/Icon/icon_android.png");
+            if (bg == null || fg == null || full == null) { Debug.LogWarning("[Release] Faltan los iconos de Android en Assets/Game/Icon; el .apk usará el icono general."); return; }
+            var android = UnityEditor.Build.NamedBuildTarget.Android;
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(android))
+            {
+                var icons = PlayerSettings.GetPlatformIcons(android, kind);
+                bool adaptive = kind.ToString().IndexOf("Adaptive", StringComparison.OrdinalIgnoreCase) >= 0;
+                foreach (var icon in icons)
+                {
+                    if (adaptive && icon.maxLayerCount >= 2) icon.SetTextures(bg, fg);
+                    else icon.SetTextures(full);
+                }
+                PlayerSettings.SetPlatformIcons(android, kind, icons);
+            }
         }
 
         /// <summary>Zips the build folder's contents (no top folder), leaving out Unity's do-not-ship folders.</summary>
