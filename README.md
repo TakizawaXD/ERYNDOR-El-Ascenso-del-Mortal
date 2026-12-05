@@ -11,15 +11,17 @@
 </p>
 
 <p align="center">
-  <b>Versión 1.0.2</b> · <a href="https://eryndor-mu.vercel.app">Descargar el juego</a> ·
+  <b>Versión 1.0.6</b> · <a href="https://eryndor-mu.vercel.app">Descargar el juego</a> ·
   <a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases">Releases</a> ·
-  <a href="#novedades-de-la-102">Novedades</a>
+  <a href="#novedades-de-la-106">Novedades</a>
 </p>
 
 ---
 
 ## Índice
 
+- [Novedades de la 1.0.6](#novedades-de-la-106)
+- [De la 1.0.3 a la 1.0.5](#de-la-103-a-la-105)
 - [Novedades tras la 1.0.2](#novedades-tras-la-102)
 - [Novedades de la 1.0.2](#novedades-de-la-102)
 1. [Resumen](#1-resumen)
@@ -48,6 +50,70 @@
 22. [Créditos](#22-créditos)
 
 ---
+
+## Novedades de la 1.0.6
+
+**Los castillos oscuros.** Cambios desde la 1.0.5. Las notas completas, listas para la Release de GitHub, están en
+[Documentation/NOTAS_1.0.6.md](Documentation/NOTAS_1.0.6.md).
+
+**Mundo**
+- **Diez castillos oscuros**, uno por reino:
+  - Más grandes y macabros.
+  - Con atmósfera propia: una viñeta que respira y se vuelve roja cerca del señor del castillo, sonidos lejanos de mazmorra (gotas, cadenas, puertas, susurros, temblores), un fondo sonoro y su propia música.
+  - Código: `Tools/GameGen/castles.py`, `GameBuilder.Castles.cs`, `World/Castle/DungeonAtmosphere.cs`.
+- **Jefes de cueva** (`CaveBoss.cs`): cada una de las ocho cuevas acaba en un jefe con barra, dos fases de furia y refuerzos. Deja botín rico y un cofre.
+- **La Fortaleza de Valgrimm** (`Tools/GameGen/snow_kingdom.py`): ciudad amurallada en la nieve. Las montañas que bloqueaban el paso pasan a ser estanques helados, ventisqueros y cristales.
+- **Agua viva** (`WaterFx.cs` y el shader `WaterGround`) y **huellas** en arena, nieve, barro y ceniza, que salen rojas tras pisar sangre (`Footprints.cs`).
+- **Jabalíes** en el Bosque del Oeste, con arte y sonidos propios.
+
+**Combate**
+- **Rodada de verdad**: las 260 hojas de «Roll» de los héroes se redibujaron como una vuelta completa (`Tools/CharAnim/real_roll.py`).
+- **Sangre**: píxeles que caen y manchan el suelo. Verde en los limos y brasas en las criaturas de fuego.
+- **Tu alma** (`HeroSoul.cs`):
+  - Al caer, lo que llevabas se queda con tu alma y hay que vencerla para recuperarlo.
+  - Es tu propio héroe, con tu clase, pero más rápido y astuto.
+- **El Lich Pestilente** y el **veneno** (`Poison.cs`, `LichFx.cs`): el veneno nunca mata y cualquier curación lo cura.
+- **Nuevos enemigos**: el Lich de la Plaga y el Espectro fuego fatuo.
+- **Un trofeo propio por tipo de enemigo**, con recetas nuevas (piel de lobo → cuero, cuerno de demonio → ceniza).
+
+**En línea**
+- **Invitar a tu mundo** con el código de amigo.
+- **En línea el juego no se pausa**. El menú de pausa, rediseñado, muestra el estado, los logros y el código de amigo.
+
+**Interfaz**
+- **Botón «Donar»** en la pausa (`UI/Donate.cs`): explica por qué donar y abre PayPal. No da ventajas.
+- **Mapa nuevo** (`MapView.cs`, `MapIcons.cs`): de lejos el mapa pintado, de cerca el mundo real, con iconos de píxel.
+- **Teclado del móvil** en los campos de texto (`MobileKeyboard.cs`).
+
+**Rendimiento**
+- **Hasta 120 fps** (`Core/FramePacing.cs`), con la opción **«FPS máx»** (60, 120, 144 o sin límite; 120 por defecto) y vSync cuando la pantalla va justo a esa frecuencia.
+- Los chequeos periódicos se escalan con los fps (`FramePacing.Every`) para no costar el doble.
+- El sueño de las criaturas lejanas se reparte por tiempo y no por fotogramas.
+- **F3** muestra el medidor de fps.
+
+**Android**
+- **Icono propio del APK**, adaptable y completo (`Tools/AppIcon/android_icon.py` → `Assets/Game/Icon/`). `Tools → Release → Compilar Android` lo aplica solo.
+
+**Web**
+- La sección de novedades está al día.
+- El texto de apoyo nombra a los dos creadores.
+
+## De la 1.0.3 a la 1.0.5
+
+- **1.0.3:**
+  - Controles táctiles (joystick, botones y cruceta en menús; F10 los prueba en PC).
+  - Actualizador y compilación preparados para Android.
+  - Jefes con el triple de vida y la sala entera sellada.
+  - Arreglo de tirones del minimapa y del autoguardado.
+  - Botón «Reportar un error», que abre el correo con versión, sistema, héroe y lugar.
+- **1.0.4:**
+  - El actualizador ya no se bloquea.
+  - El botín que cae detrás de una pared vuelve a tu alcance.
+- **1.0.5:**
+  - Cuentas y partidas en la nube (Supabase).
+  - «Mi perfil» en la web.
+  - Cadáveres saqueables con E.
+  - 27 logros en 5 grupos.
 
 ## Novedades tras la 1.0.2
 

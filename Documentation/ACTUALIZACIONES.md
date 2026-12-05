@@ -28,6 +28,30 @@ Sin internet, o si algo falla, el juego sigue normal con la versión que tiene.
 
 A partir de ese momento, todos los jugadores que abran una versión anterior se actualizarán.
 
+## Android
+
+En Android el juego también busca la versión nueva al abrirse, pero **no puede reemplazarse solo**: Android no deja que
+una app se instale a sí misma fuera de Google Play. Si hay una versión nueva:
+
+1. Aparece el aviso «v1.0.5 > v1.0.6 · Descárgala e instálala encima: tus partidas se conservan».
+2. Al aceptar, se abre la descarga del `.apk` de la Release.
+3. El jugador pulsa **Instalar** y la nueva versión queda encima de la vieja, con sus partidas.
+
+Para publicarla:
+
+1. `Tools → Release → Compilar Android (.apk para móviles)`. El compilador:
+   - pone el `bundleVersionCode` a partir de la versión (1.0.6 → 10006, que tiene que crecer siempre);
+   - aplica el icono de `Assets/Game/Icon/` (adaptable y completo);
+   - genera `Builds/ERYNDOR-v1.0.6-Android.apk`.
+2. Sube ese `.apk` a la **misma Release** que el zip de Windows. El nombre tiene que terminar en `-Android.apk`.
+
+**Importante:** firma siempre con el **mismo keystore** (*Project Settings → Player → Android → Publishing Settings*).
+Si una versión se firma con otra clave, por ejemplo la de depuración de otro PC, Android no la deja instalar encima de
+la anterior. El jugador tendría que desinstalar la vieja y perdería las partidas locales; las de la nube se conservan.
+
+Para que las actualizaciones sean automáticas de verdad, habría que publicar en Google Play: una cuenta de desarrollador
+y compilar `.aab` en lugar de `.apk`.
+
 ## Reglas importantes
 
 - La versión del tag tiene que ser **mayor** que la del juego instalado; si es igual o menor, no pasa nada.
