@@ -6,26 +6,26 @@ using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>An open co-op room as the lobby lists it.</summary>
+    /// <summary>An open co-op room as the network side sees it.</summary>
     public class CoopRoom
     {
-        public string id;          // what Join() needs (the room code)
-        public string name;        // "Sala de Takizawa"
+        public string id;          // the room name: the host's friend code
+        public string name;        // "Mundo de Takizawa"
         public string host;
         public int players, max = Coop.MaxPlayers;
-        public string map;         // where the host is ("World", "Hell"...)
+        public string map;
         public bool open = true;
     }
 
-    /// <summary>The network side of co-op, so the lobby screen does not depend on one SDK: the Photon Fusion adapter
-    /// implements this once the SDK and the App ID are in the project (fase 2).</summary>
+    /// <summary>The live connection of co-op (positions, combat), so this screen does not depend on one SDK. The host's
+    /// friend code is the room name: CreateRoom(code) when you open your world, JoinRoom(code) to enter a friend's.</summary>
     public interface ICoopBackend
     {
-        bool Ready { get; }                     // connected to the lobby
-        string Problem { get; }                 // why not (shown to the player), null when fine
+        bool Ready { get; }
+        string Problem { get; }
         void Connect(string playerName, Action<bool, string> done);
         void ListRooms(Action<List<CoopRoom>> done);
-        void CreateRoom(string name, bool isPrivate, Action<bool, string> done);   // done(ok, code or error)
+        void CreateRoom(string name, bool isPrivate, Action<bool, string> done);
         void JoinRoom(string code, Action<bool, string> done);
         void Leave();
     }
@@ -33,31 +33,40 @@ namespace WoodsGame
     public static class Coop
     {
         public const int MaxPlayers = 5;
-        /// <summary>Set by the network adapter at start-up; null while the online part is not installed.</summary>
+        /// <summary>Set by the network adapter at start-up; null while the live connection is not installed.</summary>
         public static ICoopBackend Backend;
         public static bool InRoom;
+        /// <summary>Playing with others (or with your world open to them): the game never stops, not even in the pause
+        /// menu or the inventory, so nobody else is frozen or left waiting.</summary>
+        public static bool Online => InRoom || Account.WorldOpen;
     }
 
-    /// <summary>"Cooperativo" on the title (2026-12-04): the open rooms (up to 5 adventurers each), create one, or join
-    /// a private one with its code. Requires an account (MainMenu asks to sign in first).</summary>
+    /// <summary>"Cooperativo" (redesign 2026-12-05): two tabs.
+    /// · Invitar a tu mundo: your friend code in a big box, open / close your world, copy the code.
+    /// · Unirse a un amigo: type a friend's code, enter their world; your last 3 friends with whether they are playing.
+    /// ← → switch tabs, ↑ ↓ move, Enter acts, Esc goes back. Requires an account (MainMenu asks to sign in first).</summary>
     public class CoopPanel : MonoBehaviour
     {
         static readonly Color Soft = new Color32(0xa9, 0xa3, 0xb8, 0xff), Accent = new Color32(0xd9, 0xa8, 0xff, 0xff),
-                              Gold = new Color32(0xff, 0xc8, 0x5a, 0xff), Good = new Color32(0x8b, 0xe0, 0x8f, 0xff), Bad = new Color32(0xff, 0x8a, 0x97, 0xff);
-        const float W = 256, H = 156;
-        const int ListRows = 5;
+                              Gold = new Color32(0xff, 0xc8, 0x5a, 0xff), Good = new Color32(0x8b, 0xe0, 0x8f, 0xff), Bad = new Color32(0xff, 0x8a, 0x97, 0xff),
+                              Ink = new Color32(0x04, 0x03, 0x1f, 0xff), Dim = new Color(0.66f, 0.64f, 0.72f, 0.45f);
+        const float W = 296, H = 174;
 
-        class Row { public RectTransform rt; public Text label; public Action act; public bool enabled = true; }
+        class Row { public RectTransform rt; public Text label; public Action act; public bool enabled = true, field; public Color idle = Soft; }
 
-        RectTransform _box;
-        Text _who, _status;
-        readonly Text[] _roomText = new Text[ListRows];
+        /// <summary>Starts (or continues) your game after opening your world: set by the main menu.</summary>
+        public Action onPlay;
+
+        RectTransform _box, _page;
+        Text _who, _status, _tabInvite, _tabJoin;
+        Image _lineInvite, _lineJoin;
         readonly List<Row> _rows = new List<Row>();
-        List<CoopRoom> _rooms = new List<CoopRoom>();
-        int _index;
-        float _openedAt, _nextRefresh;
-        bool _typingCode, _working;
+        int _index, _tab;
+        float _openedAt, _blink;
+        bool _working;
         string _code = "";
+        Text _codeText, _worldText;
+        readonly Dictionary<string, Account.FriendWorld> _recentState = new Dictionary<string, Account.FriendWorld>();
 
         public static CoopPanel Create(RectTransform root)
         {
@@ -69,73 +78,51 @@ namespace WoodsGame
             var bg = UIRoot.Img(box, GameAssets.I ? GameAssets.I.panel : null, true); bg.rectTransform.sizeDelta = new Vector2(W, H);
             if (!GameAssets.I || !GameAssets.I.panel) bg.color = new Color(0.08f, 0.05f, 0.14f, 0.97f);
             UIRoot.Label(box, "Cooperativo", new Vector2(0.5f, 1), new Vector2(0, -7), TextAnchor.UpperCenter, Accent);
-            p._who = UIRoot.Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -19), TextAnchor.UpperCenter, Soft);
+            p._who = UIRoot.Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -18), TextAnchor.UpperCenter, Soft);
 
-            // the room list: five rows, each one clickable to join
-            var list = UIRoot.Rect(box, "Rooms", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -32), new Vector2(W - 24, ListRows * 12 + 4));
-            list.pivot = new Vector2(0.5f, 1);
-            var lb = list.gameObject.AddComponent<Image>(); lb.color = new Color32(0x04, 0x03, 0x1f, 0xff);
-            for (int i = 0; i < ListRows; i++)
-            {
-                int k = i;
-                var rr = UIRoot.Rect(list, "Room" + i, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -2 - i * 12), new Vector2(W - 28, 12));
-                rr.pivot = new Vector2(0.5f, 1);
-                var t = UIRoot.Label(rr, "", new Vector2(0, 0.5f), new Vector2(4, -1), TextAnchor.MiddleLeft, Soft);
-                t.rectTransform.sizeDelta = new Vector2(W - 36, 12);
-                p._roomText[i] = t;
-                p.AddRow(rr, t, () => p.JoinListed(k));
-            }
-            float y = -32 - ListRows * 12 - 9;
-            p.AddButton("Crear sala", ref y, () => p.Create(false));
-            p.AddButton("Crear sala privada (con código)", ref y, () => p.Create(true));
-            p.AddButton("Unirse con código", ref y, p.StartCode);
-            p.AddButton("Volver", ref y, p.Close);
-            p._status = UIRoot.Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 6), TextAnchor.LowerCenter, Soft);
-            p._status.rectTransform.sizeDelta = new Vector2(W - 16, 12);
+            // the two tabs, each with a line under it when selected (clickable too)
+            p._tabInvite = p.Tab(box, "Invitar a tu mundo", -W / 4, 0, out p._lineInvite);
+            p._tabJoin = p.Tab(box, "Unirse a un amigo", W / 4, 1, out p._lineJoin);
+            var rule = UIRoot.Img(box, null, false); rule.color = new Color(1f, 1f, 1f, 0.08f);
+            var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -42); rr.sizeDelta = new Vector2(W - 24, 1);
+
+            p._page = UIRoot.Rect(box, "Page", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            p._status = UIRoot.Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 7), TextAnchor.LowerCenter, Soft);
+            p._status.rectTransform.sizeDelta = new Vector2(W - 20, 12);
+            p._status.horizontalOverflow = HorizontalWrapMode.Wrap;
             dim.gameObject.SetActive(false);
+            Account.Changed += p.OnAccountChanged;
             return p;
         }
 
-        void AddButton(string text, ref float y, Action act)
-        {
-            var rt = UIRoot.Rect(_box, text, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(W - 24, 11));
-            var t = UIRoot.Label(rt, text, new Vector2(0.5f, 0.5f), new Vector2(0, -1), TextAnchor.MiddleCenter, Soft);
-            AddRow(rt, t, act);
-            y -= 11;
-        }
+        void OnDestroy() { Account.Changed -= OnAccountChanged; }
+        void OnAccountChanged() { if (gameObject.activeInHierarchy && _tab == 0) PaintWorld(); }
 
-        void AddRow(RectTransform rt, Text t, Action act)
+        Text Tab(RectTransform box, string text, float x, int tab, out Image line)
         {
-            var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0); hit.raycastTarget = true;
-            var row = new Row { rt = rt, label = t, act = act };
+            var rt = UIRoot.Rect(box, "Tab" + tab, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -30), new Vector2(W / 2 - 16, 13));
+            var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0);
+            var t = UIRoot.Label(rt, text, new Vector2(0.5f, 0.5f), new Vector2(0, 0), TextAnchor.MiddleCenter, Soft);
+            line = UIRoot.Img(rt, null, false);
+            var lr = line.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0); lr.anchoredPosition = new Vector2(0, -5); lr.sizeDelta = new Vector2(W / 2 - 30, 2);
             var trig = rt.gameObject.AddComponent<EventTrigger>();
-            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            enter.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled && i != _index) { _index = i; Paint(); Sfx.Play("select", 0.4f); } });
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled) { _index = i; Paint(); Activate(); } });
-            trig.triggers.Add(enter); trig.triggers.Add(click);
-            _rows.Add(row);
+            click.callback.AddListener(_ => { if (!_working && _tab != tab) { Sfx.Play("select", 0.5f); ShowTab(tab); } });
+            trig.triggers.Add(click);
+            return t;
         }
 
+        // ---------------------------------------------------------------- open / close
         public void Open()
         {
             transform.SetAsLastSibling();
             MenuList.Overlay = gameObject;
             gameObject.SetActive(true);
             _openedAt = Time.unscaledTime;
-            _typingCode = false; _code = "";
-            _who.text = $"Jugando como {Account.DisplayName} · hasta {Coop.MaxPlayers} aventureros por sala";
-            _rooms.Clear();
-            var b = Coop.Backend;
-            if (b == null) { SetStatus("El servidor de salas aún no está conectado a esta versión.", Gold); Refill(); return; }
-            if (!b.Ready)
-            {
-                SetStatus("Conectando con el servidor de salas…", Soft);
-                _working = true;
-                b.Connect(Account.DisplayName, (ok, msg) => { _working = false; if (!ok) SetStatus(msg, Bad); else Refresh(); });
-            }
-            else Refresh();
-            Refill();
+            _who.text = $"Jugando como {Account.DisplayName} · hasta {Coop.MaxPlayers} aventureros por mundo";
+            _code = "";
+            ShowTab(0);
+            Account.LoadFriendCode(c => { if (this && gameObject.activeInHierarchy && _tab == 0) PaintWorld(); });
         }
 
         public void Close()
@@ -144,48 +131,204 @@ namespace WoodsGame
             if (MenuList.Overlay == gameObject) MenuList.Overlay = null;
         }
 
-        void Refresh()
+        void ShowTab(int tab)
         {
-            var b = Coop.Backend;
-            if (b == null || !b.Ready) return;
-            _nextRefresh = Time.unscaledTime + 4f;
-            b.ListRooms(list => { _rooms = list ?? new List<CoopRoom>(); Refill(); SetStatus(_rooms.Count == 0 ? "No hay salas abiertas: ¡crea la primera!" : $"{_rooms.Count} sala(s) abiertas", Soft); });
-        }
-
-        void Refill()
-        {
-            bool online = Coop.Backend != null && Coop.Backend.Ready;
-            for (int i = 0; i < ListRows; i++)
-            {
-                var r = i < _rooms.Count ? _rooms[i] : null;
-                _roomText[i].text = r != null ? $"{Trim(r.name, 22)}   {r.players}/{r.max}" + (r.players >= r.max ? "  llena" : "")
-                                              : (i == 0 && !online ? "Sin conexión con las salas" : "");
-                _rows[i].enabled = r != null && r.players < r.max;
-            }
-            for (int i = ListRows; i < _rows.Count - 1; i++) _rows[i].enabled = online;   // create / join need the server
-            _rows[_rows.Count - 1].enabled = true;                                         // Volver
-            if (!_rows[_index].enabled) _index = FirstEnabled();
+            _tab = tab;
+            foreach (Transform c in _page) Destroy(c.gameObject);
+            _rows.Clear();
+            _codeText = _worldText = null;
+            _tabInvite.color = tab == 0 ? Gold : Soft; _lineInvite.color = tab == 0 ? Gold : Color.clear;
+            _tabJoin.color = tab == 1 ? Gold : Soft; _lineJoin.color = tab == 1 ? Gold : Color.clear;
+            SetStatus("", Soft);
+            if (tab == 0) BuildInvite(); else BuildJoin();
+            _index = FirstEnabled();
             Paint();
         }
 
-        static string Trim(string s, int n) => string.IsNullOrEmpty(s) ? "Sala" : s.Length <= n ? s : s.Substring(0, n - 1) + "…";
+        // ---------------------------------------------------------------- tab 1: invitar a tu mundo
+        void BuildInvite()
+        {
+            Line("Tu código de amigo", -50, Soft);
+            var card = CodeBox(-62, 128, 22, Gold);
+            _codeText = UIRoot.Label(card, "", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, Gold);
+            _worldText = Line("", -90, Soft);
+            Line("Tus amigos lo escriben en «Unirse a un amigo».", -101, Dim);
+            float y = -116;
+            Button(Account.WorldOpen ? "Cerrar mi mundo" : "Abrir mi mundo y jugar", ref y, ToggleWorld);
+            Button("Copiar código", ref y, CopyCode);
+            Button("Volver", ref y, Close);
+            PaintWorld();
+        }
 
-        int FirstEnabled() { for (int i = 0; i < _rows.Count; i++) if (_rows[i].enabled) return i; return _rows.Count - 1; }
+        void PaintWorld()
+        {
+            if (_codeText == null) return;
+            string c = Account.FriendCode;
+            _codeText.text = string.IsNullOrEmpty(c) ? "· · · ·" : string.Join(" ", c.ToCharArray());   // spaced: easy to read aloud
+            _worldText.text = Account.WorldOpen ? $"Tu mundo está abierto · {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers} aventureros" : "Tu mundo está cerrado";
+            _worldText.color = Account.WorldOpen ? Good : Soft;
+            if (_rows.Count > 0) _rows[0].label.text = Account.WorldOpen ? "Cerrar mi mundo" : "Abrir mi mundo y jugar";
+            if (string.IsNullOrEmpty(c) && string.IsNullOrEmpty(_status.text) && !string.IsNullOrEmpty(Account.Status)) SetStatus(Account.Status, Bad);
+        }
+
+        void ToggleWorld()
+        {
+            if (string.IsNullOrEmpty(Account.FriendCode)) { SetStatus("Aún no tienes código: comprueba tu conexión.", Bad); return; }
+            bool open = !Account.WorldOpen;
+            _working = true; SetStatus(open ? "Abriendo tu mundo…" : "Cerrando tu mundo…", Soft);
+            Account.SetWorldOpen(open, (ok, err) =>
+            {
+                _working = false;
+                if (!this || !gameObject.activeInHierarchy) return;
+                PaintWorld();
+                if (!ok) { SetStatus(err, Bad); return; }
+                if (!open) { SetStatus("Tu mundo está cerrado: nadie más puede entrar.", Soft); return; }
+                var b = Coop.Backend;
+                if (b != null && b.Ready) b.CreateRoom(Account.FriendCode, true, (k, m) => { });
+                SetStatus("¡Mundo abierto! Entrando en tu partida…", Good);
+                if (onPlay != null) { Close(); onPlay(); }
+            });
+        }
+
+        void CopyCode()
+        {
+            if (string.IsNullOrEmpty(Account.FriendCode)) { SetStatus("Aún no tienes código: comprueba tu conexión.", Bad); return; }
+            GUIUtility.systemCopyBuffer = Account.FriendCode;
+            SetStatus($"Copiado: {Account.FriendCode}. Pégaselo a tus amigos.", Good);
+        }
+
+        // ---------------------------------------------------------------- tab 2: unirse a un amigo
+        void BuildJoin()
+        {
+            Line("Código de tu amigo", -50, Soft);
+            var field = CodeBox(-62, 128, 18, Accent);
+            var t = UIRoot.Label(field, "", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, UIRoot.Cream);
+            var fr = new Row { rt = field, label = t, field = true, idle = UIRoot.Cream };
+            Hook(field.gameObject, fr);
+            float y = -84;
+            Button("Entrar en su mundo", ref y, () => Join(_code));
+            var recent = Account.RecentFriends();
+            Line(recent.Count > 0 ? "Amigos recientes" : "Aquí aparecerán los amigos con los que juegues.", -97, Dim);
+            y = -108;
+            foreach (var r in recent)
+            {
+                var k = r;
+                Button(RecentText(k), ref y, () => Join(k.code), TextAnchor.MiddleLeft);
+                Refresh(k);
+            }
+            y = Mathf.Min(y, -141);
+            Button("Volver", ref y, Close);
+            PaintField();
+        }
+
+        string RecentText(Account.Recent r)
+        {
+            string state = !_recentState.TryGetValue(r.code, out var w) ? "…" : w == null ? "" : w.online ? $"jugando {w.players}/{w.max_players}" : "mundo cerrado";
+            return $"{Trim(r.name, 14)}  {r.code}" + (state.Length > 0 ? "   " + state : "");
+        }
+
+        void Refresh(Account.Recent r)
+        {
+            Account.FindWorld(r.code, (w, err) =>
+            {
+                _recentState[r.code] = w;
+                if (!this || !gameObject.activeInHierarchy || _tab != 1) return;
+                foreach (var row in _rows) if (row.act != null && row.label.text.Contains(r.code)) { row.label.text = RecentText(r); row.idle = w != null && w.online ? Good : Soft; }
+                Paint();
+            });
+        }
+
+        void PaintField()
+        {
+            var f = _rows.Find(r => r.field);
+            if (f == null) return;
+            bool on = _rows.IndexOf(f) == _index;
+            string shown = _code.Length > 4 ? _code.Substring(0, 4) + "-" + _code.Substring(4) : _code;
+            f.label.text = shown.Length == 0 && !on ? "K 7 Q X - 2 9" : string.Join(" ", shown.ToCharArray()) + (on && (_blink % 1f) < 0.5f ? " _" : "");
+            f.label.color = shown.Length == 0 && !on ? Dim : UIRoot.Cream;
+        }
+
+        void Join(string code)
+        {
+            code = (code ?? "").Replace("-", "");
+            if (code.Length != 6) { SetStatus("Escribe las 6 letras y números del código de tu amigo.", Bad); return; }
+            _working = true; SetStatus("Buscando el mundo de tu amigo…", Soft);
+            Account.FindWorld(code, (w, err) =>
+            {
+                _working = false;
+                if (!this || !gameObject.activeInHierarchy) return;
+                if (w == null) { SetStatus(err, Bad); return; }
+                if (!w.online) { SetStatus($"{w.host_name} tiene su mundo cerrado. Pídele que lo abra.", Gold); return; }
+                if (w.players >= w.max_players) { SetStatus($"El mundo de {w.host_name} está lleno ({w.players}/{w.max_players}).", Gold); return; }
+                var b = Coop.Backend;
+                if (b == null) { SetStatus($"Mundo de {w.host_name} encontrado ({w.players}/{w.max_players}). La conexión en vivo llega pronto.", Gold); return; }
+                _working = true; SetStatus($"Entrando en el mundo de {w.host_name}…", Soft);
+                b.JoinRoom(Account.Pretty(code), (ok, msg) => { _working = false; SetStatus(ok ? "¡Dentro! Cargando el mundo de tu amigo…" : msg, ok ? Good : Bad); });
+            });
+        }
+
+        // ---------------------------------------------------------------- building blocks
+        Text Line(string text, float y, Color c)
+        {
+            var t = UIRoot.Label(_page, text, new Vector2(0.5f, 1), new Vector2(0, y), TextAnchor.UpperCenter, c);
+            t.rectTransform.sizeDelta = new Vector2(W - 24, 12);
+            return t;
+        }
+
+        RectTransform CodeBox(float y, float w, float h, Color frame)
+        {
+            var outer = UIRoot.Rect(_page, "CodeBox", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(w, h));
+            outer.pivot = new Vector2(0.5f, 1);
+            var o = outer.gameObject.AddComponent<Image>(); o.color = frame;
+            var inner = UIRoot.Rect(outer, "Inner", Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-2, -2));
+            inner.gameObject.AddComponent<Image>().color = Ink;
+            return outer;
+        }
+
+        void Button(string text, ref float y, Action act, TextAnchor align = TextAnchor.MiddleCenter)
+        {
+            var rt = UIRoot.Rect(_page, text, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(W - 40, 11));
+            var t = UIRoot.Label(rt, text, align == TextAnchor.MiddleLeft ? new Vector2(0, 0.5f) : new Vector2(0.5f, 0.5f), new Vector2(align == TextAnchor.MiddleLeft ? 6 : 0, 0), align, Soft);
+            t.rectTransform.sizeDelta = new Vector2(W - 48, 12);
+            var row = new Row { rt = rt, label = t, act = act };
+            Hook(rt.gameObject, row);
+            y -= 11;
+        }
+
+        void Hook(GameObject go, Row row)
+        {
+            var hit = go.GetComponent<Image>(); if (hit == null) hit = go.AddComponent<Image>();
+            if (!row.field) hit.color = new Color(1, 1, 1, 0);
+            hit.raycastTarget = true;
+            var trig = go.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled && i != _index) { _index = i; Paint(); Sfx.Play("select", 0.4f); } });
+            var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled) { _index = i; Paint(); if (!row.field) Activate(); } });
+            trig.triggers.Add(enter); trig.triggers.Add(click);
+            _rows.Add(row);
+        }
+
+        static string Trim(string s, int n) => string.IsNullOrEmpty(s) ? "Amigo" : s.Length <= n ? s : s.Substring(0, n - 1) + "…";
+
+        int FirstEnabled() { for (int i = 0; i < _rows.Count; i++) if (_rows[i].enabled) return i; return 0; }
 
         void Paint()
         {
             for (int i = 0; i < _rows.Count; i++)
             {
                 var r = _rows[i];
-                bool room = i < ListRows;
-                r.label.color = !r.enabled ? (room ? Soft : new Color(Soft.r, Soft.g, Soft.b, 0.45f)) : i == _index ? Gold : room ? UIRoot.Cream : Soft;
+                if (r.field) { r.rt.GetComponent<Image>().color = i == _index ? Gold : Accent; continue; }
+                r.label.color = !r.enabled ? Dim : i == _index ? Gold : r.idle;
             }
+            PaintField();
         }
 
         void SetStatus(string s, Color c) { _status.text = s ?? ""; _status.color = c; }
 
         void Move(int d)
         {
+            if (_rows.Count == 0) return;
             int i = _index;
             for (int n = 0; n < _rows.Count; n++) { i = (i + d + _rows.Count) % _rows.Count; if (_rows[i].enabled) break; }
             _index = i; Paint(); Sfx.Play("select", 0.45f);
@@ -193,57 +336,55 @@ namespace WoodsGame
 
         void Activate()
         {
-            if (_working) return;
+            if (_working || _rows.Count == 0) return;
             var r = _rows[_index];
+            if (r.field) { Join(_code); return; }
             if (!r.enabled) { Sfx.Play("error", 0.5f); return; }
             Sfx.Play("confirm", 0.6f);
             r.act?.Invoke();
         }
 
-        void JoinListed(int i) { if (i < _rooms.Count) Join(_rooms[i].id); }
-
-        void Create(bool isPrivate)
-        {
-            var b = Coop.Backend; if (b == null || !b.Ready) return;
-            _working = true; SetStatus("Creando la sala…", Soft);
-            b.CreateRoom($"Sala de {Account.DisplayName}", isPrivate, (ok, msg) =>
-            {
-                _working = false;
-                if (!ok) { SetStatus(msg, Bad); return; }
-                SetStatus(isPrivate ? $"Sala creada. Código para tus amigos: {msg}" : "Sala creada. Esperando aventureros…", Good);
-            });
-        }
-
-        void StartCode() { _typingCode = true; _code = ""; SetStatus("Escribe el código de la sala y pulsa Enter (Esc cancela): _", Gold); }
-
-        void Join(string code)
-        {
-            var b = Coop.Backend; if (b == null || !b.Ready || string.IsNullOrEmpty(code)) return;
-            _working = true; SetStatus("Entrando en la sala…", Soft);
-            b.JoinRoom(code, (ok, msg) => { _working = false; SetStatus(ok ? "¡Dentro! Cargando el mundo del anfitrión…" : msg, ok ? Good : Bad); });
-        }
-
         void Update()
         {
             if (MenuList.Overlay != gameObject || Time.unscaledTime - _openedAt < 0.15f) return;
-            if (_typingCode)
-            {
-                if (Input.GetKeyDown(KeyCode.Escape)) { _typingCode = false; SetStatus("", Soft); return; }
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) { _typingCode = false; Join(_code.Trim().ToUpperInvariant()); return; }
-                foreach (char ch in Input.inputString)
-                {
-                    if (ch == '\b') { if (_code.Length > 0) _code = _code.Substring(0, _code.Length - 1); }
-                    else if (char.IsLetterOrDigit(ch) && _code.Length < 8) _code += char.ToUpperInvariant(ch);
-                }
-                SetStatus($"Código de la sala: {_code}_", Gold);
-                return;
-            }
-            if (Coop.Backend != null && Coop.Backend.Ready && Time.unscaledTime > _nextRefresh && !_working) Refresh();
+            _blink += Time.unscaledDeltaTime;
             if (_working) return;
             if (Input.GetKeyDown(KeyCode.Escape)) { Sfx.Play("select", 0.5f); Close(); return; }
-            if (GameInput.Up) Move(-1);
+            var cur = _rows.Count > 0 ? _rows[_index] : null;
+            if (cur != null && cur.field)
+            {
+                // typing the friend's code: letters and numbers only, the dash is put by itself; AltGr is typing too
+                bool altGr = Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr) || Input.GetKey(KeyCode.LeftAlt);
+                bool ctrl = !altGr && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl));
+                if (ctrl && Input.GetKeyDown(KeyCode.V)) AddCode(GUIUtility.systemCopyBuffer);
+                else if (!ctrl)
+                    foreach (char ch in Input.inputString)
+                    {
+                        if (ch == '\b') { if (_code.Length > 0) _code = _code.Substring(0, _code.Length - 1); }
+                        else if (ch == '\n' || ch == '\r') { Activate(); return; }
+                        else AddCode(ch.ToString());
+                    }
+                if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.Tab)) Move(1);
+                else if (Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
+                else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)) { Sfx.Play("select", 0.5f); ShowTab(1 - _tab); }
+                PaintField();
+                return;
+            }
+            if (GameInput.Left || GameInput.Right) { Sfx.Play("select", 0.5f); ShowTab(1 - _tab); }
+            else if (GameInput.Up) Move(-1);
             else if (GameInput.Down) Move(1);
             else if (GameInput.Confirm) Activate();
+        }
+
+        void AddCode(string s)
+        {
+            foreach (char ch in s ?? "")
+            {
+                if (_code.Length >= 6) break;
+                char u = char.ToUpperInvariant(ch);
+                if ((u >= 'A' && u <= 'Z') || (u >= '0' && u <= '9')) _code += u;
+            }
+            _blink = 0f;
         }
     }
 }

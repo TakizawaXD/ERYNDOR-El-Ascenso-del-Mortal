@@ -11,7 +11,7 @@ namespace WoodsGame
     /// stay signed in between sessions (refresh token in PlayerPrefs), and keep the three save slots in the cloud
     /// (Supabase table cloud_saves). Accounts are created on the web (eryndor-mu.vercel.app/cuenta), never in the game.
     /// Everything is asynchronous and optional: without an account or without internet the game plays as always.</summary>
-    public static class Account
+    public static partial class Account
     {
         // Public by design (a Supabase "publishable" key): the table rules (RLS) are what keep each player's data private.
         public const string Url = "https://upanuojuzcwpgtrnawrf.supabase.co";
@@ -128,8 +128,14 @@ namespace WoodsGame
 
         public static void SignOut()
         {
-            if (!string.IsNullOrEmpty(_access)) { string tok = _access; Run(Send("POST", "/auth/v1/logout", "{}", true, (c, t) => { }, tok)); }
+            if (!string.IsNullOrEmpty(_access))
+            {
+                string tok = _access;
+                if (WorldOpen) Run(Send("PATCH", "/rest/v1/worlds?host_id=eq." + UnityWebRequest.EscapeURL(UserId), "{\"open\":false}", true, (c, t) => { }, tok));   // close your world first
+                Run(Send("POST", "/auth/v1/logout", "{}", true, (c, t) => { }, tok));
+            }
             _access = _refresh = ""; Email = Username = UserId = ""; _accessUntil = 0; Status = "";
+            WorldOpen = false; FriendCode = ""; PlayerPrefs.DeleteKey(PFriend);
             PlayerPrefs.DeleteKey(PRefresh); PlayerPrefs.DeleteKey(PEmail); PlayerPrefs.DeleteKey(PUser); PlayerPrefs.DeleteKey(PUid);
             PlayerPrefs.Save();
             Raise();

@@ -182,6 +182,10 @@
       if (p && p[0] && p[0].username) name = p[0].username;
     } catch { /* se queda el del registro */ }
     $('[data-username]').textContent = name;
+    try {
+      const code = await call('/rest/v1/rpc/my_friend_code', { method: 'POST', body: {}, token: s.access });
+      if (code) $('[data-friend]').textContent = code;
+    } catch { /* aún sin códigos de amigo en el servidor */ }
     document.title = `${name} · ERYNDOR`;
 
     try {

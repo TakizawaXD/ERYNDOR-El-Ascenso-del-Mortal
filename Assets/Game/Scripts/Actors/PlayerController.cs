@@ -792,6 +792,7 @@ namespace WoodsGame
         protected override void OnDamaged(DamageInfo d)
         {
             base.OnDamaged(d);
+            Blood.Hit(Body, transform.position, d, Blood.Red, health.maxHP, health.IsDead);
             _lastHurt = Time.time;
             UIRoot.Popup(Body + Vector2.up * 0.5f, "-" + d.amount, UIRoot.Red);
             _attacking = false; _rollVel = Vector2.zero;

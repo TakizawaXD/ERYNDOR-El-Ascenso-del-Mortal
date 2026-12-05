@@ -20,6 +20,13 @@ namespace WoodsGame
         public bool friendly;
         [UnityEngine.Tooltip("shy cats never let you near: they hiss and run when you come close")]
         public bool shy;
+        [UnityEngine.Tooltip("wild boars: they don't run, they charge (when hit or when you come too close)")]
+        public bool aggressive;
+        public int chargeDamage = 3;
+        public float chargeSpeed = 6f;
+        [UnityEngine.Tooltip("an extra drop with a chance (the boar's tusk)")]
+        public string bonusDrop = "";
+        [Range(0, 1)] public float bonusChance;
         public Sprite[] pet;                 // being stroked (sits, eyes shut)
         public Sprite heart;                 // little hearts while purring
         public bool Petting => _petting;
@@ -48,7 +55,7 @@ namespace WoodsGame
         }
 
         /// <summary>CreatureSleep may switch it off when it is far, alone and calm.</summary>
-        public bool CanSleep => !_hp.IsDead && !_petting && !Following;
+        public bool CanSleep => !_hp.IsDead && !_petting && !Following && !Angry;
         public void Freeze() { _vel = Vector2.zero; if (_rb.simulated) { _rb.linearVelocity = Vector2.zero; _rb.simulated = false; } }
 
         float _nextCall;
@@ -68,6 +75,7 @@ namespace WoodsGame
                 _nextCall = Time.time + Random.Range(species == "chicken" ? 5f : 9f, species == "chicken" ? 12f : 22f);
             }
             // a running knight (or a chicken's nerves) makes it bolt
+            if (aggressive) { Boar(p, dPlayer); Animate(); return; }
             if (!friendly && p && dPlayer < (species == "chicken" ? 2.2f : 1.6f) && GameInput.Run && GameInput.Move.sqrMagnitude > 0.1f) Startle(p.transform.position);
             if (_petting) { _vel = Vector2.zero; return; }
             // shy cats keep their distance whatever you do
@@ -170,6 +178,92 @@ namespace WoodsGame
             go.AddComponent<FloatAway>();
         }
 
+        // ------------------------------------------------------------------ wild boar
+        // Calm, it grazes like any animal. Hit it, or walk right up to it, and it gets angry: it snorts, paws the ground
+        // for a moment (your chance to step aside or raise your shield) and charges in a straight line. Every hit while
+        // charging is a heavy blow that can be blocked or parried. It calms down if you run far enough away.
+        enum BoarState { Calm, Windup, Charge, Recover }
+        BoarState _boar;
+        float _angryUntil, _stateUntil, _nextNotice;
+        Vector2 _chargeDir;
+        bool _chargeHit;
+        bool Angry => Time.time < _angryUntil;
+
+        void Boar(PlayerController p, float dPlayer)
+        {
+            var ph = p ? p.GetComponent<Health>() : null;
+            if (ph == null || ph.IsDead) { _angryUntil = 0; _boar = BoarState.Calm; }
+            // too close for its liking: a warning snort, then it gets angry
+            if (!Angry && p && dPlayer < 1.8f && Time.time > _nextNotice)
+            {
+                _nextNotice = Time.time + 6f;
+                Anger(1.2f);
+            }
+            if (Angry && (dPlayer > 11f || Vector2.Distance(transform.position, _home) > 14f)) { _angryUntil = 0; _boar = BoarState.Calm; }
+            switch (_boar)
+            {
+                case BoarState.Windup:
+                    _vel = Vector2.zero;
+                    _sr.flipX = p && p.transform.position.x > transform.position.x;
+                    if (Time.time >= _stateUntil && p)
+                    {
+                        _chargeDir = ((Vector2)p.transform.position - (Vector2)transform.position).normalized;
+                        _boar = BoarState.Charge; _stateUntil = Time.time + 0.75f; _chargeHit = false;
+                        Sfx.PlayAt("boar_charge", transform.position, 0.85f);              // the squealing charge
+                    }
+                    return;
+                case BoarState.Charge:
+                    _vel = _chargeDir * chargeSpeed;
+                    if (!_chargeHit && p && Vector2.Distance((Vector2)p.transform.position, transform.position) < 0.7f)
+                    {
+                        _chargeHit = true;
+                        ph.Damage(new DamageInfo
+                        {
+                            amount = chargeDamage, direction = _chargeDir, knockback = 7f, source = Team.Neutral,
+                            heavy = true, attacker = transform,
+                        });
+                        _stateUntil = Mathf.Min(_stateUntil, Time.time + 0.15f);         // stops short after the hit
+                    }
+                    if (Time.time >= _stateUntil) { _boar = BoarState.Recover; _stateUntil = Time.time + Random.Range(1.1f, 1.7f); }
+                    return;
+                case BoarState.Recover:
+                    _vel = Vector2.MoveTowards(_vel, Vector2.zero, 12f * Time.deltaTime);   // skids to a halt, catches its breath
+                    if (Time.time >= _stateUntil) _boar = BoarState.Calm;
+                    return;
+            }
+            if (Angry && p)
+            {
+                // trots towards you and, close enough, gets ready to charge again
+                Vector2 to = (Vector2)p.transform.position - (Vector2)transform.position;
+                if (to.magnitude < 4.5f) { Windup(0.55f); return; }
+                _vel = to.normalized * walkSpeed * 2f;
+                return;
+            }
+            // calm: graze and stroll like the others
+            if (Time.time >= _nextThink)
+            {
+                _nextThink = Time.time + Random.Range(2f, 5f);
+                _target = Random.value < 0.5f ? (Vector2)transform.position : _home + Random.insideUnitCircle * roam;
+            }
+            Vector2 tt = _target - (Vector2)transform.position;
+            _vel = tt.magnitude > 0.15f ? tt.normalized * walkSpeed : Vector2.zero;
+        }
+
+        void Anger(float windup)
+        {
+            bool was = Angry;
+            _angryUntil = Time.time + 12f;
+            if (_boar == BoarState.Calm) Windup(windup);
+            if (!was) UIRoot.Popup((Vector2)transform.position + Vector2.up * 0.9f, "¡Grrr!", new Color(1f, 0.55f, 0.4f));
+        }
+
+        void Windup(float t)
+        {
+            _boar = BoarState.Windup; _stateUntil = Time.time + t; _vel = Vector2.zero;
+            Sfx.PlayAt("boar_snort", transform.position, 0.8f);                  // the warning snort
+            Fx.Spawn(FxKind.Dust, (Vector2)transform.position + new Vector2(_sr.flipX ? -0.3f : 0.3f, 0.05f));      // pawing the ground
+        }
+
         void Startle(Vector2 from)
         {
             if (Time.time < _fleeUntil) return;
@@ -179,6 +273,8 @@ namespace WoodsGame
 
         void OnHit(DamageInfo d)
         {
+            if (!friendly) Blood.Hit((Vector2)transform.position + Vector2.up * 0.35f, transform.position, d, Blood.Red, _hp.maxHP, _hp.IsDead);
+            if (aggressive) { StartCoroutine(Flash()); if (!_hp.IsDead && _boar != BoarState.Charge) Anger(0.45f); return; }
             var p = PlayerController.Current;
             Startle(p ? (Vector2)p.transform.position : (Vector2)transform.position);
             _fleeUntil = Time.time + 2.5f;
@@ -198,6 +294,7 @@ namespace WoodsGame
             foreach (var c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
             for (int i = 0; i < dropCount; i++)
                 foreach (var id in drops) Pickup.DropMat(id, transform.position);
+            if (!string.IsNullOrEmpty(bonusDrop) && Random.value < bonusChance) Pickup.DropMat(bonusDrop, transform.position);
             Fx.Spawn(FxKind.Poof, (Vector2)transform.position + Vector2.up * 0.4f);
             Destroy(gameObject, 0.05f);
         }

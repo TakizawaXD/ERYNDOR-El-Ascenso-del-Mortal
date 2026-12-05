@@ -112,7 +112,7 @@ namespace WoodsGame
             if (name.StartsWith("swing") || name.StartsWith("heavy_swing") || name.StartsWith("hit") || name.StartsWith("vox_") || name.StartsWith("enemy_"))
                 return new Vector2(0.07f, 0.12f);
             if (name == "select" || name == "confirm" || name == "cancel" || name.StartsWith("menu_") || name == "error" || name == "page") return new Vector2(0.01f, 0f);
-            if (name.StartsWith("cat_") || name == "chicken" || name == "pig" || name == "cow" || name == "sheep") return new Vector2(0.09f, 0.1f);
+            if (name.StartsWith("cat_") || name == "chicken" || name == "pig" || name == "cow" || name == "sheep" || name.StartsWith("boar")) return new Vector2(0.09f, 0.1f);
             if (name == "coin" || name == "gather" || name == "anvil" || name == "block" || name == "parry") return new Vector2(0.05f, 0.08f);
             return new Vector2(0.03f, 0.06f);
         }

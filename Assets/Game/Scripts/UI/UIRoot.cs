@@ -93,34 +93,55 @@ namespace WoodsGame
             HideAll();
         }
 
-        // ---------------------------------------------------------------- pause (2026-11-30 redesign)
-        Text _pauseWho, _pauseWhere;
+        // ---------------------------------------------------------------- pause (redesign 2026-12-05)
+        Text _pauseTitle, _pauseWho, _pauseWhere, _pauseState, _pauseStateSub, _pauseAch, _pauseCode;
+        Image _pauseDot;
 
-        /// <summary>An opaque card: who you are and where (name, class, level, day, hour, region), the options, and real
-        /// volume bars beside Música / Efectos (← → change them). "Personalizar héroe" opens the customisation panel.</summary>
+        /// <summary>The pause card, sized for the 320x180 canvas: who and where on top; the options on the left (volume bars
+        /// beside Música / Efectos, ← → change them); on the right a status card: paused or online (online the world keeps
+        /// running, see Coop.Online), the achievements and your friend code.</summary>
         RectTransform PausePanel()
         {
-            const float W = 220, H = 188;
+            const float W = 280, H = 172;
+            var cream = new Color32(0xf4, 0xed, 0xea, 0xff); var soft = new Color32(0xa9, 0xa3, 0xb8, 0xff); var dim2 = new Color32(0x6f, 0x68, 0x80, 0xff);
             var dim = Rect(_root, "Pause", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.07f, 0.7f);
             var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
             Backing(box, new Vector2(W, H));
             Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(W, H);
-            Label(box, "PAUSA", new Vector2(0.5f, 1), new Vector2(0, -7), TextAnchor.UpperCenter, Gold);
-            _pauseWho = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -20), TextAnchor.UpperCenter, new Color32(0xf4, 0xed, 0xea, 0xff));
-            _pauseWhere = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -31), TextAnchor.UpperCenter, new Color32(0xa9, 0xa3, 0xb8, 0xff));
+
+            // header
+            _pauseTitle = Label(box, "PAUSA", new Vector2(0.5f, 1), new Vector2(0, -7), TextAnchor.UpperCenter, Gold);
+            _pauseWho = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -19), TextAnchor.UpperCenter, cream);
+            _pauseWhere = Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -29), TextAnchor.UpperCenter, soft);
             var rule = Img(box, null, false); rule.color = new Color(1f, 0.78f, 0.35f, 0.35f);
-            var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -44); rr.sizeDelta = new Vector2(W - 24, 1);
+            var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -42); rr.sizeDelta = new Vector2(W - 20, 1);
+
+            // left: the options (centred on the left half; the volume bars hang off the right of their rows)
             _pauseMenu = MenuList.Create(box, VolumeOptions.PauseLabels(),
                 new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true),
                                () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); },
                                () => { GameManager.SetPaused(false); WorldUI.OpenAchievements(); }, OpenAccount,
                                () => ShowControls(true), BugReport.Open, GameManager.ToMenu },
-                new Vector2(-24, -24), new Color32(0xa9, 0xa3, 0xb8, 0xff), Gold, 14, 140);
+                new Vector2(-70, -10), soft, Gold, 12, 116);
             _pauseVol = dim.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
             var bars = dim.gameObject.AddComponent<VolumeBars>();
             bars.Build(box, _pauseMenu, VolumeOptions.MusicRow, VolumeOptions.SfxRow);
-            Label(box, "← → volumen · Esc volver", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, new Color32(0x6f, 0x68, 0x80, 0xff));
+
+            // right: the status card, under the volume bars
+            var card = Rect(box, "Status", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -78), new Vector2(124, 74));
+            card.pivot = new Vector2(1, 1);
+            card.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.05f);
+            var dot = Img(card, null, false); _pauseDot = dot;
+            var dr = dot.rectTransform; dr.anchorMin = dr.anchorMax = new Vector2(0, 1); dr.pivot = new Vector2(0, 1); dr.anchoredPosition = new Vector2(6, -7); dr.sizeDelta = new Vector2(4, 4);
+            _pauseState = Label(card, "", new Vector2(0, 1), new Vector2(14, -4), TextAnchor.UpperLeft, cream);
+            _pauseStateSub = Label(card, "", new Vector2(0, 1), new Vector2(6, -15), TextAnchor.UpperLeft, soft);
+            _pauseStateSub.rectTransform.sizeDelta = new Vector2(116, 22); _pauseStateSub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _pauseAch = Label(card, "", new Vector2(0, 1), new Vector2(6, -40), TextAnchor.UpperLeft, cream);
+            _pauseCode = Label(card, "", new Vector2(0, 1), new Vector2(6, -52), TextAnchor.UpperLeft, soft);
+            _pauseCode.rectTransform.sizeDelta = new Vector2(116, 22); _pauseCode.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            Label(box, "↑↓ elegir · ←→ volumen · Esc volver", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, dim2);
             dim.gameObject.SetActive(false);
             return dim;
         }
@@ -135,6 +156,19 @@ namespace WoodsGame
             string place = HellDimension.PlayerInside ? "El Infierno" : Interior.Current != null ? Interior.Current.title
                          : wi != null && p != null ? wi.NameOf(wi.RegionAt(p.transform.position)) : "";
             _pauseWhere.text = Pretty($"Día {s.day} · {DayNight.TimeText}" + (string.IsNullOrEmpty(place) ? "" : " · " + place));
+
+            bool online = Coop.Online;
+            _pauseTitle.text = online ? "MENÚ" : "PAUSA";
+            _pauseDot.color = online ? new Color32(0x8b, 0xe0, 0x8f, 0xff) : Gold;
+            _pauseState.text = online ? "En línea" : "En pausa";
+            _pauseState.color = online ? new Color32(0x8b, 0xe0, 0x8f, 0xff) : Gold;
+            _pauseStateSub.text = online ? $"El mundo sigue en marcha · {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers} aventureros"
+                                         : "El tiempo está detenido.";
+            _pauseAch.text = $"Logros {Achievements.Count(s)}/{Achievements.All.Count}";
+            _pauseCode.text = !Account.SignedIn ? "Sin cuenta · entra en Cuenta"
+                            : string.IsNullOrEmpty(Account.FriendCode) ? "Cuenta: " + Account.DisplayName
+                            : "Código de amigo " + Account.FriendCode;
+            _pauseCode.color = Account.SignedIn ? (Color)new Color32(0xa9, 0xa3, 0xb8, 0xff) : new Color32(0xff, 0xc8, 0x5a, 0xff);
         }
 
         RectTransform Panel(string name, string title, out MenuList menu, string[] options, Action[] actions)

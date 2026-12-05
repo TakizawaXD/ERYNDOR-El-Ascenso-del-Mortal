@@ -18,6 +18,7 @@ namespace WoodsGame.EditorTools
             ("pig", 4, 0.26f, 0.8f, new[] { "carne" }, 2, "ab", 3),
             ("cow", 6, 0.34f, 0.6f, new[] { "carne", "cuero" }, 1, "acb", 3),
             ("sheep", 4, 0.28f, 0.7f, new[] { "tela", "carne" }, 1, "abe", 4),
+            ("boar", 12, 0.3f, 0.85f, new[] { "carne", "carne", "cuero" }, 1, "b", 2),   // wild boars: the West Wood (our own art)
             ("cat", 3, 0.16f, 0.9f, new string[0], 0, "", 1),          // the kittens: friends, never loot
             ("catgrey", 3, 0.16f, 0.9f, new string[0], 0, "", 1),
         };
@@ -32,7 +33,7 @@ namespace WoodsGame.EditorTools
         {
             foreach (var a in Animals)
             {
-                var sheet = Sheet(CF + $"animal_{a.id}_32x32.png");
+                var sheet = Sheet((a.id == "boar" ? "Assets/Art/World/Nature/" : CF) + $"animal_{a.id}_32x32.png");
                 if (sheet.Length < 4) { Debug.LogWarning("[GameBuilder] missing animal sheet " + a.id); continue; }
                 var go = new GameObject("Animal_" + a.id);
                 var rb = go.AddComponent<Rigidbody2D>(); rb.gravityScale = 0; rb.freezeRotation = true; rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
@@ -44,6 +45,7 @@ namespace WoodsGame.EditorTools
                 an.species = a.id; an.idle = new[] { sheet[0], sheet[1] }; an.walk = new[] { sheet[2], sheet[3] };
                 an.maxHP = a.hp; an.walkSpeed = a.speed; an.drops = a.drops; an.dropCount = a.n; an.sound = Sound(a.id);
                 an.roam = a.id == "chicken" ? 2f : 3.5f;
+                if (a.id == "boar") { an.aggressive = true; an.chargeDamage = 3; an.chargeSpeed = 6f; an.bonusDrop = "colmillo_jabali"; an.bonusChance = 0.6f; an.roam = 4f; }
                 if (a.id.StartsWith("cat"))
                 {
                     an.species = "cat"; an.friendly = true; an.fleeSpeed = 3.8f; an.roam = 2.5f;
@@ -159,6 +161,7 @@ namespace WoodsGame.EditorTools
                         var sp = Animals.Where(a => a.id != "chicken" && a.regions.IndexOf(reg) >= 0).ToArray();
                         if (sp.Length == 0) continue;
                         var a = sp[(int)(Rand01(x, row, 32) * sp.Length) % sp.Length];
+                        if (reg == 'b' && Rand01(x, row, 33) < 0.4f) a = Animals.First(q => q.id == "boar");     // the wood is boar country
                         Herd(a.id, new Vector2(x + 0.5f, d.h - 1 - row), a.herd);
                     }
             }

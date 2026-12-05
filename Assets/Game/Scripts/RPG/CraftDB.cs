@@ -51,8 +51,8 @@ namespace WoodsGame
             M("raiz", "Raíz amarga", MatKind.Herb, 2, 4, "Amarga como el pantano. Base de medicinas.", "Pantano Carmesí y Valle"),
             M("seta_roja", "Seta roja", MatKind.Herb, 3, 3, "Venenosa. Útil para bombas.", "Bosque del Oeste y Bosque Corrupto"),
             M("seta_azul", "Seta azul", MatKind.Herb, 4, 5, "Brilla en la oscuridad. Devuelve el aliento.", "Lago Espejo y Pantano"),
-            M("carne", "Carne cruda", MatKind.Animal, 5, 3, "Para un buen guiso.", "Orcos"),
-            M("cuero", "Cuero", MatKind.Animal, 6, 5, "Curtido a medias. Sirve para la forja.", "Orcos"),
+            M("carne", "Carne cruda", MatKind.Animal, 5, 3, "Para un buen guiso.", "Jabalíes, animales de granja, orcos y lobos"),
+            M("cuero", "Cuero", MatKind.Animal, 6, 5, "Curtido a medias. Sirve para la forja.", "Orcos y goblins (o curte una piel de lobo)"),
             M("colmillo", "Colmillo de orco", MatKind.Monster, 7, 6, "Duro como el acero.", "Orcos"),
             M("limo", "Limo tóxico", MatKind.Monster, 8, 5, "Pegajoso y venenoso.", "Limos tóxicos y monstruos de sangre"),
             M("sangre", "Sangre carmesí", MatKind.Monster, 9, 6, "Aún late.", "Monstruos de sangre"),
@@ -90,6 +90,18 @@ namespace WoodsGame
             // 2026-11-30: the magic classes pay their spells with mana
             M("pocion_mana", "Poción de maná", MatKind.Healing, 40, 20, "Recupera 25 de maná (Mago y Sacerdotisa)."),
             M("pocion_mana_mayor", "Poción de maná mayor", MatKind.Healing, 40, 55, "Recupera 70 de maná (Mago y Sacerdotisa)."),
+            // 2026-12-04: every kind of enemy leaves a trophy of its own (icons: Tools/ArtGen2/mat_icons_trophies.py)
+            M("hueso", "Hueso", MatKind.Monster, 41, 4, "Seco y pulido por los años. Sirve para mangos y flechas.", "Esqueletos"),
+            M("oreja_goblin", "Oreja de goblin", MatKind.Monster, 42, 6, "Prueba de que limpiaste el camino. Se vende bien.", "Goblins"),
+            M("ala_murcielago", "Ala de murciélago", MatKind.Monster, 43, 5, "Fina como el papel. Los boticarios la buscan.", "Murciélagos"),
+            M("piel_lobo", "Piel de lobo", MatKind.Animal, 44, 9, "Gruesa y cálida. Cúrtela para sacar cuero.", "Guerreros lobo y jinetes goblin"),
+            M("cuerno_diablillo", "Cuerno de diablillo", MatKind.Monster, 45, 9, "Pequeño, retorcido y aún tibio.", "Diablillos"),
+            M("cuerno_demonio", "Cuerno de demonio", MatKind.Monster, 46, 18, "Pesa como una piedra y huele a azufre. Molido da ceniza.", "Demonios"),
+            M("ectoplasma", "Ectoplasma", MatKind.Monster, 47, 12, "Frío y brillante. Se escurre entre los dedos.", "Espectros y liches"),
+            M("filacteria", "Fragmento de filacteria", MatKind.Monster, 48, 30, "Un trozo del frasco donde un liche guardaba su alma.", "Liches"),
+            M("pagina_prohibida", "Página prohibida", MatKind.Monster, 49, 45, "Escrita con sangre. Mejor no leerla en voz alta.", "El Invocador"),
+            M("colmillo_jabali", "Colmillo de jabalí", MatKind.Animal, 51, 10, "Curvo y afilado. Un trofeo de caza que se paga bien.", "Jabalíes del Bosque del Oeste"),
+            M("corazon_escarcha", "Corazón de escarcha", MatKind.Mineral, 50, 70, "Late despacio y congela lo que toca.", "El Coloso de Escarcha"),
         };
 
         static R Rc(string result, int count, RecipeCat cat, params (string, int)[] needs) => new R(result, count, cat, needs);
@@ -116,6 +128,8 @@ namespace WoodsGame
             Rc("pocion_mana", 1, RecipeCat.Healing, ("flor_luna", 1), ("seta_azul", 1), ("frasco", 1)),
             Rc("pocion_mana_mayor", 1, RecipeCat.Healing, ("flor_luna", 2), ("cristal", 1), ("plata", 1), ("frasco", 1)),
             Rc("madera", 2, RecipeCat.Attack, ("lena", 1)),
+            Rc("cuero", 2, RecipeCat.Attack, ("piel_lobo", 1)),               // tan a wolf pelt
+            Rc("ceniza", 3, RecipeCat.Attack, ("cuerno_demonio", 1)),          // grind a demon horn
         }.Select(r => new Recipe
         {
             id = "r_" + r.result, result = r.result, count = r.count, cat = r.cat, needs = r.needs,
@@ -166,28 +180,72 @@ namespace WoodsGame
         /// almost nothing elsewhere.</summary>
         public static int SellPrice(MatDef m, string stock) => m.id == "lena" ? (stock == "general" || stock == "inn" ? 5 : 1) : SellPrice(m);
 
-        /// <summary>Material drops by enemy type (id, chance).</summary>
+        /// <summary>Material drops by enemy type (id, chance): every kind leaves a trophy of its own (bones, ears, horns...)
+        /// plus something of its trade or its land.</summary>
         public static (string id, float chance)[] Drops(string typeId, EnemyKind kind)
         {
             switch (typeId)
             {
-                case "OrcFrost": return new[] { ("cristal", 0.4f), ("carne", 0.4f), ("cuero", 0.3f) };
-                case "OrcDesert": return new[] { ("cuero", 0.45f), ("hierro", 0.3f), ("colmillo", 0.3f) };
-                case "OrcCorsair": return new[] { ("carne", 0.4f), ("tela", 0.4f), ("aceite", 0.3f) };
-                case "OrcBerserker": return new[] { ("colmillo", 0.55f), ("cuero", 0.4f), ("carne", 0.4f) };
-                case "BloodToxic": return new[] { ("limo", 0.7f), ("seta_azul", 0.2f) };
+                // orcs: meat, hide and their tusks
+                case "Orc": return new[] { ("colmillo", 0.45f), ("carne", 0.5f), ("cuero", 0.35f) };
+                case "OrcFrost": return new[] { ("colmillo", 0.4f), ("cristal", 0.4f), ("carne", 0.4f) };
+                case "OrcDesert": return new[] { ("colmillo", 0.4f), ("cuero", 0.45f), ("hierro", 0.3f) };
+                case "OrcCorsair": return new[] { ("colmillo", 0.35f), ("carne", 0.4f), ("tela", 0.4f), ("aceite", 0.3f) };
+                case "OrcBerserker": return new[] { ("colmillo", 0.65f), ("cuero", 0.4f), ("carne", 0.4f) };
+                case "OrcChieftain": return new[] { ("colmillo", 1f), ("colmillo", 0.6f), ("cuero", 0.6f), ("hierro", 0.5f) };
+                // goblins: their ears, and what each one carries
+                case "GoblinAxe": return new[] { ("oreja_goblin", 0.6f), ("hierro", 0.25f), ("madera", 0.25f) };
+                case "GoblinRider": return new[] { ("oreja_goblin", 0.5f), ("piel_lobo", 0.45f), ("carne", 0.35f) };
+                case "GoblinShaman": return new[] { ("oreja_goblin", 0.55f), ("seta_roja", 0.4f), ("raiz", 0.35f), ("flor_luna", 0.15f) };
+                case "GoblinViking": return new[] { ("oreja_goblin", 0.55f), ("cuero", 0.4f), ("hierro", 0.25f) };
+                // beasts
+                case "Bat": return new[] { ("ala_murcielago", 0.75f), ("sangre", 0.15f) };
+                case "WolfWarrior": return new[] { ("piel_lobo", 0.6f), ("carne", 0.5f), ("colmillo", 0.25f) };
+                case "SlimeGreen": return new[] { ("limo", 0.75f), ("hierba", 0.2f) };
+                // the dead: bones, and what the stronger ones were wearing
+                case "Skeleton": return new[] { ("hueso", 0.75f), ("hierro", 0.12f) };
+                case "SkeletonAxe": return new[] { ("hueso", 0.75f), ("hierro", 0.25f) };
+                case "SkeletonSpear": return new[] { ("hueso", 0.75f), ("madera", 0.3f) };
+                case "SkeletonWarrior": return new[] { ("hueso", 0.85f), ("hierro", 0.35f), ("plata", 0.12f) };
+                case "KnightFallen": return new[] { ("plata", 0.5f), ("hierro", 0.5f), ("hueso", 0.4f), ("tela", 0.3f) };
+                // liches: ectoplasm, a shard of their phylactery and a bit of their element
+                case "LichFrost": return new[] { ("ectoplasma", 0.5f), ("filacteria", 0.2f), ("cristal", 0.4f) };
+                case "LichEmber": return new[] { ("ectoplasma", 0.5f), ("filacteria", 0.2f), ("ceniza", 0.45f) };
+                case "LichInferno": return new[] { ("ectoplasma", 0.5f), ("filacteria", 0.25f), ("ceniza", 0.5f), ("obsidiana", 0.15f) };
+                case "LichBlood": return new[] { ("ectoplasma", 0.5f), ("filacteria", 0.2f), ("sangre", 0.45f) };
+                case "LichSoul": return new[] { ("ectoplasma", 0.6f), ("filacteria", 0.25f), ("flor_luna", 0.35f) };
+                // imps: little horns
+                case "ImpBlade": return new[] { ("cuerno_diablillo", 0.55f), ("ceniza", 0.3f), ("hierro", 0.15f) };
+                case "ImpChain": return new[] { ("cuerno_diablillo", 0.55f), ("ceniza", 0.3f), ("hierro", 0.3f) };
+                case "ImpCrossbow": return new[] { ("cuerno_diablillo", 0.55f), ("ceniza", 0.3f), ("madera", 0.35f) };
+                case "ImpTrident": return new[] { ("cuerno_diablillo", 0.55f), ("ceniza", 0.3f), ("hierro", 0.2f) };
+                case "ImpSwarm": return new[] { ("cuerno_diablillo", 0.35f), ("ceniza", 0.2f) };
+                // demons: big horns
+                case "Demon": return new[] { ("cuerno_demonio", 0.45f), ("ceniza", 0.45f) };
+                case "DemonAxe": return new[] { ("cuerno_demonio", 0.45f), ("ceniza", 0.4f), ("hierro", 0.3f) };
+                case "DemonAsh": return new[] { ("cuerno_demonio", 0.35f), ("ceniza", 0.6f), ("obsidiana", 0.25f) };
+                case "DemonGreat": return new[] { ("cuerno_demonio", 0.8f), ("ceniza", 0.6f), ("obsidiana", 0.3f) };
+                case "DemonLord": case "DemonQueen": return new[] { ("cuerno_demonio", 1f), ("cuerno_demonio", 0.6f), ("obsidiana", 0.5f), ("brasa", 0.3f) };
+                case "DemonWraith": return new[] { ("ectoplasma", 0.6f), ("ceniza", 0.35f), ("flor_luna", 0.2f) };
+                case "Devil": return new[] { ("brasa", 1f), ("brasa", 1f), ("obsidiana", 1f), ("cuerno_demonio", 1f) };
+                // blood monsters
+                case "BloodMonster": return new[] { ("sangre", 0.6f), ("limo", 0.3f) };
+                case "BloodMother": return new[] { ("sangre", 1f), ("sangre", 0.7f), ("limo", 0.5f) };
+                case "BloodToxic": return new[] { ("limo", 0.7f), ("sangre", 0.25f), ("seta_azul", 0.2f) };
                 case "BloodMagma": return new[] { ("nucleo", 0.35f), ("ceniza", 0.4f), ("obsidiana", 0.15f) };
-                case "DemonAsh": return new[] { ("ceniza", 0.6f), ("obsidiana", 0.25f) };
-                case "FlameSkull": return new[] { ("ceniza", 0.55f), ("obsidiana", 0.15f) };
+                // fire creatures
+                case "FlameSkull": return new[] { ("hueso", 0.5f), ("ceniza", 0.55f), ("obsidiana", 0.15f) };
                 case "LavaGolem": return new[] { ("nucleo", 0.3f), ("obsidiana", 0.35f), ("ceniza", 0.4f) };
                 case "FireSlug": return new[] { ("ceniza", 0.45f), ("limo", 0.3f) };
-                case "DemonWraith": return new[] { ("ceniza", 0.5f), ("flor_luna", 0.2f) };
-                case "KnightFallen": return new[] { ("plata", 0.5f), ("hierro", 0.5f), ("tela", 0.3f) };
-                case "Devil": return new[] { ("brasa", 1f), ("brasa", 1f), ("obsidiana", 1f) };
+                case "LavaSlime": return new[] { ("limo", 0.5f), ("ceniza", 0.45f), ("nucleo", 0.1f) };
+                case "KnightSamurai": return new[] { ("hierro", 0.5f), ("tela", 0.4f), ("plata", 0.2f), ("hueso", 0.3f) };
+                // bosses with a trophy of their own
+                case "Summoner": return new[] { ("pagina_prohibida", 1f), ("ectoplasma", 1f), ("hueso", 1f) };
+                case "FrostColossus": return new[] { ("corazon_escarcha", 1f), ("cristal", 1f), ("cristal", 1f) };
             }
             switch (kind)
             {
-                case EnemyKind.Orc: return new[] { ("carne", 0.5f), ("cuero", 0.4f), ("colmillo", 0.25f) };
+                case EnemyKind.Orc: return new[] { ("carne", 0.5f), ("cuero", 0.4f), ("colmillo", 0.35f) };
                 case EnemyKind.BloodMonster: return new[] { ("sangre", 0.55f), ("limo", 0.3f) };
                 default: return new[] { ("ceniza", 0.55f), ("sangre", 0.15f) };
             }

@@ -179,7 +179,7 @@ namespace WoodsGame
             bool was = panel.gameObject.activeSelf;
             _quiet = true; CloseAll(panel != I._talk); _quiet = false;           // the conversation box replaces itself without ending the talk
             panel.gameObject.SetActive(true);
-            Time.timeScale = 0f;
+            Time.timeScale = Coop.Online ? 1f : 0f;                        // online the world keeps running behind the panels
             if (!was && panel != I._talk) Sfx.Play("menu_open", 0.6f);
         }
 

@@ -715,6 +715,8 @@ namespace WoodsGame
         protected override void OnDamaged(DamageInfo d)
         {
             base.OnDamaged(d);
+            var blood = Blood.ColorOf(this);
+            if (blood.HasValue) Blood.Hit(Body, transform.position, d, blood.Value, health.maxHP, health.IsDead);
             UIRoot.Popup(Body + Vector2.up * 0.45f * Scale, d.crit ? d.amount + "!" : d.amount.ToString(), d.crit ? UIRoot.Gold : Color.white);
             if (_hidden) Hide(false);
             if (health.IsDead) return;

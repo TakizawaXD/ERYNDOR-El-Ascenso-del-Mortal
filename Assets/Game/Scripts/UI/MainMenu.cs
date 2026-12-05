@@ -51,6 +51,7 @@ namespace WoodsGame
             UpdateNotice.Create(root);                                  // version tag + "new version" notice and auto-update
             _account = AccountPanel.Create(root);
             _coop = CoopPanel.Create(root);
+            _coop.onPlay = () => { if (GameManager.CanContinue) ContinueGame(); else Play(); };   // your world opens with your game
             _accountBadge = BuildAccountBadge(root);
             Account.Changed += OnAccountChanged;
             OnAccountChanged();

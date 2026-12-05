@@ -17,7 +17,7 @@ namespace WoodsGame
         public static PlayerState State = new PlayerState();
         public static int LevelIndex { get; private set; }
         public static bool Paused { get; private set; }
-        public static bool InputBlocked => UIRoot.DialogOpen || WorldUI.PanelOpen || _transitioning || _ended;
+        public static bool InputBlocked => UIRoot.DialogOpen || WorldUI.PanelOpen || Paused || _transitioning || _ended;   // Paused: online the world keeps running under the menu
         public static bool Ended => _ended;
         /// <summary>A fade (scene load, door, sleep) is running; player input is blocked meanwhile.</summary>
         public static bool Transitioning => _transitioning;
@@ -83,6 +83,7 @@ namespace WoodsGame
                 if (_nextAutoSave > 0f) AutoSave(true, false);              // in memory now, on disk every 5 min (no freeze)
                 _nextAutoSave = Time.unscaledTime + AutoSaveEvery;
             }
+            if (Coop.Online && Time.timeScale == 0f && (Paused || WorldUI.PanelOpen)) Time.timeScale = 1f;   // the world was opened while paused
             bool inLevel = LevelInfo.Current != null;
             if (!inLevel || _ended || _transitioning || UIRoot.DialogOpen) return;
             if (WorldUI.PanelOpen)
@@ -292,7 +293,7 @@ namespace WoodsGame
         {
             if (Paused != p) Sfx.Play(p ? "menu_open" : "menu_close", 0.6f);
             Paused = p;
-            Time.timeScale = p ? 0f : 1f;
+            Time.timeScale = p && !Coop.Online ? 0f : 1f;               // online the pause is only a menu: the others keep playing
             UIRoot.ShowPause(p);
         }
 

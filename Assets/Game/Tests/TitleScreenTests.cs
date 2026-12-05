@@ -95,6 +95,27 @@ namespace WoodsGame.Tests
             Assert.IsFalse(exit.activeInHierarchy, "stayed in the game");
         }
 
+        [UnityTest, Timeout(60000)]
+        public IEnumerator AccountPanel_EmailWithAt_FitsInsideItsBox()
+        {
+            var panel = Find<AccountPanel>();
+            Assert.IsNotNull(panel, "account panel built with the menu");
+            if (Account.SignedIn) Assert.Ignore("signed in on this PC: the form is not shown");
+            panel.Open();
+            panel.TypeInto(false, "aventurero@ejemplo.com");
+            panel.TypeInto(true, "secreto123");
+            yield return new WaitForSecondsRealtime(0.2f);
+            var mail = panel.GetComponentsInChildren<Text>().FirstOrDefault(t => t.text.Contains("@"));
+            Assert.IsNotNull(mail, "the @ is kept");
+            var box = mail.transform.parent.GetComponent<RectTransform>();
+            var a = new Vector3[4]; var b = new Vector3[4];
+            box.GetWorldCorners(a); mail.rectTransform.GetWorldCorners(b);
+            Assert.GreaterOrEqual(b[0].y, a[0].y - 0.01f, "text not below the box");
+            Assert.LessOrEqual(b[1].y, a[1].y + 0.01f, "text not above the box");
+            yield return Shot("00d_title_account");
+            panel.Close();
+        }
+
         static IEnumerator Shot(string name)
         {
             string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Documentation", "Screenshots"));

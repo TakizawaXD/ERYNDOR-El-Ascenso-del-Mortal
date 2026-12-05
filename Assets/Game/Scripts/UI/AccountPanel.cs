@@ -13,7 +13,7 @@ namespace WoodsGame
     {
         static readonly Color Soft = new Color32(0xa9, 0xa3, 0xb8, 0xff), Accent = new Color32(0xd9, 0xa8, 0xff, 0xff),
                               Gold = new Color32(0xff, 0xc8, 0x5a, 0xff), Good = new Color32(0x8b, 0xe0, 0x8f, 0xff), Bad = new Color32(0xff, 0x8a, 0x97, 0xff);
-        const float W = 236, H = 140;
+        const float W = 236, H = 150;
         const int MaxField = 64;
 
         class Row { public RectTransform rt; public Text label; public Image box; public Action act; public bool field, secret; public string value = ""; public string caption; }
@@ -118,18 +118,19 @@ namespace WoodsGame
 
         void AddField(string caption, bool secret, ref float y)
         {
-            var rt = UIRoot.Rect(_box, caption, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(W - 24, 22));
-            UIRoot.Label(rt, caption, new Vector2(0, 1), new Vector2(2, 0), TextAnchor.UpperLeft, Accent);
-            var field = UIRoot.Rect(rt, "Field", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 12));
+            // caption on top, a 14 px box under it; the pixel font draws ~2 px under its line box, so the text is raised
+            var rt = UIRoot.Rect(_box, caption, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(W - 24, 26));
+            UIRoot.Label(rt, caption, new Vector2(0, 1), new Vector2(2, 1), TextAnchor.UpperLeft, Accent);
+            var field = UIRoot.Rect(rt, "Field", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 14));
             field.pivot = new Vector2(0.5f, 0);
             var box = field.gameObject.AddComponent<Image>(); box.color = new Color32(0x04, 0x03, 0x1f, 0xff);
-            var t = UIRoot.Label(field, "", new Vector2(0, 0.5f), new Vector2(4, -1), TextAnchor.MiddleLeft, UIRoot.Cream);
+            var t = UIRoot.Label(field, "", new Vector2(0, 0.5f), new Vector2(4, 1), TextAnchor.MiddleLeft, UIRoot.Cream);
             t.rectTransform.sizeDelta = new Vector2(W - 32, 12);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             var row = new Row { rt = rt, label = t, box = box, field = true, secret = secret, caption = caption };
             Hook(field.gameObject, row);
             _rows.Add(row);
-            y -= 25;
+            y -= 28;
         }
 
         void AddButton(string text, ref float y, Action act)
@@ -266,7 +267,9 @@ namespace WoodsGame
                 if (GameInput.Up) Move(-1); else if (GameInput.Down) Move(1);
                 return;
             }
-            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            // AltGr (the @ on Spanish keyboards: AltGr+2 or AltGr+Q) reaches Unity as Ctrl+Alt: that is typing, not a shortcut
+            bool altGr = Input.GetKey(KeyCode.RightAlt) || Input.GetKey(KeyCode.AltGr) || Input.GetKey(KeyCode.LeftAlt);
+            bool ctrl = !altGr && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl));
             if (ctrl && Input.GetKeyDown(KeyCode.V)) { Type(GUIUtility.systemCopyBuffer, cur); return; }
             if (ctrl) return;
             foreach (char ch in Input.inputString)
@@ -276,6 +279,9 @@ namespace WoodsGame
                 else Type(ch.ToString(), cur);
             }
         }
+
+        /// <summary>For tests: writes into the e-mail (or password) field as if typed.</summary>
+        public void TypeInto(bool password, string text) { foreach (var r in _rows) if (r.field && r.secret == password) { Type(text, r); return; } }
 
         void Type(string text, Row r)
         {
