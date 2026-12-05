@@ -25,6 +25,8 @@ namespace WoodsGame
         public static void Apply(Health h, float seconds, int dmg = 1)
         {
             if (h == null || h.IsDead) return;
+            if (h.team == Team.Player && GameManager.State != null && GameManager.State.Skill("antidote")) seconds *= 0.5f;   // skill: Sangre fría
+            if (h.team == Team.Player && GameManager.State != null) seconds *= 1f - GameManager.State.StatusResist;   // Voluntad
             var b = h.GetComponent<Burning>();
             if (b == null) { b = h.gameObject.AddComponent<Burning>(); b._next = Time.time + Tick * 0.5f; }
             b._until = Mathf.Max(b._until, Time.time + seconds);

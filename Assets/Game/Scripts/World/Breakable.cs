@@ -16,11 +16,14 @@ namespace WoodsGame
         bool _done;
 
         public bool Broken => _done;
+        /// <summary>Called once when it breaks (a castle's secret wall remembers it).</summary>
+        public System.Action OnBreak;
 
         public void Break()
         {
             if (_done) return;
             _done = true;
+            OnBreak?.Invoke();
             Sfx.PlayAt("break", transform.position);
             Fx.Spawn(FxKind.Poof, transform.position + Vector3.up * 0.3f);
             var a = GameAssets.I;

@@ -68,7 +68,7 @@ namespace WoodsGame
         void Guard()
         {
             if (Target != null && (Target.health.IsDead || Vector2.Distance(Target.transform.position, _home) > guardRange * 1.6f)) Target = null;
-            if (Target == null && Time.frameCount % 15 == 0)
+            if (Target == null && FramePacing.Every(15))
                 foreach (var e in EnemyController.Active)
                     if (e != null && !e.health.IsDead && !e.ally && Vector2.Distance(e.transform.position, transform.position) < guardRange) { Target = e; break; }
             if (Target == null) return;

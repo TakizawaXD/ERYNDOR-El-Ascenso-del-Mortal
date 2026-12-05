@@ -71,7 +71,7 @@ namespace WoodsGame
 
         // ------------------------------------------------------------ the treasure of a dungeon (2026-11-30)
         static readonly string[] TreasureMats = { "hierro", "cuero", "tela", "hierba", "frasco", "cristal", "plata", "obsidiana", "colmillo", "madera", "nucleo", "flor_luna" };
-        static readonly string[] TreasureGoods = { "medicina", "unguento", "guiso", "venda", "bomba", "aceite_fuego", "aceite_hielo", "aceite_sagrado", "flecha_fuego", "flecha_plata", "flecha_veneno", "pocion_ignifuga", "elixir", "kit_reparar", "tonico", "pocion_mana" };
+        static readonly string[] TreasureGoods = { "medicina", "unguento", "guiso", "venda", "bomba", "aceite_fuego", "aceite_hielo", "aceite_sagrado", "flecha_fuego", "flecha_plata", "flecha_veneno", "pocion_ignifuga", "elixir", "kit_reparar", "tonico", "pocion_mana", "regreso" };
 
         /// <summary>Opened once, after its master falls: a pile of coins, one piece of equipment made for your class (rare or
         /// better, often epic), sometimes a second one, a handful of materials and remedies, all rolled at random.</summary>

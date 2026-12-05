@@ -178,6 +178,21 @@ namespace WoodsGame
             foreach (var (k, row, par, name, m, flag, ranks, use) in u)
                 Add(new SkillDef { id = Id(k), name = name, kind = SkillKind.Passive, branch = 2, row = row, parent = par != null ? Id(par) : null,
                                    mods = m, flag = flag, maxRank = ranks, desc = Describe(m, flag, ranks), use = use });
+
+            // ---- more skills for everybody (2026-12-05): three passives deep in the PASIVAS branch, four in UTILIDAD
+            var more = new[]
+            {
+                ("p_skin", 1, 3, "h1", "Piel curtida", M(hp: 6, armor: 1), (string)null, 2, "Más vida y armadura: aguantas mejor a los jefes de las cuevas y a los grupos."),
+                ("p_kill", 1, 5, "f4", "Instinto asesino", M(meleePct: 0.1f, arrowDmg: 1, magicDmg: 1, crit: 0.08f), null, 1, "Todo lo que haces pega más fuerte y con más críticos."),
+                ("p_last", 1, 5, "f5", "Último aliento", M(hp: 4), "second_wind", 1, null),
+                ("u9", 2, 3, "u2", "Sangre fría", M(hp: 2), "antidote", 1, null),
+                ("u10", 2, 3, "u4", "Pies ligeros", M(speed: 0.06f, dodge: 0.04f), null, 2, "Te mueves más rápido y a veces un golpe ni te toca."),
+                ("u11", 2, 5, "u6", "Olfato de tesoro", M(), "treasure", 1, null),
+                ("u12", 2, 5, "u8", "Cazador de jefes", M(), "bosshunter", 1, null),
+            };
+            foreach (var (k, br, row, par, name, m, flag, ranks, use) in more)
+                Add(new SkillDef { id = Id(k), name = name, kind = SkillKind.Passive, branch = br, row = row, parent = Id(par),
+                                   mods = m, flag = flag, maxRank = ranks, desc = Describe(m, flag, ranks), use = use ?? PassiveUse(m, flag) });
             foreach (var d in t) d.needs = d.parent != null ? new[] { d.parent } : new string[0];
 
             Trees[cls] = t.ToArray();
@@ -242,6 +257,10 @@ namespace WoodsGame
             { "bolt_nova", ("EL HECHIZO FUERTE ES UN ANILLO", "El hechizo fuerte (K) lanza un anillo de 8 saetas grandes en todas direcciones.") },
             { "looter", ("+1 MATERIAL AL RECOLECTAR", "Recolectar te da un material más.") },
             { "careful", ("EL EQUIPO SE DESGASTA LA MITAD", "Tus armas y armaduras se desgastan la mitad.") },
+            { "second_wind", ("UN GOLPE MORTAL TE DEJA A 1 DE VIDA (CADA 3 MIN)", "Cuando un golpe te iba a matar, sobrevives con 1 de vida. Se recarga en 3 minutos.") },
+            { "antidote", ("EL VENENO Y LAS QUEMADURAS TE DURAN LA MITAD", "El veneno del Lich Pestilente, el fuego y la lava te hacen mucho menos daño en total.") },
+            { "treasure", ("EL DOBLE DE EQUIPO DE LOS ENEMIGOS", "Los enemigos sueltan armas y armaduras el doble de a menudo, y una moneda más.") },
+            { "bosshunter", ("+20% DE DAÑO A JEFES Y CAMPEONES", "Los jefes de las cuevas, los liches, los campeones y tu propia alma caen antes.") },
         };
 
         /// <summary>The short effect line of a passive, built from its numbers (so text and effect never disagree).</summary>

@@ -15,13 +15,10 @@ namespace WoodsGame
         Image _sheetPortrait;
         Text _sheetHelp;
         float _sheetAnim;
-        RawImage _mini, _mapImg;
-        Image _miniDot;
         RectTransform _miniTab;
         Text _miniRegion;
         static bool _miniOn;
         const float MiniW = 64, MiniH = 40;
-        RectTransform _markers;
         Text _journalText;
         Texture2D _fogTex;
         float _blink;
@@ -59,14 +56,11 @@ namespace WoodsGame
             // minimap (top-right): the game's ornate purple frame (9-slice drawn at half size), the map, the player dot,
             // and under it a tab with the region or town you are in
             _miniBox = UIRoot.Rect(_root, "Minimap", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-4, -4), new Vector2(MiniW + 12, MiniH + 12));
-            _mini = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            _mini.transform.SetParent(_miniBox, false);
-            _mini.rectTransform.sizeDelta = new Vector2(MiniW, MiniH);
+            _miniView = new MapView(_miniBox, "Map", new Vector2(MiniW, MiniH));      // the same window as the map screen (WorldUI.Maps.cs)
             var mframe = UIRoot.Img(_miniBox, a ? a.hudMapFrame : null, true);
             mframe.rectTransform.sizeDelta = new Vector2(MiniW + 12, MiniH + 12);
             if (a && a.hudMapFrame) { mframe.type = Image.Type.Sliced; mframe.pixelsPerUnitMultiplier = 2f; mframe.fillCenter = false; mframe.color = Color.white; }
             else { mframe.sprite = a ? a.flatSlot : null; mframe.type = Image.Type.Sliced; mframe.color = new Color(1, 1, 1, 0.9f); mframe.transform.SetAsFirstSibling(); }
-            _miniDot = UIRoot.Img(_miniBox, null, false); _miniDot.color = UIRoot.Red; _miniDot.rectTransform.sizeDelta = new Vector2(3, 3);
             var b = BossAssets.I;
             _miniTab = UIRoot.Rect(_miniBox, "Region", new Vector2(1, 0), new Vector2(1, 0), new Vector2(0, -12), new Vector2(MiniW + 12, 12));
             var tab = UIRoot.Img(_miniTab, b ? b.objectivePanel : null, true); UIRoot.Stretch(tab.rectTransform);
@@ -76,12 +70,9 @@ namespace WoodsGame
             _miniBox.gameObject.SetActive(false);
 
             // full map
-            _map = Panel("FullMap", new Vector2(256, 176));
-            _mapImg = new GameObject("Map", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-            _mapImg.transform.SetParent(_map.Find("Box"), false);
-            _mapImg.rectTransform.sizeDelta = new Vector2(240, 160);
-            _mapImg.rectTransform.anchoredPosition = new Vector2(0, -3);
-            _markers = UIRoot.Rect(_mapImg.transform, "Markers", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _map = Panel("FullMap", new Vector2(MapW, MapH));
+            _mapView = new MapView(_map.Find("Box"), "Map", new Vector2(ViewW, ViewH));
+            _mapView.Root.anchoredPosition = new Vector2(0, 0);
             BuildMapTexts();
 
             // journal
@@ -112,14 +103,14 @@ namespace WoodsGame
 
         // ================================================================ map texture with fog
         /// <summary>Minimap picture: the fogged world map in the overworld, the town/zone plan elsewhere.</summary>
-        Texture2D MapTexture(bool fog) => InWorldMap ? WorldMapTexture(fog) : LocalMapTexture();
 
         void Update()
         {
             var wi = WorldInfo.Current;
             var p = PlayerController.Current;
             bool inWorld = wi != null && p != null && LevelInfo.Current != null && !GameManager.Ended;
-            _miniBox.gameObject.SetActive(inWorld && !PanelOpen && Interior.Current == null && !wi.Underground(p.transform.position));
+            _miniBox.gameObject.SetActive(inWorld && !PanelOpen && Interior.Current == null
+                                          && (!wi.Underground(p.transform.position) || WorldInfo.PlayerCave != null));   // caves have their minimap too
             _miniOn = _miniBox.gameObject.activeSelf;
             if (inWorld && _sheet.gameObject.activeSelf) AnimateSheet();
             if (inWorld && _inv.gameObject.activeSelf) InventoryInput();
@@ -129,31 +120,15 @@ namespace WoodsGame
             if (inWorld && _talk.gameObject.activeSelf) AnimateTalk();
             if (!inWorld) return;
             _blink += Time.unscaledDeltaTime;
-            if (_mini.texture == null || Time.frameCount % 120 == 0) _mini.texture = MapTexture(true);
-            // minimap window: MiniW x MiniH tiles around the player
-            float sw = wi.IsWorld ? wi.surfaceWidth : wi.width;          // the map picture covers the surface only
-            float u = p.transform.position.x / sw, v = p.transform.position.y / wi.height;
-            float ww = MiniW / sw, hh = MiniH / wi.height;
-            _mini.uvRect = new Rect(Mathf.Clamp(u - ww / 2, 0, 1 - ww), Mathf.Clamp(v - hh / 2, 0, 1 - hh), ww, hh);
-            var r = _mini.uvRect;
-            _miniDot.rectTransform.anchoredPosition = new Vector2((u - r.x) / r.width * MiniW - MiniW / 2, (v - r.y) / r.height * MiniH - MiniH / 2);
-            _miniDot.enabled = (_blink % 0.6f) < 0.4f;
-            if (_miniOn && Time.frameCount % 15 == 0)
+            if (_miniOn) UpdateMinimap(wi, p);
+            UpdateGuide(p);                                            // the arrow to your destination
+            if (_miniOn && FramePacing.Every(15))
             {
                 _miniRegion.text = PlaceName(wi, p.transform.position);
                 _miniTab.gameObject.SetActive(_miniRegion.text.Length > 0);
                 _miniTab.sizeDelta = new Vector2(Mathf.Max(MiniW + 12, Mathf.Ceil(_miniRegion.preferredWidth) + 12), 12);   // grows to the left
             }
             if (_map.gameObject.activeSelf) { MapInput(); UpdateMapView(wi, p); }
-        }
-
-        /// <summary>Town or zone you stand in, else the region of the overworld ("" when unknown).</summary>
-        static string PlaceName(WorldInfo wi, Vector2 pos)
-        {
-            var area = wi.IsWorld ? MapDB.AreaAt(pos) : MapDB.Get(LevelInfo.Current != null ? GameManager.CurrentMap : "");
-            if (area != null && !string.IsNullOrEmpty(area.title) && !area.IsWorld) return UIRoot.Pretty(area.title);
-            string n = MapDB.RegionName(wi.RegionAt(pos));
-            return string.IsNullOrEmpty(n) ? "" : UIRoot.Pretty(n);
         }
 
         /// <summary>True while the minimap is on screen (the HUD puts the objectives under it).</summary>

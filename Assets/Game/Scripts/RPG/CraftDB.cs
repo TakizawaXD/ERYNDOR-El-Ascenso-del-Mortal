@@ -82,6 +82,8 @@ namespace WoodsGame
             M("flecha_plata", "Flechas de plata", MatKind.Attack, 32, 6, "+2 daño y perforan. Úsalas para cargarlas."),
             M("elixir", "Elixir del sabio", MatKind.Healing, 33, 80, "Vida y aguante completos."),
             M("kit_reparar", "Kit de reparación", MatKind.Tool, 34, 30, "Repara el arma equipada a la mitad."),
+            // 2026-12-05: a parchment that takes you back to where you last rested (icon: Tools/ArtGen2/mat_icons_return.py)
+            M("regreso", "Volver a la hoguera", MatKind.Tool, 52, 40, "Léelo y vuelves a la última hoguera o cama donde descansaste. No sirve en pleno combate."),
             // 2026-11-28: wood and stone from the world (chop trees, break rocks with your weapon), Hell's fire
             M("lena", "Leña", MatKind.Supply, 35, 3, "Troncos secos. La posada y las tiendas la compran bien. Sirve para construir.", "Tala árboles golpeándolos con tu arma"),
             M("piedra", "Piedra", MatKind.Mineral, 36, 2, "Piedra de cantera. Para construir muros y fogatas.", "Rompe rocas golpeándolas con tu arma"),
@@ -124,6 +126,7 @@ namespace WoodsGame
             Rc("flecha_veneno", 5, RecipeCat.Attack, ("madera", 1), ("limo", 1)),
             Rc("flecha_plata", 5, RecipeCat.Attack, ("madera", 1), ("plata", 1)),
             Rc("kit_reparar", 1, RecipeCat.Attack, ("hierro", 2), ("cuero", 1), ("madera", 1)),
+            Rc("regreso", 1, RecipeCat.Attack, ("tela", 1), ("lena", 1), ("flor_luna", 1)),
             Rc("pocion_ignifuga", 1, RecipeCat.Healing, ("ceniza", 2), ("cristal", 1), ("frasco", 1)),
             Rc("pocion_mana", 1, RecipeCat.Healing, ("flor_luna", 1), ("seta_azul", 1), ("frasco", 1)),
             Rc("pocion_mana_mayor", 1, RecipeCat.Healing, ("flor_luna", 2), ("cristal", 1), ("plata", 1), ("frasco", 1)),
@@ -227,6 +230,7 @@ namespace WoodsGame
                 case "DemonGreat": return new[] { ("cuerno_demonio", 0.8f), ("ceniza", 0.6f), ("obsidiana", 0.3f) };
                 case "DemonLord": case "DemonQueen": return new[] { ("cuerno_demonio", 1f), ("cuerno_demonio", 0.6f), ("obsidiana", 0.5f), ("brasa", 0.3f) };
                 case "DemonWraith": return new[] { ("ectoplasma", 0.6f), ("ceniza", 0.35f), ("flor_luna", 0.2f) };
+                case "WispWraith": return new[] { ("ectoplasma", 0.75f), ("hueso", 0.4f), ("flor_luna", 0.25f) };
                 case "Devil": return new[] { ("brasa", 1f), ("brasa", 1f), ("obsidiana", 1f), ("cuerno_demonio", 1f) };
                 // blood monsters
                 case "BloodMonster": return new[] { ("sangre", 0.6f), ("limo", 0.3f) };

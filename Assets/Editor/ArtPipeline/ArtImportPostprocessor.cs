@@ -26,13 +26,17 @@ namespace WoodsArt.EditorTools
         public const int CharacterCell = 64;
         public static readonly Vector2 CharacterPivot = new Vector2(0.5f, 12f / 64f);
 
-        [System.Serializable] class PivotManifest { public int cell; public float[] pivot; }
+        [System.Serializable] class PivotManifest { public int cell, ppu; public float[] pivot; }
 
         /// <summary>Pivot (and cell) from Assets/Art/Characters/&lt;Name&gt;/&lt;Name&gt;_animations.json (also for weapon sets:
         /// WeaponSets/&lt;Class&gt;/&lt;Set&gt;/...). False when there is no manifest or it has no pivot.</summary>
-        static bool ManifestPivot(string path, out Vector2 pivot, out int cell)
+        static bool ManifestPivot(string path, out Vector2 pivot, out int cell) => ManifestPivot(path, out pivot, out cell, out _);
+
+        /// <summary>Also the manifest's pixels per unit (0 = the game's 16): HD characters (Tools/CharAnim/wispwraith.py) draw
+        /// more pixels in the same world size.</summary>
+        static bool ManifestPivot(string path, out Vector2 pivot, out int cell, out int ppu)
         {
-            pivot = default; cell = 0;
+            pivot = default; cell = 0; ppu = 0;
             try
             {
                 var rel = path.Substring(CharacterRoot.Length).Split('/');
@@ -41,7 +45,7 @@ namespace WoodsArt.EditorTools
                 if (json.Length == 0) return false;
                 var m = JsonUtility.FromJson<PivotManifest>(System.IO.File.ReadAllText(json[0]));
                 if (m == null || m.pivot == null || m.pivot.Length < 2) return false;
-                pivot = new Vector2(m.pivot[0], m.pivot[1]); cell = m.cell;
+                pivot = new Vector2(m.pivot[0], m.pivot[1]); cell = m.cell; ppu = m.ppu;
                 return true;
             }
             catch { return false; }
@@ -127,7 +131,7 @@ namespace WoodsArt.EditorTools
                 // big bosses (Tools/CharAnim/bosses.py): 128x128 cells, feet on row 112
                 if (path.StartsWith(CharacterRoot + "Boss")) { cw = ch = 128; pivot = new Vector2(0.5f, 16f / 128f); }
                 // the character's own manifest wins: its pivot sits on the measured feet (Tools/CharAnim/audit_sprites.py)
-                if (ManifestPivot(path, out var mp, out int mcell)) { pivot = mp; if (mcell > 0) cw = ch = mcell; }
+                if (ManifestPivot(path, out var mp, out int mcell, out int mppu)) { pivot = mp; if (mcell > 0) cw = ch = mcell; if (mppu > 0) ti.spritePixelsPerUnit = mppu; }
             }
             else if (path.Contains("/Characters/") && path.Contains("100x100"))
             {
@@ -175,6 +179,9 @@ namespace WoodsArt.EditorTools
                 return new Vector2(0.5f, 0f);
             // catacomb / cave props stand on their base like every other prop; flat floor pieces stay centred
             if (path.Contains("/World/Catacombs/") && !Regex.IsMatch(file, "^(rune|cracks|plate|hole|grate|ledge|spike_anim|runecircle|secret_)"))
+                return new Vector2(0.5f, 0f);
+            // castles (Tools/ArtGen2/castle_art.py): props and traps stand on their base; floor, wall and pit tiles stay centred
+            if (path.Contains("/World/Castle/") && !Regex.IsMatch(file, "^castle_(floor|walltop|wallface|pit|vine|platform)"))
                 return new Vector2(0.5f, 0f);
             return new Vector2(0.5f, 0.5f);
         }

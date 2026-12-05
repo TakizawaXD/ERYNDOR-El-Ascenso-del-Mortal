@@ -27,6 +27,17 @@ namespace WoodsGame
             if (p != null && bounds.Contains(p.transform.position)) { Current = this; EnteredAt = Time.time; }
         }
 
+        /// <summary>Safety net (2026-12-05): if the hero is ever outside the room he is in (the doorway, a gap in a wall), he
+        /// is taken out of the house properly instead of wandering in the void around it.</summary>
+        void Update()
+        {
+            if (Current != this || GameManager.Transitioning || Time.time - EnteredAt < 0.8f) return;
+            var p = PlayerController.Current;
+            if (p == null || p.health.IsDead) return;
+            var r = new Rect(bounds.xMin - 0.25f, bounds.yMin - 0.25f, bounds.width + 0.5f, bounds.height + 0.5f);
+            if (!r.Contains(p.transform.position)) GameManager.ExitInterior();
+        }
+
         public static Interior At(Vector2 pos)
         {
             foreach (var i in All) if (i.bounds.Contains(pos)) return i;

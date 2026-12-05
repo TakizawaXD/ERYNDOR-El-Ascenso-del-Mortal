@@ -55,8 +55,79 @@ namespace WoodsGame
         // ================================================================ API
         public float Remaining(string id) => _ready.TryGetValue(id, out var t) ? Mathf.Max(0, t - Time.time) : 0f;
         /// <summary>The Mago and the Sacerdotisa pay their skills with mana (a bit less than the stamina they would cost).</summary>
-        public static int ManaCost(SkillDef d) => Mathf.Max(4, Mathf.RoundToInt(d.ability.stamina * 0.8f));
-        public float Cooldown(SkillDef d) => d.ability.cd * (Mod(d, "quick") ? 0.7f : 1f) * Mathf.Max(0.5f, 1f - S.Mods.cdr);
+        public static int ManaCost(SkillDef d) => Mathf.Max(4, Mathf.RoundToInt(d.ability.stamina * 0.8f * Scaling.Of(GameManager.State, d).costMul));
+        public static float StaminaCost(SkillDef d) => d.ability.stamina * Scaling.Of(GameManager.State, d).costMul;
+        public float Cooldown(SkillDef d) => d.ability.cd * (Mod(d, "quick") ? 0.7f : 1f) * Mathf.Max(0.5f, 1f - S.Mods.cdr) * Scaling.Of(S, d).cdMul;
+
+        // ================================================================ attribute scaling (2026-12-05)
+        /// <summary>Every active skill grows with the attributes (PlayerState.Eff, so points past 12 and 24 count less):
+        /// its MAIN attribute raises its damage (or healing, or the strength of its blessing) by 3.5% a point; then
+        ///   Inteligencia widens the area of spells and elemental moves (+1.2% a point),
+        ///   Voluntad makes blessings, shields, zones, auras and healing over time last longer (+2% a point) and cheaper (-1%, max -20%),
+        ///   Agilidad shortens every cooldown (-1% a point, max -25%), more for the moves that travel (dash, leap, blink: -1.5%),
+        ///   Defensa adds a hit to the shields (one per 6 points), Suerte adds critical chance to the skill's blows.
+        /// The main attribute: what the move IS - a heal or a blessing of faith uses Voluntad, a guard Defensa, a battle cry
+        /// Fuerza, focus Destreza; travelling moves Agilidad; the archer's volleys and rains Destreza; spells, elements and the
+        /// casters' moves Inteligencia; the rest (whirls, slams, executions) Fuerza.</summary>
+        public struct Scaling
+        {
+            public int attr;                       // 0 FUE .. 7 SUE (PlayerState.Get)
+            public float dmgMul, areaMul, durMul, cdMul, costMul, crit;
+            public int shieldHits;
+
+            public static int MainAttr(PlayerState s, SkillDef d)
+            {
+                var a = d.ability;
+                if (a == null) return 0;
+                bool caster = s.Class.UsesMagic || s.classId == "paladin";
+                bool elemental = a.element != Element.None;
+                switch (a.prim)
+                {
+                    case Prim.Heal: return 6;
+                    case Prim.Shield: return caster ? 6 : 4;
+                    case Prim.Buff: return a.buff == "guard" ? 4 : a.buff == "focus" ? 3 : caster ? 6 : 0;
+                    case Prim.Dash: case Prim.Leap: case Prim.Blink: return caster ? 5 : 2;
+                    case Prim.Volley: case Prim.Rain: return s.Class.UsesBow ? 3 : caster || elemental ? 5 : 0;
+                    case Prim.Nova: case Prim.Zone: case Prim.Aura: return s.Class.UsesBow ? 3 : caster || elemental ? 5 : 0;
+                    default: return caster ? 5 : elemental && s.Class.UsesBow ? 3 : 0;        // whirl, slam, execute
+                }
+            }
+
+            public static Scaling Of(PlayerState s, SkillDef d)
+            {
+                var sc = new Scaling { attr = MainAttr(s, d), dmgMul = 1, areaMul = 1, durMul = 1, cdMul = 1, costMul = 1 };
+                if (s == null || d?.ability == null) return sc;
+                float main = PlayerState.Eff(s.Get(sc.attr));
+                float intl = PlayerState.Eff(s.Mag), wil = PlayerState.Eff(s.Wil), agi = PlayerState.Eff(s.agi), def = PlayerState.Eff(s.def), luk = PlayerState.Eff(s.Luk);
+                var p = d.ability.prim;
+                sc.dmgMul = 1f + 0.035f * main;
+                bool spell = sc.attr == 5 || d.ability.element != Element.None;
+                bool area = p == Prim.Whirl || p == Prim.Slam || p == Prim.Nova || p == Prim.Zone || p == Prim.Rain || p == Prim.Aura || p == Prim.Leap || d.ability.explode;
+                if (spell && area) sc.areaMul = 1f + 0.012f * intl;
+                if (p == Prim.Buff || p == Prim.Shield || p == Prim.Zone || p == Prim.Aura || p == Prim.Heal) sc.durMul = 1f + 0.02f * wil;
+                bool travel = p == Prim.Dash || p == Prim.Leap || p == Prim.Blink;
+                sc.cdMul = 1f - Mathf.Min(0.25f, (travel ? 0.015f : 0.01f) * agi);
+                sc.costMul = 1f - Mathf.Min(0.2f, 0.01f * wil);
+                sc.shieldHits = p == Prim.Shield ? Mathf.FloorToInt(def / 6f) : 0;
+                sc.crit = 0.004f * luk;
+                return sc;
+            }
+
+            /// <summary>For the skill tree: "ESCALA CON INTELIGENCIA 14: +49% DAÑO · +17% ÁREA · -12% ENFRIAMIENTO".</summary>
+            public static string Describe(PlayerState s, SkillDef d)
+            {
+                if (d?.ability == null) return "";
+                var sc = Of(s, d);
+                var p = d.ability.prim;
+                string what = p == Prim.Heal ? "CURACIÓN" : p == Prim.Buff ? "EFECTO" : p == Prim.Shield ? "PROTECCIÓN" : "DAÑO";
+                var parts = new System.Collections.Generic.List<string> { $"+{Mathf.RoundToInt((sc.dmgMul - 1) * 100)}% {what}" };
+                if (sc.areaMul > 1.005f) parts.Add($"+{Mathf.RoundToInt((sc.areaMul - 1) * 100)}% ÁREA");
+                if (sc.durMul > 1.005f) parts.Add($"+{Mathf.RoundToInt((sc.durMul - 1) * 100)}% DURACIÓN");
+                if (sc.shieldHits > 0) parts.Add($"+{sc.shieldHits} GOLPES");
+                if (sc.cdMul < 0.995f) parts.Add($"-{Mathf.RoundToInt((1 - sc.cdMul) * 100)}% ENFRIAMIENTO");
+                return $"ESCALA CON {KnightClass.AttrNames[sc.attr]} {s.Get(sc.attr)}: " + string.Join(" · ", parts);
+            }
+        }
         bool Mod(SkillDef d, string type) => SkillDB.HasMod(S, d.id, type);
 
         /// <summary>Key 1, 2 or 3: uses the active on that key. Returns true when the key was pressed (used or refused).</summary>
@@ -76,7 +147,7 @@ namespace WoodsGame
             if (d == null || d.kind != SkillKind.Active || s.SkillRank(id) == 0) { UIRoot.Toast("TECLA " + (slot + 1) + " VACÍA · APRENDE HABILIDADES ACTIVAS EN H", 2f); Sfx.Play("error"); return; }
             if (Remaining(id) > 0) { UIRoot.Popup(_p.Body + Vector2.up * 0.8f, $"{d.name.ToUpperInvariant()}: {Remaining(id):0.0} S", UIRoot.Red); return; }
             if (s.UsesMana) { if (!_p.SpendMana(ManaCost(d))) return; }
-            else if (!_p.Spend(d.ability.stamina)) { UIRoot.Popup(_p.Body + Vector2.up * 0.8f, "SIN AGUANTE", UIRoot.Red); return; }
+            else if (!_p.Spend(StaminaCost(d))) { UIRoot.Popup(_p.Body + Vector2.up * 0.8f, "SIN AGUANTE", UIRoot.Red); return; }
             _ready[id] = Time.time + Cooldown(d);
             StartCoroutine(Run(d));
         }
@@ -85,9 +156,9 @@ namespace WoodsGame
         int Power(SkillDef d, float extra = 1f)
         {
             var s = S;
-            float baseDmg = s.Class.UsesBow ? s.ArrowDamage : s.Class.UsesMagic ? s.SwordDamage + s.Mods.magicDmg + 1 : s.SwordDamage;
+            float baseDmg = s.Class.UsesBow ? s.ArrowDamage : s.Class.UsesMagic ? s.MagicDamage : s.SwordDamage;
             int rank = Mathf.Max(1, s.SkillRank(d.id));
-            float m = d.ability.mult * (1f + 0.4f * (rank - 1)) * (Mod(d, "power") ? 1.35f : 1f) * (1f + s.Mods.abilityPct) * DamageMul * extra;
+            float m = d.ability.mult * (1f + 0.4f * (rank - 1)) * (Mod(d, "power") ? 1.35f : 1f) * (1f + s.Mods.abilityPct) * DamageMul * extra * Scaling.Of(s, d).dmgMul;   // attribute scaling
             return Mathf.Max(1, Mathf.RoundToInt(baseDmg * m));
         }
 
@@ -98,8 +169,8 @@ namespace WoodsGame
             return d.ability.element;
         }
 
-        float Wide(SkillDef d) => Mod(d, "wide") ? 1.4f : 1f;
-        float Long(SkillDef d) => Mod(d, "long") ? 1.5f : 1f;
+        float Wide(SkillDef d) => (Mod(d, "wide") ? 1.4f : 1f) * Scaling.Of(S, d).areaMul;          // Inteligencia: wider spells
+        float Long(SkillDef d) => (Mod(d, "long") ? 1.5f : 1f) * Scaling.Of(S, d).durMul;            // Voluntad: longer blessings
         int Count(SkillDef d) => Mod(d, "wide") ? Mathf.Max(d.ability.count + 1, Mathf.RoundToInt(d.ability.count * 1.4f)) : d.ability.count;
 
         Color Col(Element e) => e == Element.None ? new Color(0.75f, 0.85f, 1f, 0.95f) : WeaponFx.ElementColor(e);
@@ -118,7 +189,7 @@ namespace WoodsGame
                     var ec = h.GetComponent<EnemyController>();
                     if (ec != null && ec.ally) continue;
                     done?.Add(h);
-                    bool crit = Random.value < S.CritChance + CritBonus;
+                    bool crit = Random.value < S.CritChance + CritBonus + Scaling.Of(S, d).crit;
                     int a = execute && h.hp <= h.maxHP * 0.35f ? dmg * 2 : dmg;
                     if (crit) a *= 2;
                     h.Damage(new DamageInfo { amount = a, direction = ((Vector2)h.transform.position - c).normalized, knockback = knock, source = Team.Player,
@@ -404,7 +475,8 @@ namespace WoodsGame
         {
             var a = d.ability;
             _buff = a.buff;
-            _buffAmount = a.amount * (Mod(d, "power") ? 1.35f : 1f) * (1f + 0.4f * (Mathf.Max(1, S.SkillRank(d.id)) - 1));
+            _buffAmount = a.amount * (Mod(d, "power") ? 1.35f : 1f) * (1f + 0.4f * (Mathf.Max(1, S.SkillRank(d.id)) - 1))
+                        * (a.buff == "guard" ? 1f + (Scaling.Of(S, d).dmgMul - 1f) : 1f + (Scaling.Of(S, d).dmgMul - 1f) * 0.5f);   // the blessing grows (half as fast for damage)
             _buffUntil = Time.time + a.seconds * Long(d);
             var c = a.buff == "guard" ? new Color(0.6f, 0.8f, 1f) : a.buff == "focus" ? new Color(0.7f, 1f, 0.8f) : new Color(1f, 0.4f, 0.25f);
             Glow(c, _buffUntil);
@@ -420,7 +492,7 @@ namespace WoodsGame
         {
             var a = d.ability;
             int rank = Mathf.Max(1, S.SkillRank(d.id));
-            int amount = Mathf.RoundToInt(S.HealPower(Mathf.RoundToInt(a.amount)) * (Mod(d, "power") ? 1.35f : 1f) * (1f + 0.3f * (rank - 1)));
+            int amount = Mathf.RoundToInt(S.HealPower(Mathf.RoundToInt(a.amount)) * (Mod(d, "power") ? 1.35f : 1f) * (1f + 0.3f * (rank - 1)) * Scaling.Of(S, d).dmgMul);   // Voluntad
             _p.AbilityLock(0.4f, "CastSpell");
             _p.Heal(amount);
             WeaponFx.Play("runes", transform.position, new Color(0.6f, 1f, 0.6f), 1.6f, 14f, 6);
@@ -437,7 +509,7 @@ namespace WoodsGame
         void ShieldStart(SkillDef d)
         {
             var a = d.ability;
-            _shieldHits = Count(d) + (S.SkillRank(d.id) > 1 ? 1 : 0);
+            _shieldHits = Count(d) + (S.SkillRank(d.id) > 1 ? 1 : 0) + Scaling.Of(S, d).shieldHits;     // Defensa / Voluntad
             _shieldUntil = Time.time + a.seconds * Long(d);
             Glow(new Color(1f, 0.9f, 0.5f), _shieldUntil);
             _p.AbilityLock(0.3f, "CastSpell");

@@ -67,6 +67,7 @@ namespace WoodsGame
             // fire sets the player alight; in Hell every blow of its creatures burns (2026-11-28)
             else if (team == Team.Player && !info.dot && (info.element == Element.Fire || (info.source == Team.Enemy && HellDimension.PlayerInside)))
                 Burning.Apply(this, 2f, 1);
+            if (hp > 0 && team == Team.Player && !info.dot && info.element == Element.Venom) Poison.Apply(this, 6f, 1);   // venom poisons you
             return true;
         }
 

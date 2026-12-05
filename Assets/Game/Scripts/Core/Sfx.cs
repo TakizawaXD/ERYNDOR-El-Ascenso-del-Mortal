@@ -278,6 +278,9 @@ namespace WoodsGame
         {
             if (string.IsNullOrEmpty(species)) return "select";
             if (species.StartsWith("cat")) return "cat_meow";
+            if (species == "penguin") return "chicken";            // 2026-12-05: the snow creatures borrow voices
+            if (species == "wolfwhite") return "vox_orc_alert";
+            if (species == "snowman") return "ice";
             return species;
         }
 

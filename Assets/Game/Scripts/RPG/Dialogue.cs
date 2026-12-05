@@ -226,6 +226,29 @@ namespace WoodsGame
             text = progress; return true;
         }
 
+        /// <summary>Every townsfolk job and contract you carry (2026-12-05: they stack in the HUD), the ones ready to hand
+        /// in first. Each entry: its text, whether it is ready.</summary>
+        public static void ActiveJobs(List<(string text, bool ready)> into)
+        {
+            into.Clear();
+            int firstOpen = 0;
+            foreach (var d in NpcDB.All)
+            {
+                var m = S.npcs.FirstOrDefault(x => x.id == d.id);
+                if (m == null) continue;
+                if (d.quest != null && m.quest == 1)
+                {
+                    if (Ready(d, m)) into.Insert(firstOpen++, ($"Entrega a {d.name}: {UIRoot.Pretty(d.quest.title)}", true));
+                    else into.Add(($"{UIRoot.Pretty(d.quest.title)} {Progress(d, m)}/{d.quest.n}", false));
+                }
+                if (m.bounty == 1)
+                {
+                    if (Bounties.Ready(m)) into.Insert(firstOpen++, ($"Cobra a {d.name}: {UIRoot.Pretty(Bounties.Title(m))}", true));
+                    else into.Add(($"{UIRoot.Pretty(Bounties.Title(m))} {Bounties.Progress(m)}/{m.bountyN}", false));
+                }
+            }
+        }
+
         /// <summary>NPC jobs in progress, for the journal.</summary>
         public static IEnumerable<string> JournalLines()
         {

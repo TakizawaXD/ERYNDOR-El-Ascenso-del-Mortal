@@ -312,7 +312,7 @@ namespace WoodsGame
         // ---------------------------------------------------------------- options: volumes, resolution, full screen
         GameObject BuildOptions(RectTransform root)
         {
-            var dim = Dialog(root, "Options", new Vector2(230, 133), "Opciones");
+            var dim = Dialog(root, "Options", new Vector2(230, 146), "Opciones");
             _resolutions = Screen.resolutions.GroupBy(r => (r.width, r.height)).Select(g => g.Last()).Where(r => r.width >= 640).ToArray();
             if (_resolutions.Length == 0) _resolutions = new[] { new Resolution { width = 1280, height = 720 } };
             _resIndex = Array.FindIndex(_resolutions, r => r.width == Screen.width && r.height == Screen.height);
@@ -333,6 +333,7 @@ namespace WoodsGame
                 $"Música    < {Mathf.RoundToInt(Sfx.MusicVolume * 100)}% >",
                 $"Resolución  < {r.width}x{r.height} >",
                 $"Pantalla completa  < {(Screen.fullScreen ? "Sí" : "No")} >",
+                $"FPS máx  < {FramePacing.Label} >",
                 "Controles",
                 Account.SignedIn ? $"Cuenta: {Account.DisplayName}" : "Cuenta: iniciar sesión",
                 "Volver",
@@ -349,6 +350,7 @@ namespace WoodsGame
                 {
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
+                    () => { Change(1); RefreshOptions(dim); },
                     () => Open(_controls),
                     () => { Close(dim.gameObject); _account.Open(); },
                     () => Close(dim.gameObject),
@@ -375,6 +377,7 @@ namespace WoodsGame
                 case 3:
                     Screen.fullScreenMode = Screen.fullScreen ? FullScreenMode.Windowed : FullScreenMode.FullScreenWindow;
                     break;
+                case 4: FramePacing.Step(d); break;                      // 60 / 120 / 144 / sin límite
             }
         }
 

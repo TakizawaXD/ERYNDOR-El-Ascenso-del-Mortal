@@ -45,13 +45,13 @@ Shader "WoodsGame/HeroPalette"
 
             fixed4 frag (v2f i) : SV_Target
             {
-                fixed4 c = tex2D(_MainTex, i.uv);
+                float4 c = tex2D(_MainTex, i.uv);   // full precision: in fixed, mobile GPUs lose the exact colour
                 int n = (int)_Count;
                 for (int k = 0; k < 48; k++)
                 {
                     if (k >= n) break;
                     float3 d = c.rgb - _Src[k].rgb;
-                    if (dot(d, d) < 0.00001) { c.rgb = _Dst[k].rgb; break; }
+                    if (dot(d, d) < 0.00012) { c.rgb = _Dst[k].rgb; break; }   // ~1/255 per channel: tolerant of GPU rounding
                 }
                 c *= i.color;
                 c.rgb *= c.a;

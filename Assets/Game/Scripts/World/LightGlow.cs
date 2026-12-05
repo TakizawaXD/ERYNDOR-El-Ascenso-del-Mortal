@@ -40,7 +40,7 @@ namespace WoodsGame
 
         public static void SetIntensity(float v)
         {
-            if (Mathf.Abs(v - _intensity) < 0.001f && Time.frameCount % 4 != 0) return;
+            if (Mathf.Abs(v - _intensity) < 0.001f && !FramePacing.Every(4)) return;
             _intensity = v;
             // only glows on screen need their flicker: an enabled glow out of view keeps its colour until it comes back
             for (int i = 0; i < All.Count; i++) { var g = All[i]; if (!g._sr || !g._sr.enabled || g._sr.isVisible) g.Apply(); }

@@ -14,6 +14,7 @@ Left (mirrored) and Right sheets.
 """
 import json
 import os
+import sys
 
 import numpy as np
 from PIL import Image
@@ -22,7 +23,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = os.path.join(ROOT, 'SourceArt', 'Lich', 'AW_Lich_King_v1.0')
 OUT = os.path.join(ROOT, 'Assets', 'Art', 'Characters')
 PREVIEW = os.path.join(ROOT, 'Documentation', 'CharacterPreviews', 'lich_bosses.png')
-PALETTES = ['Soul', 'Frost', 'Ember', 'Blood', 'Inferno']
+PALETTES = ['Soul', 'Frost', 'Ember', 'Blood', 'Inferno', 'Plague']
 # 'Inferno' is not in the pack: the Ember lich recoloured white-hot (charred robe, blazing trim and flames) for the Hell
 # variant (LichInferno), more intense and aggressive than the dungeon liches
 
@@ -44,6 +45,37 @@ def inferno(f):
     res[robe] = np.clip(np.stack([lum * 0.95 + 0.06, lum * 0.42, lum * 0.36], -1), 0, 1)
     out[..., :3] = np.where(a[..., None], (res * 255).astype(np.uint8), f[..., :3])
     return out
+
+
+def plague(f):
+    """'Plague' (2026-12-05, El Lich Pestilente of the caves): the Soul lich turned violet and sick - robe and flames
+    purple, the brightest glow a poisonous yellow-green."""
+    out = f.copy()
+    a = f[..., 3] > 0
+    rgb = f[..., :3].astype(np.float32) / 255.0
+    mx, mn = rgb.max(-1), rgb.min(-1)
+    d = mx - mn + 1e-6
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    s = np.where(mx > 0, d / np.maximum(mx, 1e-6), 0)
+    green = a & (s > 0.18) & (h > 70) & (h < 205)
+    hot = green & (mx > 0.85)
+    hh = np.where(hot, 78.0, 272 + (h - 150) * 0.35)               # glow -> sickly yellow-green, the rest -> violet
+    ss = np.where(hot, np.clip(s * 1.1, 0, 1), np.clip(s * 0.95, 0, 1))
+    vv = np.where(hot, mx, mx * 0.92)
+    c = vv * ss
+    x = c * (1 - np.abs((hh / 60) % 2 - 1))
+    m = vv - c
+    i = (hh // 60).astype(int) % 6
+    z = np.zeros_like(c)
+    rr = np.choose(i, [c, x, z, z, x, c]) + m
+    gg = np.choose(i, [x, c, c, x, z, z]) + m
+    bb = np.choose(i, [z, z, x, c, c, x]) + m
+    res = np.stack([rr, gg, bb], -1)
+    out[..., :3] = np.where(green[..., None], np.clip(res * 255, 0, 255).astype(np.uint8), f[..., :3])
+    return out
+
+
 BELOW = 12
 TICK = 20                   # ms per clip frame (50 fps)
 PX, PY = 96, 164            # the pack's pivot in every body cell
@@ -51,14 +83,31 @@ PX, PY = 96, 164            # the pack's pivot in every body cell
 
 def load(meta, pal, anim):
     a = meta['animations'][anim]
-    src = 'Ember' if pal == 'Inferno' else pal
+    src = 'Ember' if pal == 'Inferno' else 'Soul' if pal == 'Plague' else pal
     path = os.path.join(SRC, src, 'Strips', a['file'].replace('_Soul_', f'_{src}_'))
     im = np.array(Image.open(path).convert('RGBA'))
     w, h = a['cell']
     frames = [im[:h, i * w:(i + 1) * w] for i in range(a['frames'])]
     if pal == 'Inferno':
         frames = [inferno(f) for f in frames]
+    if pal == 'Plague':
+        frames = [plague(f) for f in frames]
     return frames, a
+
+
+FXOUT = os.path.join(ROOT, 'Assets', 'Game', 'Resources', 'LichFx')
+
+
+def export_fx():
+    """the pack's own projectiles for El Lich Pestilente: plague skulls (Soul FX turned violet) and fire skulls (Ember FX)"""
+    os.makedirs(FXOUT, exist_ok=True)
+    for src, key, fn in (('Soul', 'plague', plague), ('Ember', 'ember', None)):
+        for part, name in (('SoulBolt_51x33_6f', 'bolt'), ('SoulBolt_Impact_58x58_5f', 'impact'), ('SummonCircle_128x80_12f', 'circle')):
+            im = np.array(Image.open(os.path.join(SRC, 'FX', src, 'Strips', f'Lich_{src}_{part}.png')).convert('RGBA'))
+            if fn is not None:
+                im = fn(im)
+            Image.fromarray(im, 'RGBA').save(os.path.join(FXOUT, f'{key}_{name}.png'))
+    print('fx ->', FXOUT)
 
 
 def bounds(frames):
@@ -148,7 +197,8 @@ def build(pal, meta):
 
 def main():
     meta = json.load(open(os.path.join(SRC, 'Data', 'lich.json'), encoding='utf-8'))
-    done = [build(p, meta) for p in PALETTES]
+    done = [build(p, meta) for p in (sys.argv[1:] or PALETTES)]
+    export_fx()
     for key, cell, _ in done:
         print(f'{key:12s} cell {cell}')
     W = max(c for _, c, _ in done)

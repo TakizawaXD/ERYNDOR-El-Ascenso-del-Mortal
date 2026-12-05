@@ -504,6 +504,11 @@ PIECES = [
           {'A': ['1', '6', '4', '5', '1', '6', 'b2', '5'], 'B': ['6', 'b2', '1', '1', '4m', '2o', '5', '5']},
           'A B A2', V(lead='organ_soft', lead2='choir', counter='bell', arp=('celesta', 'slow'), arp_vel=0.18, bass=('organ', 'root'), bass_lo=36,
                        pad='choir', pad_gain=0.35, drums='heart', lead_vel=0.45, rms=0.12), lead=(61, 80), rev=(2.4, 0.46)),
+    # the ten castles (2026-12-05): one dark theme for every dungeon - a slow organ, a choir far off, a heart that beats
+    Piece('castle', 'D', 'harmonic', 56, 4,
+          {'A': ['1', 'b2', '1', '7', '6', '5', 'b2', '1'], 'B': ['4m', 'b2', '6', '5', '1', '2o', '5', '5']},
+          'A B A2', V(lead='organ_soft', lead2='choir', counter='strings_dark', arp=('celesta', 'slow'), arp_vel=0.15, bass=('organ', 'root'), bass_lo=36,
+                       pad='pad_dark', pad_gain=0.5, drums='heart', lead_vel=0.4, rms=0.11), lead=(58, 77), rev=(2.6, 0.5), extra=corrupt_extra),
     # El Rey Sepultado: organ, choir and bells, a heavy march that breaks into a gallop
     Piece('boss_R', 'C#', 'harmonic', 144, 4,
           {'A': ['1', '1', '6', '5', '1', '1', 'b2', '5'], 'B': ['6', 'b2', '1', '1', '4m', '6', '5', '5']},

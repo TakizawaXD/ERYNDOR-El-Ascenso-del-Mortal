@@ -117,6 +117,7 @@ namespace WoodsGame
         }
 
         float _sideOffset = 0.7f;
+        readonly Footprints.Walker _feet = new Footprints.Walker();
 
         void Animate()
         {
@@ -124,6 +125,7 @@ namespace WoodsGame
             if (Mathf.Abs(_vel.x) > 0.05f) _sr.flipX = _vel.x > 0;                    // sheets face left
             // animation: grazing idle is slow, walking quick
             _anim += Time.deltaTime * (_moving ? (Time.time < _fleeUntil ? 10f : 5f) : 1.6f);
+            if (_moving && species != "chicken") Footprints.Walk(transform.position, _vel, _feet, Mathf.Clamp(0.5f / _vel.magnitude, 0.14f, 0.4f), 1.2f);
             var frames = _moving && walk != null && walk.Length > 0 ? walk : idle;
             if (frames != null && frames.Length > 0) _sr.sprite = frames[(int)_anim % frames.Length];
         }
@@ -209,7 +211,7 @@ namespace WoodsGame
                     {
                         _chargeDir = ((Vector2)p.transform.position - (Vector2)transform.position).normalized;
                         _boar = BoarState.Charge; _stateUntil = Time.time + 0.75f; _chargeHit = false;
-                        Sfx.PlayAt("boar_charge", transform.position, 0.85f);              // the squealing charge
+                        Sfx.PlayAt(species == "boar" ? "boar_charge" : species == "snowman" ? "step_snow" : "swing", transform.position, 0.85f);   // the charge
                     }
                     return;
                 case BoarState.Charge:
@@ -254,13 +256,13 @@ namespace WoodsGame
             bool was = Angry;
             _angryUntil = Time.time + 12f;
             if (_boar == BoarState.Calm) Windup(windup);
-            if (!was) UIRoot.Popup((Vector2)transform.position + Vector2.up * 0.9f, "¡Grrr!", new Color(1f, 0.55f, 0.4f));
+            if (!was) UIRoot.Popup((Vector2)transform.position + Vector2.up * 0.9f, species == "snowman" ? "¡Brrr!" : "¡Grrr!", new Color(1f, 0.55f, 0.4f));
         }
 
         void Windup(float t)
         {
             _boar = BoarState.Windup; _stateUntil = Time.time + t; _vel = Vector2.zero;
-            Sfx.PlayAt("boar_snort", transform.position, 0.8f);                  // the warning snort
+            Sfx.PlayAt(species == "boar" ? "boar_snort" : species == "snowman" ? "ice" : "vox_orc_alert", transform.position, 0.8f);   // the warning
             Fx.Spawn(FxKind.Dust, (Vector2)transform.position + new Vector2(_sr.flipX ? -0.3f : 0.3f, 0.05f));      // pawing the ground
         }
 
@@ -273,7 +275,8 @@ namespace WoodsGame
 
         void OnHit(DamageInfo d)
         {
-            if (!friendly) Blood.Hit((Vector2)transform.position + Vector2.up * 0.35f, transform.position, d, Blood.Red, _hp.maxHP, _hp.IsDead);
+            if (!friendly) Blood.Hit((Vector2)transform.position + Vector2.up * 0.35f, transform.position, d,
+                species == "snowman" ? new Color(0.9f, 0.94f, 1f) : Blood.Red, _hp.maxHP, _hp.IsDead);     // a snowman sheds snow
             if (aggressive) { StartCoroutine(Flash()); if (!_hp.IsDead && _boar != BoarState.Charge) Anger(0.45f); return; }
             var p = PlayerController.Current;
             Startle(p ? (Vector2)p.transform.position : (Vector2)transform.position);
@@ -288,13 +291,36 @@ namespace WoodsGame
             if (_sr) _sr.color = Color.white;
         }
 
+        string SpeciesName
+        {
+            get
+            {
+                switch (species)
+                {
+                    case "boar": return "Jabalí";
+                    case "cow": return "Vaca";
+                    case "pig": return "Cerdo";
+                    case "sheep": return "Oveja";
+                    case "chicken": return "Gallina";
+                    case "penguin": return "Pingüino";
+                    case "wolfwhite": return "Lobo blanco";
+                    case "snowman": return "Muñeco de nieve";
+                    default: return "Animal";
+                }
+            }
+        }
+
         void OnDied()
         {
             _vel = Vector2.zero; _rb.linearVelocity = Vector2.zero; _rb.simulated = false;
             foreach (var c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
-            for (int i = 0; i < dropCount; i++)
-                foreach (var id in drops) Pickup.DropMat(id, transform.position);
-            if (!string.IsNullOrEmpty(bonusDrop) && Random.value < bonusChance) Pickup.DropMat(bonusDrop, transform.position);
+            // what it carried stays in its body (like the enemies): walk up and press E
+            var loot = new System.Collections.Generic.List<Corpse.Loot>();
+            void Add(string id) { var same = loot.Find(l => l.id == id); if (same != null) same.n++; else loot.Add(new Corpse.Loot { kind = PickupKind.Material, id = id, n = 1 }); }
+            for (int i = 0; i < dropCount; i++) foreach (var id in drops) Add(id);
+            if (!string.IsNullOrEmpty(bonusDrop) && Random.value < bonusChance) Add(bonusDrop);
+            if (Corpse.Leave(this, _sr, SpeciesName, loot, null, false, true) == null)
+                foreach (var l in loot) Pickup.DropMat(l.id, transform.position, l.n);
             Fx.Spawn(FxKind.Poof, (Vector2)transform.position + Vector2.up * 0.4f);
             Destroy(gameObject, 0.05f);
         }

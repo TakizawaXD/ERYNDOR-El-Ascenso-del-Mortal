@@ -317,13 +317,13 @@ namespace WoodsGame
             {
                 var ab = PlayerAbilities.Current;
                 float cd = ab != null ? ab.Cooldown(d) : d.ability.cd;
-                extra = s.UsesMana ? $" · {cd:0.#} S · {PlayerAbilities.ManaCost(d)} MANÁ" : $" · {cd:0.#} S · {d.ability.stamina:0} AGUANTE";
+                extra = s.UsesMana ? $" · {cd:0.#} S · {PlayerAbilities.ManaCost(d)} MANÁ" : $" · {cd:0.#} S · {PlayerAbilities.StaminaCost(d):0} AGUANTE";
                 int key = s.abilitySlots.IndexOf(d.id);
                 if (key >= 0 && rank > 0) extra += $" · TECLA {key + 1}";
             }
             _skRank.text = UIRoot.Pretty($"{kind} · RANGO {rank}/{d.maxRank}{extra}");
             _skDesc.text = UIRoot.Pretty(d.desc + (d.kind == SkillKind.Active && d.maxRank > 1 ? " RANGO 2: +40% DE EFECTO." : ""));
-            _skUse.text = UIRoot.Pretty(d.use ?? "");
+            _skUse.text = UIRoot.Pretty(d.kind == SkillKind.Active ? PlayerAbilities.Scaling.Describe(s, d) + "\n" + (d.use ?? "") : d.use ?? "");
             switch (SkillDB.CanLearn(s, d))
             {
                 case SkillDB.Why.Max: _skNeed.text = UIRoot.Pretty(d.kind == SkillKind.Active ? "DOMINADA · 1 2 3 PARA ASIGNAR" : "DOMINADA"); _skNeed.color = SheetGold; break;

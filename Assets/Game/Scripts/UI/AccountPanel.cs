@@ -64,6 +64,7 @@ namespace WoodsGame
 
         public void Close()
         {
+            MobileKeyboard.Close();
             gameObject.SetActive(false);
             if (MenuList.Overlay == gameObject) MenuList.Overlay = null;
             onClosed?.Invoke();
@@ -151,7 +152,7 @@ namespace WoodsGame
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             enter.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && i != _index) { Select(i); Sfx.Play("select", 0.4f); } });
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0) { Select(i); if (!row.field) Activate(); } });
+            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0) { Select(i); if (!row.field) Activate(); else Keyboard(row); } });
             trig.triggers.Add(enter); trig.triggers.Add(click);
         }
 
@@ -207,6 +208,7 @@ namespace WoodsGame
         {
             if (_working || _index < 0 || _index >= _rows.Count) return;
             var r = _rows[_index];
+            if (r.field && MobileKeyboard.Needed) { Keyboard(r); return; }   // phones: OK on a field opens the keyboard
             if (r.field) { Move(1); return; }                   // Enter on a field goes to the next row
             Sfx.Play("confirm", 0.6f);
             r.act?.Invoke();
@@ -233,6 +235,30 @@ namespace WoodsGame
 
         void SelectField(bool secret) { for (int i = 0; i < _rows.Count; i++) if (_rows[i].field && _rows[i].secret == secret) { _index = i; Paint(); return; } }
 
+        // ---------------------------------------------------------------- phones: the system keyboard
+        /// <summary>Opens the phone's keyboard for this field (nothing on a PC, where you just type).</summary>
+        void Keyboard(Row r)
+        {
+            if (!MobileKeyboard.Needed || r == null || !r.field || _working) return;
+            MobileKeyboard.Open(r, r.value, r.secret ? TouchScreenKeyboardType.Default : TouchScreenKeyboardType.EmailAddress,
+                                r.secret, r.caption, MaxField);
+        }
+
+        /// <summary>Copies what is typed on the phone's keyboard into the field; Done on the e-mail goes on to the
+        /// password, Done on the password signs in.</summary>
+        void PollKeyboard(Row cur)
+        {
+            foreach (var r in _rows)
+            {
+                if (!r.field || !MobileKeyboard.Poll(r, out string text, out bool done, out bool cancelled)) continue;
+                r.value = ""; Type(text, r);
+                if (!done || cancelled) return;
+                if (r.secret) { Sfx.Play("confirm", 0.6f); SignIn(); }
+                else { SelectField(true); Keyboard(_rows[_index]); }
+                return;
+            }
+        }
+
         // ---------------------------------------------------------------- input
         void Update()
         {
@@ -244,12 +270,16 @@ namespace WoodsGame
                 if (r.field)
                 {
                     string shown = r.secret ? new string('*', r.value.Length) : r.value;
+                    if (shown.Length == 0 && MobileKeyboard.Needed && !MobileKeyboard.OpenFor(r)) { r.label.text = "Toca para escribir"; r.label.color = Soft; continue; }
+                    r.label.color = UIRoot.Cream;
                     if (shown.Length > 34) shown = "…" + shown.Substring(shown.Length - 33);
                     r.label.text = shown + (r == cur && (_blink % 1f) < 0.55f ? "_" : "");
                 }
             if (Time.unscaledTime - _openedAt < 0.15f || _working) return;
+            PollKeyboard(cur);
+            if (_working || !gameObject.activeSelf) return;
 
-            if (Input.GetKeyDown(KeyCode.Escape)) { Sfx.Play("select", 0.5f); Close(); return; }
+            if ((Input.GetKeyDown(KeyCode.Escape) || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Tab)) { Move(shift ? -1 : 1); return; }
             if (Input.GetKeyDown(KeyCode.UpArrow)) { Move(-1); return; }

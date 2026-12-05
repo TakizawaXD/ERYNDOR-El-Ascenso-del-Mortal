@@ -63,6 +63,10 @@ namespace WoodsGame
                 case 'l': case 'q': case 'u': case 'v': case 'B': p.tint = C(1f, 0.9f, 0.78f); p.fog = C(0.45f, 0.32f, 0.2f, 0.22f); p.motes = Motes.Motes; p.moteColor = C(0.9f, 0.75f, 0.5f); p.moteCount = 22; p.gloom = 0.5f; break;
                 case 'n': case 'o': case 'w': p.tint = C(0.86f, 0.9f, 1f); p.fog = C(0.25f, 0.3f, 0.45f, 0.25f); p.motes = Motes.Wisps; p.moteColor = C(0.6f, 0.75f, 1f); p.moteCount = 16; p.gloom = 0.5f; break;
                 case 'p': case 't': case 'A': p.tint = C(1f, 0.78f, 0.8f); p.fog = C(0.5f, 0.12f, 0.18f, 0.26f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.35f, 0.3f); p.moteCount = 22; p.gloom = 0.5f; break;
+                // the ten castles (2026-12-05, Tools/GameGen/castles.py): dark ones - bruised light, a red or violet haze, ash and wisps
+                case 'C': case 'D': case 'E': case 'I': case 'K': p.tint = C(0.86f, 0.7f, 0.74f); p.fog = C(0.4f, 0.04f, 0.08f, 0.3f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.28f, 0.2f); p.moteCount = 18; p.gloom = 0.6f; break;
+                case 'F': case 'H': case 'J': p.tint = C(0.74f, 0.64f, 0.86f); p.fog = C(0.25f, 0.06f, 0.36f, 0.32f); p.motes = Motes.Wisps; p.moteColor = C(0.7f, 0.35f, 1f); p.moteCount = 20; p.gloom = 0.6f; break;
+                case 'G': case 'L': p.tint = C(0.68f, 0.76f, 0.9f); p.fog = C(0.12f, 0.2f, 0.32f, 0.32f); p.motes = Motes.Wisps; p.moteColor = C(0.55f, 0.85f, 1f); p.moteCount = 20; p.gloom = 0.6f; break;
                 case 'r': case 'y': p.tint = C(0.8f, 0.9f, 1.05f); p.fog = C(0.7f, 0.85f, 1f, 0.25f); p.motes = Motes.Snow; p.moteColor = C(0.85f, 0.95f, 1f); p.moteCount = 26; p.gloom = 0.5f; break;
             }
             return p;

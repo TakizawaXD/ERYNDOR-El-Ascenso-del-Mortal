@@ -26,7 +26,7 @@ namespace WoodsGame
         public bool Discovered => GameManager.State.Has(Id);
         /// <summary>Kindled by the player: a rest point.</summary>
         public bool Lit => GameManager.State.Has("lit_" + Id);
-        string Id => MapDB.Key("fire", transform.position, gameObject.scene.name);
+        public string Id => MapDB.Key("fire", transform.position, gameObject.scene.name);
         public Vector2 Spot => (Vector2)transform.position + Vector2.down * 1.1f;
 
         /// <summary>The player is close to some bonfire (crafting and storage need one).</summary>
@@ -132,10 +132,103 @@ namespace WoodsGame
         {
             Current = this;
             bool night = DayNight.IsNight;
-            WorldUI.Choice(campName, "Descansas junto al fuego. Vida y aguante restaurados · partida guardada · los enemigos regresan.",
-                new[] { "FABRICAR", "ALMACÉN", night ? "DORMIR HASTA EL AMANECER" : "DORMIR HASTA EL ANOCHECER", "SEGUIR EL CAMINO" },
-                new System.Action[] { () => WorldUI.OpenCraft(false), WorldUI.OpenStash, () => { WorldUI.CloseAll(); GameManager.Sleep(Spot); }, WorldUI.CloseAll },
+            int dests = Destinations(Id).Count;
+            WorldUI.Choice(PlaceName(transform.position, gameObject.scene.name, campName),
+                "Descansas junto al fuego. Vida y aguante restaurados · partida guardada · los enemigos regresan.",
+                new[] { "FABRICAR", "ALMACÉN", night ? "DORMIR HASTA EL AMANECER" : "DORMIR HASTA EL ANOCHECER",
+                        dests > 0 ? $"VIAJAR A OTRA HOGUERA ({dests})" : "VIAJAR (ENCIENDE OTRAS HOGUERAS)", "SEGUIR EL CAMINO" },
+                new System.Action[] { () => WorldUI.OpenCraft(false), WorldUI.OpenStash, () => { WorldUI.CloseAll(); GameManager.Sleep(Spot); },
+                                      () => { if (dests > 0) OpenTravel(0); else OpenMenu(); }, WorldUI.CloseAll },
                 GameAssets.I ? GameAssets.I.MatIcon(24) : null);
+        }
+
+        // ------------------------------------------------------------ travelling between bonfires (2026-12-05)
+        public class Dest { public string key, map, name; public Vector2 spot; public float dist; }
+
+        /// <summary>Every bonfire you have kindled, except <paramref name="except"/> (its key), nearest first. Their flags
+        /// ("lit_fire_[map_]x_y") say where they are, so the ones of other maps are listed too.</summary>
+        public static List<Dest> Destinations(string except)
+        {
+            var list = new List<Dest>();
+            var s = GameManager.State;
+            var here = PlayerController.Current ? (Vector2)PlayerController.Current.transform.position : Vector2.zero;
+            Campfire[] loaded = null;
+            foreach (var f in s.flags)
+            {
+                if (!f.StartsWith("lit_fire_")) continue;
+                string key = f.Substring(4);
+                if (key == except) continue;
+                var parts = key.Substring(5).Split('_');
+                if (parts.Length < 2 || !int.TryParse(parts[parts.Length - 2], out int x) || !int.TryParse(parts[parts.Length - 1], out int y)) continue;
+                string map = parts.Length > 2 ? string.Join("_", parts, 0, parts.Length - 2) : MapDB.World;
+                var pos = new Vector2(x, y);
+                var d = new Dest { key = key, map = map, spot = pos + Vector2.down * 1.1f };
+                if (map == GameManager.CurrentMap)
+                {
+                    loaded ??= Object.FindObjectsByType<Campfire>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                    foreach (var c in loaded)
+                        if (c && c.gameObject.scene.IsValid() && c.Id == key) { d.spot = c.Spot; pos = c.transform.position; d.name = c.campName; break; }
+                    d.spot = GameManager.DryGround(d.spot);
+                    d.dist = Vector2.Distance(here, d.spot);
+                }
+                else d.dist = 100000f;
+                d.name = PlaceName(pos, map, d.name);
+                list.Add(d);
+            }
+            list.Sort((a, b) => a.dist.CompareTo(b.dist));
+            return list;
+        }
+
+        /// <summary>A readable name for a bonfire: its cave, its town, or the region it burns in.</summary>
+        public static string PlaceName(Vector2 pos, string map, string fallback)
+        {
+            var wi = WorldInfo.Current;
+            if (wi != null && (wi.mapId == map || (string.IsNullOrEmpty(map) && wi.IsWorld)))
+            {
+                var cave = wi.CaveAt(pos);
+                if (cave != null) return "HOGUERA · " + cave.title;
+                var town = wi.TownAt(pos);
+                if (town != null) return "HOGUERA · " + town.title;
+                string region = wi.NameOf(wi.RegionAt(pos));
+                if (!string.IsNullOrEmpty(region)) return "HOGUERA · " + region;
+            }
+            var m = MapDB.Get(map);
+            if (m != null && !m.IsWorld) return "HOGUERA · " + m.title;
+            return string.IsNullOrEmpty(fallback) ? "HOGUERA" : fallback;
+        }
+
+        const int PerPage = 7;
+
+        void OpenTravel(int page)
+        {
+            var list = Destinations(Id);
+            if (list.Count == 0) { OpenMenu(); return; }
+            int pages = (list.Count + PerPage - 1) / PerPage;
+            page = (page % pages + pages) % pages;
+            var labels = new List<string>(); var acts = new List<System.Action>();
+            for (int i = page * PerPage; i < Mathf.Min(list.Count, (page + 1) * PerPage); i++)
+            {
+                var d = list[i];
+                string far = d.dist < 99999f ? $" · {Mathf.RoundToInt(d.dist)} m" : "";
+                labels.Add(d.name.Replace("HOGUERA · ", "") + far);
+                acts.Add(() => TravelTo(d));
+            }
+            if (pages > 1) { labels.Add($"MÁS HOGUERAS ({page + 1}/{pages})"); acts.Add(() => OpenTravel(page + 1)); }
+            labels.Add("VOLVER"); acts.Add(OpenMenu);
+            WorldUI.Choice("VIAJAR ENTRE HOGUERAS", "El fuego recuerda a los otros fuegos. Elige a cuál quieres ir: allí descansarás.",
+                labels.ToArray(), acts.ToArray(), GameAssets.I ? GameAssets.I.MatIcon(24) : null);
+        }
+
+        /// <summary>Walk into the flames and step out at another bonfire: it becomes your rest point.</summary>
+        static void TravelTo(Dest d)
+        {
+            WorldUI.CloseAll();
+            var p = PlayerController.Current;
+            if (p != null) Fx.Spawn(FxKind.Heal, p.Body);
+            Sfx.Play("fire_ignite", 0.8f);
+            GameManager.SetRestPoint(d.spot, d.map);
+            SaveSystem.Save(GameManager.State);
+            GameManager.ReturnToRest(d.name);
         }
     }
 }

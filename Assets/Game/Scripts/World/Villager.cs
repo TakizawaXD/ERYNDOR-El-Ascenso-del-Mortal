@@ -120,8 +120,37 @@ namespace WoodsGame
             if (_marker.enabled) _marker.transform.localPosition = new Vector3(0, 2.05f + Mathf.Sin(Time.time * 3f) * 0.08f, 0);
         }
 
+        // far from the hero (60 fps, 2026-12-05): no routine, no animator, no physics; on the way back they appear where
+        // their routine says, like after loading
+        bool _far;
+        float _farCheck;
+        const float FarAway = 30f, NearAgain = 27f;
+
+        bool Far()
+        {
+            if (Time.time < _farCheck) return _far;
+            _farCheck = Time.time + 0.4f + (_spot % 10) * 0.01f;
+            var hero = PlayerController.Current;
+            if (hero == null || Talking) return _far = false;
+            float d = ((Vector2)hero.transform.position - _rb.position).magnitude;
+            if (!_far && d > FarAway)
+            {
+                _far = true; _vel = Vector2.zero; _rb.linearVelocity = Vector2.zero;
+                if (_anim) _anim.enabled = false;
+                _rb.simulated = false;
+            }
+            else if (_far && d < NearAgain)
+            {
+                _far = false; _rb.simulated = true;
+                if (_anim) _anim.enabled = true;
+                Plan(true); Teleport(_target);
+            }
+            return _far;
+        }
+
         protected override void Update()
         {
+            if (Far()) return;
             base.Update();
             UpdateMarker();
             if (GameManager.Paused) return;
@@ -134,6 +163,7 @@ namespace WoodsGame
 
         void FixedUpdate()
         {
+            if (_far) return;
             if (_rb.bodyType == RigidbodyType2D.Dynamic) _rb.linearVelocity = _vel;
         }
 
@@ -170,14 +200,42 @@ namespace WoodsGame
             if (_stuck > 0.5f && Time.time > _slideUntil) { _slide = Vector2.Perpendicular(dir) * (Random.value < 0.5f ? 1 : -1); _slideUntil = Time.time + 0.5f; }
             if (_stuck > 3f && !OnScreen()) { Teleport(way); _stuck = 0; return; }
             Vector2 move = Time.time < _slideUntil ? (dir * 0.3f + _slide).normalized : dir;
+            var room = Crowd(pos);                                      // step around other townsfolk instead of through them
+            if (room.sqrMagnitude > 0.0001f) { var m2 = move + room * 1.2f; if (m2.sqrMagnitude > 0.0001f) move = m2.normalized; }
             _vel = move * speed;
             Face(move);
             Anim(true);
+            if (Interior.At(pos) == null) Footprints.Walk(pos, _vel, _feet, 0.34f);
+        }
+
+        /// <summary>A push away from other townsfolk standing too close (2026-12-05: they used to pile up on one spot).</summary>
+        float _crowdA = -1f;
+        readonly Footprints.Walker _feet = new Footprints.Walker();
+        Vector2 Crowd(Vector2 pos)
+        {
+            Vector2 sum = Vector2.zero;
+            const float R = 0.75f;
+            foreach (var o in All)
+            {
+                if (o == null || o == this || !o.isActiveAndEnabled) continue;
+                Vector2 d = pos - (Vector2)o.transform.position;
+                float sq = d.sqrMagnitude;
+                if (sq >= R * R) continue;
+                float dist = Mathf.Sqrt(sq);
+                if (dist < 0.01f) { if (_crowdA < 0f) _crowdA = Random.value * 6.28f; float a = _crowdA; d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); dist = 0.01f; }
+                sum += d / dist * (1f - dist / R);
+            }
+            return Vector2.ClampMagnitude(sum, 1f);
         }
 
         void Stay()
         {
             _vel = Vector2.zero;
+            if (_activity != Act.Sleep)
+            {
+                var c = Crowd(_rb.position);                             // two people on the same spot: they step apart
+                if (c.sqrMagnitude > 0.09f) _vel = c * 0.7f;
+            }
             Anim(false);
             if (_activity == Act.Sleep && !Def.nightOwl)
             {

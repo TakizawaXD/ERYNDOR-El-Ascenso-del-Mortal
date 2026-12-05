@@ -92,11 +92,19 @@ namespace WoodsGame
             return 0;
         }
 
-        public static readonly string[] AttrNames = { "FUERZA", "VITALIDAD", "AGILIDAD", "DESTREZA", "DEFENSA" };
-        public static readonly string[] AttrShort = { "FUE", "VIT", "AGI", "DES", "DEF" };
+        public static readonly string[] AttrNames = { "FUERZA", "VITALIDAD", "AGILIDAD", "DESTREZA", "DEFENSA", "INTELIGENCIA", "VOLUNTAD", "SUERTE" };
+        public static readonly string[] AttrShort = { "FUE", "VIT", "AGI", "DES", "DEF", "INT", "VOL", "SUE" };
         public static readonly string[] AttrHelp =
         {
-            "DAÑO DE LA ESPADA · RINDE MENOS TRAS 12 Y 24", "VIDA, AGUANTE Y CURAS · RINDE MENOS TRAS 12 Y 24", "VELOCIDAD Y ESQUIVA · RINDE MENOS TRAS 12 Y 24", "ARCO Y CRÍTICOS · RINDE MENOS TRAS 12 Y 24", "REDUCE EL DAÑO (MÁX. 60%) · MENOS TRAS 12 Y 24"
+            "DAÑO DE LA ESPADA · RINDE MENOS TRAS 12 Y 24", "VIDA, AGUANTE Y CURAS · RINDE MENOS TRAS 12 Y 24", "VELOCIDAD Y ESQUIVA · RINDE MENOS TRAS 12 Y 24", "ARCO Y CRÍTICOS · RINDE MENOS TRAS 12 Y 24", "REDUCE EL DAÑO (MÁX. 60%) · MENOS TRAS 12 Y 24",
+            "ATAQUE MÁGICO DEL BASTÓN Y MANÁ · RINDE MENOS TRAS 12 Y 24", "RESISTE VENENO Y QUEMADURAS, MÁS AGUANTE Y MANÁ", "CRÍTICOS, MONEDAS Y MEJOR BOTÍN EN LOS CUERPOS",
+        };
+        /// <summary>The colour of each attribute on the sheet (2026-12-05).</summary>
+        public static readonly UnityEngine.Color32[] AttrColor =
+        {
+            new UnityEngine.Color32(0xe0, 0x5a, 0x48, 0xff), new UnityEngine.Color32(0x6a, 0xd0, 0x6a, 0xff), new UnityEngine.Color32(0x5a, 0xc8, 0xe8, 0xff),
+            new UnityEngine.Color32(0xf0, 0xa0, 0x40, 0xff), new UnityEngine.Color32(0xa8, 0xb0, 0xc0, 0xff), new UnityEngine.Color32(0x9a, 0x70, 0xff, 0xff),
+            new UnityEngine.Color32(0xff, 0x80, 0xc0, 0xff), new UnityEngine.Color32(0xff, 0xd8, 0x40, 0xff),
         };
     }
 }

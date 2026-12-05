@@ -21,7 +21,7 @@ namespace WoodsGame
             public Transform t; public SpriteRenderer sr;
             public Vector2 ground, vel; public float h, vh; public Color c; public bool live, stain;
         }
-        class Stain { public SpriteRenderer sr; public float born, fade = -1f; }
+        class Stain { public SpriteRenderer sr; public float born, fade = -1f, radius; public Vector2 at; public Color c; }
 
         static Blood _i;
         static Sprite _pixel;
@@ -47,6 +47,7 @@ namespace WoodsGame
         {
             if (!e) return null;
             string id = e.typeId ?? "";
+            if (id == HeroSoul.TypeId) return null;                                                        // a spirit
             if (id.StartsWith("Skeleton") || id.StartsWith("Lich") || id == "DemonWraith" || id == "FrostColossus" ||
                 id == "FlameSkull" || id == "LavaGolem") return null;                                  // bone, spirit, ice, rock
             if (id.StartsWith("Slime") || id == "BloodToxic") return Green;
@@ -94,6 +95,20 @@ namespace WoodsGame
 
         /// <summary>Leaves a stain on the floor (size 1 = a few pixels, 1.6 = a puddle).</summary>
         public static void Splat(Vector2 at, Color c, float size = 1f) => I.AddStain(at, c, size);
+
+        /// <summary>Is there fresh blood under these feet? (2026-12-05: stepping in it leaves red footprints.)</summary>
+        public static bool StainAt(Vector2 feet, out Color c)
+        {
+            c = Red;
+            if (!_i) return false;
+            foreach (var s in _i._stains)
+            {
+                if (!s.sr || s.radius < 0.12f) continue;                     // the tiny specks don't wet a boot
+                float r = s.radius + 0.12f;
+                if ((s.at - feet).sqrMagnitude < r * r) { c = s.c; return true; }
+            }
+            return false;
+        }
 
         // ------------------------------------------------------------------ simulation
         void Update()
@@ -161,7 +176,7 @@ namespace WoodsGame
             sr.sortingOrder = StainOrder;
             var col = Shade(c, Random.Range(0.6f, 0.8f)); col.a = 0.9f;                      // dries darker than it flies
             sr.color = col;
-            _stains.Enqueue(new Stain { sr = sr, born = Time.time });
+            _stains.Enqueue(new Stain { sr = sr, born = Time.time, at = at, c = c, radius = sr.sprite.rect.width / CameraFollow.PPU * 0.4f });
         }
 
         static Color Shade(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, 1f);

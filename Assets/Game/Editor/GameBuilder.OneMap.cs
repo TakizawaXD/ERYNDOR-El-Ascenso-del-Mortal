@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 
@@ -45,8 +46,10 @@ namespace WoodsGame.EditorTools
                 return cache[name] = f;
             }
             int props = 0, enemies = 0;
-            foreach (var l in lines)
+            var plague = PlagueLichLines(lines);
+            for (int li = 0; li < lines.Length; li++)
             {
+                var l = plague.Contains(li) ? Regex.Replace(lines[li], @"^ENEMY \S+", "ENEMY LichPlague") : lines[li];
                 if (l.StartsWith("PROP "))
                 {
                     var p = l.Split(' ');
@@ -90,6 +93,7 @@ namespace WoodsGame.EditorTools
                         bool under = x >= MapDB.SurfaceW;
                         e.activeAt = under || e.isBoss ? ActiveTime.Always : ActiveTime.Day;    // map residents of the surface sleep at night
                         if (p.Length > 4 && !string.IsNullOrEmpty(p[4])) { e.displayName = p[4]; go.name = p[4]; }
+                        if (p.Length > 4 && CaveBoss.Setup(e, p[4])) e.activeAt = ActiveTime.Always;    // each cave's own boss
                     }
                     enemies++;
                 }

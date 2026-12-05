@@ -35,8 +35,9 @@ namespace WoodsGame
         Image _heart, _hpFillImg, _stFillImg, _phaseIcon, _arrowIcon, _summonIcon, _weaponIcon, _heavyIcon, _bowIcon, _quickIcon;
         Text _hp, _level, _coins, _arrows, _summons, _time, _bowCount, _quickCount, _help, _points;
         readonly Image[] _threat = new Image[10];
-        readonly Image[] _goalMark = new Image[2];
-        readonly Text[] _goalText = new Text[2];
+        const int GoalRows = 5;
+        readonly Image[] _goalMark = new Image[GoalRows];
+        readonly Text[] _goalText = new Text[GoalRows];
         float _blink, _ghost = 1f, _shownAt = -1f;
 
         public static Hud Create(RectTransform parent)
@@ -100,8 +101,8 @@ namespace WoodsGame
             }
             UIRoot.Label(gauge, "Amenaza", new Vector2(0, 0.5f), new Vector2(-4, 5), TextAnchor.MiddleRight, Dim);
 
-            _goals = UIRoot.Rect(root, "Objectives", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -100), new Vector2(160, 26));
-            for (int i = 0; i < 2; i++)
+            _goals = UIRoot.Rect(root, "Objectives", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -100), new Vector2(160, GoalRows * 12 + 2));
+            for (int i = 0; i < GoalRows; i++)
             {
                 var mark = UIRoot.Img(_goals, null, false);
                 Place(mark.rectTransform, new Vector2(1, 1), new Vector2(0, -2 - i * 12), new Vector2(6, 6));
@@ -378,8 +379,8 @@ namespace WoodsGame
             _points.text = s.attrPoints > 0 ? $"+{s.attrPoints} puntos (C)" : "";
         }
 
-        /// <summary>Two short lines, no panel: the current main quest, then the townsfolk job or contract in progress
-        /// (green when it is ready to hand in) or, without one, the side quest you are furthest into.</summary>
+        /// <summary>Up to five short lines, no panel: the current main quest, then every townsfolk job and contract you
+        /// carry (green when it is ready to hand in), then the side quests you are furthest into.</summary>
         void RefreshGoals(PlayerState s, bool clear, float y)
         {
             _goals.anchoredPosition = new Vector2(-8, y);
@@ -389,7 +390,7 @@ namespace WoodsGame
             bool show = clear && !boss && lines.Count > 0;
             _goals.gameObject.SetActive(show);
             if (!show) return;
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < GoalRows; i++)
             {
                 bool on = i < lines.Count;
                 _goalMark[i].gameObject.SetActive(on); _goalText[i].gameObject.SetActive(on);
@@ -407,13 +408,24 @@ namespace WoodsGame
             var open = Quests.Visible(s).Where(q => !q.Rewarded(s)).ToList();
             var main = open.FirstOrDefault(q => q.main);
             if (main != null) lines.Add((UIRoot.Pretty(main.title), UIRoot.Cream));
-            if (Dialogue.ActiveJob(out string job, out bool ready)) lines.Add((job, ready ? (Color)new Color32(0x9c, 0xe0, 0x6a, 0xff) : Dim));
-            else
+            // every job and contract you carry stacks under it, the ones to hand in first (green)
+            Dialogue.ActiveJobs(_jobs);
+            int room = GoalRows - lines.Count;
+            for (int i = 0; i < _jobs.Count && i < room; i++)
             {
-                var side = open.Where(q => !q.main && q.progress(s) > 0).OrderByDescending(q => q.progress(s) / (float)q.goal).FirstOrDefault();
-                if (side != null) lines.Add(($"{UIRoot.Pretty(side.title)} {Mathf.Min(side.progress(s), side.goal)}/{side.goal}", Dim));
+                if (i == room - 1 && _jobs.Count > room) { lines.Add(($"+{_jobs.Count - i} encargos más (diario)", Dim)); break; }
+                lines.Add((_jobs[i].text, _jobs[i].ready ? (Color)new Color32(0x9c, 0xe0, 0x6a, 0xff) : Dim));
+            }
+            // and the side quests you are furthest into fill what is left
+            foreach (var side in open.Where(q => !q.main && q.progress(s) > 0).OrderByDescending(q => q.progress(s) / (float)q.goal))
+            {
+                if (lines.Count >= GoalRows) break;
+                lines.Add(($"{UIRoot.Pretty(side.title)} {Mathf.Min(side.progress(s), side.goal)}/{side.goal}", SideC));
             }
         }
+
+        static readonly System.Collections.Generic.List<(string text, bool ready)> _jobs = new System.Collections.Generic.List<(string text, bool ready)>();
+        static readonly Color SideC = new Color(0.62f, 0.6f, 0.68f, 0.85f);
 
         // ---------------------------------------------------------------- helpers
         static void SetW(RectTransform r, float w) => r.sizeDelta = new Vector2(Mathf.Round(Mathf.Max(0, w)), r.sizeDelta.y);

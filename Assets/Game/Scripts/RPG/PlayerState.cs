@@ -15,6 +15,23 @@ namespace WoodsGame
         public string DisplayName => string.IsNullOrEmpty(heroName) ? Class.shortName : heroName;
         public int str = 3, vit = 4, agi = 3, dex = 3, def = 3;   // FUERZA, VITALIDAD, AGILIDAD, DESTREZA, DEFENSA
         public int attrPoints;
+        /// <summary>2026-12-05: three more attributes. INTELIGENCIA (magic attack, mana), VOLUNTAD (resists poison, burning
+        /// and stuns, more stamina and mana regeneration) and SUERTE (criticals, coins and better loot).
+        /// -1 = an old save: they start at the class's value the first time they are read.</summary>
+        public int mag = -1, wil = -1, luk = -1;
+        public int Mag { get { if (mag < 0) mag = StartAttr(5); return mag; } set => mag = value; }
+        public int Wil { get { if (wil < 0) wil = StartAttr(6); return wil; } set => wil = value; }
+        public int Luk { get { if (luk < 0) luk = StartAttr(7); return luk; } set => luk = value; }
+        /// <summary>The new attributes a class starts with (old mages keep their magic: it used to come from Fuerza).</summary>
+        int StartAttr(int a)
+        {
+            switch (a)
+            {
+                case 5: return classId == "mage" ? Mathf.Max(7, str) : classId == "paladin" ? Mathf.Max(5, str) : 2;
+                case 6: return classId == "paladin" ? 6 : classId == "samurai" || classId == "royal" || classId == "crusader" ? 5 : 3;
+                default: return classId == "ranger" || classId == "blade" ? 5 : classId == "merc" ? 6 : 3;
+            }
+        }
 
         // ---------------------------------------------------------------- stats + inventory
         public int maxHP = 12, hp = 12, coins, arrows = 10, potions, kills;   // potions: legacy (old saves), see Migrate
@@ -23,6 +40,9 @@ namespace WoodsGame
         public int swordBonus, heartsBought;
         public int orcKills, bloodKills, demonKills, chestsOpened, eliteKills, champions, hellKills, treesCut;
         public List<BuiltThing> built = new List<BuiltThing>();      // things you built (B): kind and position
+        public float pinX = -1, pinY = -1;                    // the destination marked on the map (-1: none), its name and map (2026-12-05)
+        public string pinName = "", pinMap = "";
+        public bool HasPin => pinX >= 0 && pinY >= 0;
         public List<LookEntry> look = new List<LookEntry>();         // hero customisation: colour of each garment (HeroLook)
         public int lookVersion = 1;
         public List<string> skills = new List<string>();             // skill tree (SkillDB): one entry per learned rank
@@ -46,6 +66,7 @@ namespace WoodsGame
 
         // ---------------------------------------------------------------- materials, consumables, storage (CraftDB)
         public List<ItemStack> bag = new List<ItemStack>();        // carried (capped per stack, see MatDef.BagCap)
+        public LostSoul soul = new LostSoul();                      // what you carried when you last fell (HeroSoul)
         public List<ItemStack> stash = new List<ItemStack>();      // camp storage (shared by every camp)
         public List<ItemStack> upgrades = new List<ItemStack>();   // equipment id -> forge level (+1..+5)
         public List<ItemStack> wear = new List<ItemStack>();       // equipment id -> durability lost
@@ -247,7 +268,7 @@ namespace WoodsGame
         /// stamina. Mana barely comes back on its own (1 point every 6 s): it is refilled by mana potions (crafted at a camp),
         /// the elixir, and resting at a campfire or a bed.</summary>
         public bool UsesMana => classId == "mage" || classId == "paladin";
-        public int MaxMana => UsesMana ? 30 + Mathf.RoundToInt(EDex * 1.5f + EVit) + Mods.stamina / 2 : 0;
+        public int MaxMana => UsesMana ? 30 + Mathf.RoundToInt(EMag * 2f + EDex * 0.5f + EVit) + Mods.stamina / 2 : 0;   // Inteligencia (2026-12-05)
         public int Mana { get { if (mana < 0 || mana > MaxMana) mana = MaxMana; return mana; } set { mana = Mathf.Clamp(value, 0, MaxMana); } }
 
         // ---------------------------------------------------------------- derived stats
@@ -256,6 +277,22 @@ namespace WoodsGame
         /// the points pays. Every derived stat below reads Eff(attribute), not the raw number.</summary>
         public static float Eff(int x) => x <= 12 ? x : x <= 24 ? 12 + (x - 12) * 0.5f : 18 + (x - 24) * 0.25f;
         float EStr => Eff(str); float EVit => Eff(vit); float EAgi => Eff(agi); float EDex => Eff(dex); float EDef => Eff(def);
+        float EMag => Eff(Mag); float EWil => Eff(Wil); float ELuk => Eff(Luk);
+
+        /// <summary>Ataque mágico (2026-12-05): the staff's bolts and the spells read Inteligencia instead of Fuerza.</summary>
+        public int MagicDamage
+        {
+            get
+            {
+                int d = 1 + Mathf.FloorToInt(EMag / 2) + (Weapon.kind == WeaponKind.Staff ? Weapon.damage + CraftDB.UpgradeDamage(Level(weapon)) : 0)
+                        + (classId == "mage" ? 1 : 0) + Mods.magicDmg;
+                return Mathf.Max(1, Mathf.RoundToInt(d * (Weapon.kind == WeaponKind.Staff ? WearFactor(weapon) : 1f)));
+            }
+        }
+        /// <summary>Voluntad: poison, burning (and the like) last less, up to half.</summary>
+        public float StatusResist => Mathf.Min(0.5f, 0.025f * EWil);
+        /// <summary>Suerte: more coins and better finds on the bodies (1 = normal).</summary>
+        public float LootLuck => 1f + 0.04f * ELuk;
 
         public KnightClass Class => KnightClass.Get(classId);
         public int MaxHPFromStats => 6 + Mathf.RoundToInt(EVit * 2) + heartsBought * 2 + ArmorItem.hp + CraftDB.UpgradeHP(Level(armor)) + Mods.hp;
@@ -273,8 +310,8 @@ namespace WoodsGame
         /// enemies and every arrow of a multishot bow hit for full damage - far above the melee classes. Now a third of the
         /// Dexterity, no flat class bonus (her perk is the piercing), see PlayerController.ShootArrows for pierce / multishot.</summary>
         public int ArrowDamage => 1 + Mathf.FloorToInt(EDex / 3) + Bow.damage + CraftDB.UpgradeDamage(Level(bow)) + (ammo == "flecha_plata" ? 2 : 0) + Mods.arrowDmg;
-        public float CritChance => Mathf.Min(0.5f, 0.022f * EDex + Weapon.crit + ArmorItem.crit + (classId == "blade" ? 0.1f : 0f) + Mods.crit);
-        public float BowCritChance => Mathf.Min(0.45f, 0.018f * EDex + Bow.crit + ArmorItem.crit + Mods.crit);
+        public float CritChance => Mathf.Min(0.5f, 0.022f * EDex + 0.006f * ELuk + Weapon.crit + ArmorItem.crit + (classId == "blade" ? 0.1f : 0f) + Mods.crit);
+        public float BowCritChance => Mathf.Min(0.45f, 0.018f * EDex + 0.006f * ELuk + Bow.crit + ArmorItem.crit + Mods.crit);
         public int Armor => Mathf.FloorToInt(EDef / 3) + (classId == "royal" ? 1 : 0) + Mods.armor + (Skill("bulwark") ? 1 : 0) + (Broken(armor) ? 0 : ArmorItem.defense + CraftDB.UpgradeDefense(Level(armor)));                     // flat damage reduction (never below 1 dmg)
         public float DodgeChance => Mathf.Min(0.25f, 0.009f * EAgi + Mods.dodge);          // chance to avoid a hit completely
         public float SpeedMultiplier => Mathf.Clamp(1f + (EAgi - 3) * 0.022f + ArmorItem.speedMod + Mods.speed, 0.6f, 1.4f);
@@ -283,7 +320,7 @@ namespace WoodsGame
         public int HealPower(int baseHeal) => Mathf.RoundToInt((baseHeal + Mathf.FloorToInt(EVit / 3)) * (classId == "paladin" ? 3 : 2) / 2 * (1f + Mods.healPct));
         public int PotionHeal => HealPower(6);
         // ---------------------------------------------------------------- stamina (runtime, never saved)
-        public float MaxStamina => 60 + EVit * 3 + EAgi * 3 + Mods.stamina;
+        public float MaxStamina => 60 + EVit * 3 + EAgi * 3 + EWil * 2 + Mods.stamina;
         public float StaminaRegen => (32 + EAgi * 2f) * (1f + Mods.staminaRegen);
         /// <summary>Danger grows with what you kill: more spawns, tougher enemies, more elites (1..10).</summary>
         public int Threat => Mathf.Clamp(1 + kills / 12, 1, 10);
@@ -301,8 +338,10 @@ namespace WoodsGame
         {
             var k = KnightClass.Get(classId);
             var s = new PlayerState { classId = k.id, str = k.str, vit = k.vit, agi = k.agi, dex = k.dex, def = k.def };
+            s.mag = s.StartAttr(5); s.wil = s.StartAttr(6); s.luk = s.StartAttr(7);
             s.arrows = k.startArrows; s.potions = 0; s.migrated = true;
             s.Give("venda", k.startPotions + 1); s.Give("tela", 2); s.Give("hierba", 2); s.quick = "venda";
+            s.Give("regreso", 2);                                     // Volver a la hoguera (2026-12-05)
             if (s.UsesMana) { s.Give("pocion_mana", 3); s.Give("flor_luna", 1); s.Give("seta_azul", 1); s.Give("frasco", 1); }
             s.weapon = k.startWeapon; s.bow = k.startBow; s.armor = k.startArmor;
             s.heroName = (name ?? "").Trim();
@@ -317,20 +356,30 @@ namespace WoodsGame
             hp = fill ? maxHP : Mathf.Clamp(hp + Mathf.Max(0, maxHP - before), 0, maxHP);
         }
 
-        public int Get(int attr) => attr switch { 0 => str, 1 => vit, 2 => agi, 3 => dex, _ => def };
+        public const int AttrCount = 8;
+        public int Get(int attr) => attr switch { 0 => str, 1 => vit, 2 => agi, 3 => dex, 4 => def, 5 => Mag, 6 => Wil, _ => Luk };
+        /// <summary>Adds d to an attribute (no points spent; the sheet uses it to preview one more point).</summary>
+        public void Add(int attr, int d)
+        {
+            switch (attr)
+            {
+                case 0: str += d; break;
+                case 1: vit += d; break;
+                case 2: agi += d; break;
+                case 3: dex += d; break;
+                case 4: def += d; break;
+                case 5: Mag += d; break;
+                case 6: Wil += d; break;
+                default: Luk += d; break;
+            }
+        }
 
         public bool Spend(int attr)
         {
             if (attrPoints <= 0) return false;
             attrPoints--;
-            switch (attr)
-            {
-                case 0: str++; break;
-                case 1: vit++; RecalcHP(false); break;
-                case 2: agi++; break;
-                case 3: dex++; break;
-                default: def++; break;
-            }
+            Add(attr, 1);
+            if (attr == 1) RecalcHP(false);
             return true;
         }
 
@@ -338,6 +387,20 @@ namespace WoodsGame
     }
 
     /// <summary>What one townsperson remembers about you (saved).</summary>
+    /// <summary>Your soul where you fell: it keeps the coins and the bag you carried until you beat it (HeroSoul).
+    /// No soul when <see cref="map"/> is empty (JsonUtility never stores null).</summary>
+    [Serializable]
+    public class LostSoul
+    {
+        public string map = "";
+        public float x, y;
+        public int coins;
+        public List<ItemStack> bag = new List<ItemStack>();
+        public long when;
+        public bool Exists => !string.IsNullOrEmpty(map);
+        public int Things { get { int n = 0; foreach (var b in bag) n += b.n; return n; } }
+    }
+
     [Serializable]
     public class NpcMemory
     {
@@ -351,6 +414,8 @@ namespace WoodsGame
         public int bounty;             // 0 none, 1 accepted
         public int bountyKind, bountyN, bountyBase, bountyCoins, bountyXp, bountyDay = -1, bountiesDone;
         public string bountyMat = "";
+        public string bountyItem = "";  // 2026-12-05: the goods they add to the pay (empty on contracts taken before)
+        public int bountyItemN, bountyToday;   // how many; contracts handed in to them on bountyDay
         public List<string> notes = new List<string>();    // things you told them / did for them
         public bool Knows(string note) => notes.Contains(note);
         public void Note(string note) { if (!notes.Contains(note)) notes.Add(note); }

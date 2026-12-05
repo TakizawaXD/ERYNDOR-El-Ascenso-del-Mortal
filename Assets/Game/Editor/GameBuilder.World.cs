@@ -53,6 +53,9 @@ namespace WoodsGame.EditorTools
             { '*', new Spec("Props/props_16x16.png", 0.8f, 0.5f, 0.25f, 3, 16, 16) }, { ';', new Spec("Props/props_16x16.png", 0, 0, 0, 4, 16, 16, 0, -10) },
             { '|', new Spec("Props/torch_anim_16x34.png", 0.35f, 0.25f, 0.15f, 0, 16, 34, 10) },
             { '@', new Spec("Props/well.png", 1.2f, 0.6f, 0.3f) }, { '/', new Spec("Nature/fence_16x16.png", 1f, 0.3f, 0.15f, 1, 16, 16) },
+            // 2026-12-05: where the snow mountains stood (Tools/GameGen/snow_kingdom.py, art Tools/ArtGen2/snow_art.py) - nothing blocks
+            { '&', new Spec("Nature/snow_pond.png", 0, 0, 0, -1, 0, 0, 0, -30) }, { '%', new Spec("Nature/snow_drift.png", 0, 0, 0, -1, 0, 0, 0, -9) },
+            { '<', new Spec("Nature/ice_crystals.png") }, { '?', new Spec("Nature/frost_shrub.png") }, { '>', new Spec("Nature/snowman_deco.png") },
         };
 
         static Sprite[] WSheet(string rel) => Sheet(WA + rel);
@@ -97,6 +100,7 @@ namespace WoodsGame.EditorTools
             var world = new GameObject("World").transform;
             var houses = PlaceWorldEntities(d, world, regionRows, isWorld && !one ? SkipInWorld(d) : null);
             if (one) BuildUnderground(d, world, lines);                         // caves + biome residents (GameBuilder.OneMap.cs)
+            if (one) BuildCastles(d, world, lines);                             // the ten castle-dungeons (GameBuilder.Castles.cs)
             AddWaterGlints(d, world);
             if (isWorld && !one) BuildTownSkylines(d, world, houses);           // houses of the towns stay as scenery
             var interiors = isWorld && !one ? new Dictionary<Vector2Int, Interior>()                  // house foot (x,row) -> its room
@@ -260,7 +264,7 @@ namespace WoodsGame.EditorTools
                         var vsr = deco.GetComponent<SpriteRenderer>(); vsr.sprite = fr[0];
                         var vbc = deco.GetComponent<BoxCollider2D>(); if (vbc) { vbc.size = new Vector2(0.3f, 1f); vbc.offset = new Vector2(0, 0.5f); }
                     }
-                    if (c == 'l' || c == 'y' || c == 'z' || c == 'g' || c == 'G' || c == 'q')
+                    if (c == 'l' || c == 'y' || c == 'z' || c == 'g' || c == 'G' || c == 'q' || c == '&' || c == '%' || c == '<' || c == '?')
                         deco.GetComponent<SpriteRenderer>().flipX = ((x + row) & 1) == 1;      // cheap variety
                     if (c == '6' || c == '7' || c == '8') houses.Add((deco, c, x, row, foot));
                     else if (c == 'J' || c == 'j' || c == '0') houses.Add((deco, c, x, row, foot));     // mills, lighthouse, watchtowers: enterable too
@@ -310,6 +314,7 @@ namespace WoodsGame.EditorTools
             { 'g', (0.06f, "hierba", 0.3f) }, { 'G', (0.06f, "hierba", 0.35f) }, { 'q', (0.06f, "seta_roja", 0.2f) },
             { 'y', (0.02f, "hierba", 0.2f) }, { 'z', (0.02f, "hierba", 0.2f) }, { 'M', (0.03f, "seta_roja", 0.35f) },
             { 'e', (0.02f, "raiz", 0.25f) }, { 'n', (0.08f, "lena", 0.6f) },
+            { '<', (0.04f, "cristal", 0.35f) }, { '?', (0.03f, "hierba", 0.25f) }, { '>', (0.1f, "", 0f) },
         };
 
         static void AddWaterGlints(LevelData d, Transform world)

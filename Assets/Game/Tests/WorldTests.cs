@@ -40,7 +40,7 @@ namespace WoodsGame.Tests
 
         // ------------------------------------------------------------ helpers
         /// <summary>No crits, no dodges: exact damage numbers.</summary>
-        internal static PlayerState Deterministic(PlayerState s) { s.dex = 0; s.agi = 0; return s; }
+        internal static PlayerState Deterministic(PlayerState s) { s.dex = 0; s.agi = 0; s.luk = 0; return s; }
 
         internal static IEnumerator LoadWorld() => LoadMap("World");
 

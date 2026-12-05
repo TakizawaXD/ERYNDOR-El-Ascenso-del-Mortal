@@ -645,6 +645,117 @@ namespace WoodsGame
                 social = L("a:shop#2:2,2"),
                 sleep = "i:casa#1:5.5,6.2",
             },
+            // ======================================================== FORTALEZA DE VALGRIMM (2026-12-05, Tierras Heladas)
+            new NpcDef
+            {
+                id = "ingrid", name = "Reina Ingrid", job = "Reina de Valgrimm", sprite = "HeroPriestess", town = "City_Invernalia",
+                personality = "Serena y firme, fría por fuera, leal hasta el final con quien la ayuda.",
+                bio = "Soy Ingrid, hija de los reyes del hielo. Mi pueblo resiste al norte del mundo, donde el invierno nunca se marcha. Mientras yo viva, Valgrimm no caerá.",
+                first = L("Un caballero del sur, en mi salón. Hacía muchos inviernos que no veía una armadura que no estuviera cubierta de escarcha. Bienvenido a Valgrimm."),
+                again = L("Mi salón está abierto para ti, caballero.", "¿Traes noticias del sur?", "El fuego de la plaza arde por ti también. Descansa cuando lo necesites."),
+                friend = L("Mi campeón del sur. Valgrimm te debe más de lo que puedo pagar en oro."),
+                night = L("De noche el hielo cruje en las murallas. No duermo bien desde que despertó el coloso."),
+                barks = L("Por Valgrimm.", "El invierno nos hace fuertes.", "Que no se apague el fuego."),
+                topics = new[] { ("¿Qué amenaza a tu reino?", "Al este, en los picos, despertó el Coloso de Escarcha. Los orcos del hielo bajan en partidas, y en las nieves cazan lobos blancos. Hasta los muñecos de nieve... algunos se mueven solos."),
+                                 ("¿Por qué vivís aquí?", "Porque es nuestra tierra. El hielo guarda cristales que no hay en ningún otro lugar, y nuestros herreros saben trabajarlos.") },
+                choice = new NpcChoice
+                {
+                    ask = "Dime la verdad, caballero: ¿has venido por mi reino o por sus cristales?",
+                    answers = new[] { "Por tu pueblo, majestad.", "Un caballero también tiene que comer." },
+                    replies = new[] { "Hablas como un caballero de las viejas canciones. Ojalá sea verdad.", "Al menos eres sincero. Eso vale más que mil juramentos." },
+                    affinity = new[] { 2, 1 }, notes = new[] { "ingrid_people", "ingrid_honest" },
+                    recall = new[] { "Por mi pueblo, dijiste. Lo he recordado cada día.", "El caballero sincero vuelve a mi salón." },
+                },
+                quest = new NpcQuest
+                {
+                    title = "LA CORONA DE HIELO", mat = "cristal", n = 3,
+                    offer = "La corona de Valgrimm perdió sus cristales en el último asedio. Tráeme 3 cristales de escarcha y la haré forjar de nuevo. Se encuentran en el hielo de los picos... y dentro de los muñecos de nieve que caminan.",
+                    accepted = "Que el norte te guíe, caballero.",
+                    progress = "¿Tienes los cristales de escarcha? Necesito 3.",
+                    done = "Brillan como la primera nevada. Toma: oro de la corona y un elixir de nuestros sabios. Desde hoy eres amigo de Valgrimm.",
+                    reward = "120 MONEDAS Y UN ELIXIR", give = s => { s.coins += 120; s.Give("elixir", 1); },
+                },
+                likes = "flor_luna", likesThanks = "Una flor de luna... en el norte no crecen. Gracias, caballero.",
+                work = L("i:cuartel:9.5,3.6:v", "i:cuartel:9.5,3.6:v", "a:fire:-2,-2"),
+                social = L("a:fire:2,1", "a:well:1,-1"),
+                sleep = "i:cuartel:2,2.3",
+            },
+            new NpcDef
+            {
+                id = "bjorn", name = "Björn", job = "Herrero y peletero", sprite = "HeroAxeKnight", town = "City_Invernalia", service = "smith", workAnim = "Attack",
+                personality = "Enorme, callado, se ríe con estruendo cuando por fin habla.",
+                bio = "Björn. Forjo acero en el frío y curto pieles de lobo blanco. Una capa mía y una espada mía: eso es todo lo que hace falta en el norte.",
+                first = L("...Hmm. Del sur. Se te nota en la armadura: demasiado fina para este frío. Soy Björn."),
+                again = L("Hmm.", "¿Acero o pieles?", "El yunque está caliente. Es lo único caliente de Valgrimm."),
+                friend = L("¡JA! ¡Mi amigo del sur! Siéntate junto a la fragua, que se te descongelen los dedos."),
+                night = L("Hmm. Tarde. Los lobos aúllan. Ten cuidado ahí fuera."),
+                barks = L("¡Clang!", "Hmm.", "Más fuego."),
+                topics = new[] { ("¿Cómo cazo lobos blancos?", "No corras. Te embisten cuando te acercas. Esquiva la embestida y golpea mientras se recuperan. Su piel vale mucho."),
+                                 ("¿Qué son los muñecos que se mueven?", "Hmm. Espíritus del invierno metidos en la nieve. Parecen quietos. No lo están. Dentro guardan cristal de escarcha.") },
+                quest = new NpcQuest
+                {
+                    title = "PIELES PARA EL INVIERNO", mat = "piel_lobo", n = 3,
+                    offer = "Los niños de la fortaleza pasan frío. Tráeme 3 pieles de lobo blanco y les haré capas. Los lobos cazan en manada por las nieves.",
+                    accepted = "Hmm. Bien.",
+                    progress = "¿Las pieles? Tres.",
+                    done = "¡JA! Buenas pieles. Toma: monedas y dos kits para tu armadura. Los niños no pasarán frío.",
+                    reward = "70 MONEDAS Y 2 KITS DE REPARACIÓN", give = s => { s.coins += 70; s.Give("kit_reparar", 2); },
+                },
+                likes = "hierro", likesThanks = "Hmm. Hierro del bueno. Gracias.",
+                work = L("i:herreria:4.7,4.6:>", "i:herreria:4.7,4.6:>", "i:herreria:3,3.6:^"),
+                social = L("a:fire:-2,1", "a:well:-1,-1"),
+                sleep = "i:herreria:14,5",
+            },
+            new NpcDef
+            {
+                id = "sigrid", name = "Sigrid", job = "Posadera de la Jarra Helada", sprite = "HeroSwordswoman", town = "City_Invernalia", service = "inn", workAnim = "Interact",
+                personality = "Risueña, mandona, sabe todos los chismes del norte.",
+                bio = "¡Sigrid, de la Jarra Helada! La única posada en cien leguas con el hidromiel caliente. Aquí se descansa, se come y se cuenta todo.",
+                first = L("¡Un forastero! ¡Pasa, pasa, que entra el frío! Soy Sigrid. ¿Hidromiel caliente? La primera jarra la paga la casa."),
+                again = L("¡Mi forastero favorito!", "¿Lo de siempre? Sopa y fuego.", "Cuéntame qué has visto ahí fuera."),
+                friend = L("¡Ya estás aquí! Te he guardado la mejor silla, la que está junto a la chimenea."),
+                night = L("La posada nunca cierra en Valgrimm. Nadie debería pasar la noche a la intemperie."),
+                barks = L("¡Hidromiel caliente!", "¡Cerrad esa puerta!", "¡Ja, ja!"),
+                topics = new[] { ("¿Qué se cuenta en la posada?", "Que la reina no duerme por el coloso. Que Björn está enamorado y no lo dice. Y que en el lago helado hay pingüinos que se deslizan sobre la tripa. ¡Eso último es verdad!"),
+                                 ("¿Cómo se sobrevive aquí?", "Comida caliente, ropa de lana y no alejarse de los caminos de noche. Y no te acerques a los muñecos de nieve. Nunca.") },
+                quest = new NpcQuest
+                {
+                    title = "LEÑA PARA LA JARRA HELADA", mat = "lena", n = 8,
+                    offer = "La chimenea se come la leña como un oso hambriento. ¿Me traes 8 de leña? Talando pinos con tu arma la consigues.",
+                    accepted = "¡Eres un sol! Bueno, aquí no hay sol. ¡Eres una hoguera!",
+                    progress = "¿Y mi leña? Necesito 8.",
+                    done = "¡La chimenea te lo agradece! Toma: guiso del cazador y unas monedas. Y aquí siempre tendrás sitio.",
+                    reward = "40 MONEDAS Y 3 GUISOS", give = s => { s.coins += 40; s.Give("guiso", 3); },
+                },
+                likes = "carne", likesThanks = "¡Carne fresca! Esta noche hay asado. Gracias, cielo.",
+                work = L("i:posada:4.5,2.3:v", "i:posada:4.5,2.3:v", "i:posada:8.5,8.4"),
+                social = L("i:posada:3,7.6"),
+                sleep = "i:posada:18,7.8",
+            },
+            new NpcDef
+            {
+                id = "halvar", name = "Capitán Halvar", job = "Capitán de la guardia", sprite = "HeroCrusader", town = "City_Invernalia", nightOwl = true,
+                personality = "Veterano, seco, desconfiado, pero justo.",
+                bio = "Halvar, capitán de la guardia de Valgrimm. Treinta inviernos en estas murallas. Ningún orco las ha cruzado mientras yo estaba de guardia.",
+                first = L("Alto. Nombre y motivo. ...Un caballero. Bien. Si vienes a ayudar, hay trabajo. Si vienes a robar, hay calabozo."),
+                again = L("Caballero.", "Las murallas aguantan. Por ahora.", "¿Alguna novedad en los caminos?"),
+                friend = L("Caballero. Me alegra verte vivo. No es poco, en el norte."),
+                night = L("De noche se ven las antorchas de los orcos en los picos. Estamos atentos."),
+                barks = L("¡Atentos!", "Ojos en la nieve.", "Nadie duerme en guardia."),
+                topics = new[] { ("¿Quién ataca la fortaleza?", "Orcos del hielo, sobre todo. Bajan de los picos en partidas. Y de vez en cuando una manada de lobos blancos se acerca demasiado.") },
+                quest = new NpcQuest
+                {
+                    title = "LIMPIAR LOS PICOS", n = 10, counter = s => s.orcKills,
+                    offer = "Las partidas de orcos asaltan las caravanas. Derriba a 10 orcos y te pagaré como a uno de mis hombres. Mejor que a uno de mis hombres.",
+                    accepted = "Bien. Vuelve con la cuenta.",
+                    progress = "¿Cuántos orcos llevas?",
+                    done = "Diez orcos menos. Las caravanas pasarán. Toma tu paga y estos aceites: con ellos tu espada corta el hielo.",
+                    reward = "90 MONEDAS Y 2 ACEITES GÉLIDOS", give = s => { s.coins += 90; s.Give("aceite_hielo", 2); },
+                },
+                work = L("a:fire:0,-3:v", "a:fire:-4,2", "a:fire:4,2"),
+                social = L("a:fire:2,-1"),
+                sleep = "a:fire:0,-3:v",
+            },
         };
 
         static Dictionary<string, NpcDef> _byId;

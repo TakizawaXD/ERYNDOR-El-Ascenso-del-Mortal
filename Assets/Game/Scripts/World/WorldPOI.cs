@@ -20,7 +20,7 @@ namespace WoodsGame
 
         void Update()
         {
-            if (Discovered || Time.frameCount % 15 != 0) return;
+            if (Discovered || !FramePacing.Every(15)) return;
             var p = PlayerController.Current;
             if (p == null || Vector2.Distance(p.transform.position, transform.position) > revealRadius) return;
             GameManager.State.Set(Id);

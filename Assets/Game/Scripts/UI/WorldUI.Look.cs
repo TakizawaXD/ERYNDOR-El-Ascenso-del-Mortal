@@ -13,7 +13,7 @@ namespace WoodsGame
     /// Nothing changes on the hero until Guardar (the colours are then saved with the game); Esc or Cancelar drop the changes.</summary>
     public partial class WorldUI
     {
-        const float LookW = 300, LookH = 172, LookRowH = 11;
+        const float LookW = 300, LookH = 176, LookRowH = 10;
         RectTransform _look;
         Image _lookPreview;
         Material _lookMat;
@@ -30,14 +30,16 @@ namespace WoodsGame
         float _lookFrameT;
         const int MaxGarmentRows = 5;
 
-        int RowPalette => MaxGarmentRows;
-        int RowHue => MaxGarmentRows + 1;
-        int RowSat => MaxGarmentRows + 2;
-        int RowVal => MaxGarmentRows + 3;
-        int RowSave => MaxGarmentRows + 4;
-        int RowReset => MaxGarmentRows + 5;
-        int RowCancel => MaxGarmentRows + 6;
-        int LookRows => MaxGarmentRows + 7;
+        int RowOutfit => MaxGarmentRows;                 // 2026-12-05: ready-made outfits, every garment at once
+        int RowPalette => MaxGarmentRows + 1;
+        int RowHue => MaxGarmentRows + 2;
+        int RowSat => MaxGarmentRows + 3;
+        int RowVal => MaxGarmentRows + 4;
+        int RowSave => MaxGarmentRows + 5;
+        int RowReset => MaxGarmentRows + 6;
+        int RowCancel => MaxGarmentRows + 7;
+        int LookRows => MaxGarmentRows + 8;
+        int _lookOutfit = -1;
 
         void BuildLook()
         {
@@ -65,7 +67,7 @@ namespace WoodsGame
             for (int i = 0; i < LookRows; i++)
             {
                 int k = i;
-                float y = -20 - i * LookRowH - (i >= RowPalette ? 4 : 0) - (i >= RowSave ? 4 : 0);
+                float y = -20 - i * LookRowH - (i >= RowOutfit ? 4 : 0) - (i >= RowSave ? 4 : 0);
                 var row = UIRoot.Rect(box, "Row" + i, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0, y), new Vector2(w, LookRowH - 1));
                 var hit = row.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0); hit.raycastTarget = true;
                 var hi = UIRoot.Img(row, null, false); hi.color = new Color(1f, 0.78f, 0.35f, 0f); Stretch(hi.rectTransform);
@@ -78,7 +80,9 @@ namespace WoodsGame
                     sr.anchoredPosition = new Vector2(-3, 0); sr.sizeDelta = new Vector2(16, 7);
                 }
                 var trig = row.gameObject.AddComponent<EventTrigger>();
-                AddTrigger(trig, EventTriggerType.PointerEnter, () => { if (k != RowPalette) SelectLookRow(k); });
+                // hovering a garment row used to make it the garment being edited: on the way down to the palette the mouse
+                // crossed the other garments and the colour went to the last one (Botas). Garments change on a click only.
+                AddTrigger(trig, EventTriggerType.PointerEnter, () => { if (k > RowPalette) SelectLookRow(k); });
                 AddTrigger(trig, EventTriggerType.PointerClick, () => { SelectLookRow(k); LookConfirm(); });
                 _lookRows.Add((hi, label, sw));
             }
@@ -123,7 +127,7 @@ namespace WoodsGame
             ui._lookGarments = HeroLook.For(ui._lookChar);
             ui._lookWork = new Dictionary<string, LookEntry>();
             foreach (var kv in HeroLook.Saved(s, ui._lookChar)) ui._lookWork[kv.Key] = new LookEntry { character = kv.Value.character, garment = kv.Key, h = kv.Value.h, s = kv.Value.s, v = kv.Value.v };
-            ui._lookGarment = 0; ui._lookRow = 0;
+            ui._lookGarment = 0; ui._lookRow = 0; ui._lookOutfit = -1;
             ui._lookName.text = UIRoot.Pretty(s.DisplayName);
             ui._lookClass.text = UIRoot.Pretty(s.Class.name);
             Open(ui._look);
@@ -169,14 +173,31 @@ namespace WoodsGame
             RefreshLook();
         }
 
+        /// <summary>A ready-made outfit: every garment gets its colour at once (A/D or a click go through them).</summary>
+        void PickOutfit(int i)
+        {
+            int n = HeroLook.Outfits.Length;
+            if (_lookGarments.Length == 0 || n == 0) return;
+            _lookOutfit = ((i % n) + n) % n;
+            var o = HeroLook.Outfits[_lookOutfit];
+            for (int g = 0; g < _lookGarments.Length; g++)
+            {
+                Color.RGBToHSV(o.colors[g % o.colors.Length], out var h, out var sa, out var v);
+                _lookWork[_lookGarments[g].id] = new LookEntry { character = _lookChar, garment = _lookGarments[g].id, h = h, s = sa, v = v };
+            }
+            Sfx.Play("select", 0.6f);
+            RefreshLook();
+        }
+
         void LookInput()
         {
             if (GameInput.Up) { int r = _lookRow - 1; if (r < MaxGarmentRows && r >= _lookGarments.Length) r = Mathf.Max(0, _lookGarments.Length - 1); SelectLookRow(Mathf.Max(0, r)); return; }
-            if (GameInput.Down) { int r = _lookRow + 1; if (r < MaxGarmentRows && r >= _lookGarments.Length) r = RowPalette; SelectLookRow(Mathf.Min(LookRows - 1, r)); return; }
+            if (GameInput.Down) { int r = _lookRow + 1; if (r < MaxGarmentRows && r >= _lookGarments.Length) r = RowOutfit; SelectLookRow(Mathf.Min(LookRows - 1, r)); return; }
             int dir = GameInput.Left ? -1 : GameInput.Right ? 1 : 0;
             if (dir != 0)
             {
                 if (_lookRow < MaxGarmentRows && _lookGarments.Length > 0) SelectLookRow((_lookGarment + dir + _lookGarments.Length) % _lookGarments.Length);
+                else if (_lookRow == RowOutfit) PickOutfit(_lookOutfit + dir);
                 else if (_lookRow == RowPalette) PickSwatch((_lookSwatch + dir + HeroLook.Presets.Length + 1) % (HeroLook.Presets.Length + 1));
                 else if (_lookRow >= RowHue && _lookRow <= RowVal && CurGarment != null)
                 {
@@ -204,7 +225,8 @@ namespace WoodsGame
                 UIRoot.Toast("APARIENCIA GUARDADA", 1.6f);
                 CloseAll();
             }
-            else if (_lookRow == RowReset) { _lookWork.Clear(); _lookSwatch = HeroLook.Presets.Length; Sfx.Play("cancel", 0.6f); RefreshLook(); }
+            else if (_lookRow == RowOutfit) PickOutfit(_lookOutfit + 1);
+            else if (_lookRow == RowReset) { _lookWork.Clear(); _lookOutfit = -1; _lookSwatch = HeroLook.Presets.Length; Sfx.Play("cancel", 0.6f); RefreshLook(); }
             else if (_lookRow == RowCancel) { Sfx.Play("cancel", 0.6f); CloseAll(); }
         }
 
@@ -226,6 +248,11 @@ namespace WoodsGame
                     if (i == _lookGarment && !sel) label.color = Ink;
                     _lookWork.TryGetValue(g.id, out var e);
                     sw.color = HeroLook.Swatch(g, e);
+                    continue;
+                }
+                if (i == RowOutfit)
+                {
+                    label.text = UIRoot.Pretty("Conjunto:  < " + (_lookOutfit < 0 ? "Ninguno" : HeroLook.Outfits[_lookOutfit].name) + " >");
                     continue;
                 }
                 label.text = UIRoot.Pretty(i == RowPalette ? "Color" : i == RowHue ? "Tono" : i == RowSat ? "Saturación" : i == RowVal ? "Brillo"

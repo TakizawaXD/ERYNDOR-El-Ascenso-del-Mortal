@@ -36,10 +36,10 @@ namespace WoodsGame
         public static readonly Dictionary<string, Garment[]> Garments = new Dictionary<string, Garment[]>
         {
             { "Soldier", new[] {
-                G("armor", "Armadura", "607581", "425c6b", "9badb7", "c5d0d5", "6f828d", "7f909a"),
-                G("tunic", "Túnica", "672020", "8f3838", "4c1a1a"),
-                G("leather", "Cinturón y correas", "7b4e16", "946835", "b78c61"),
-                G("boots", "Botas", "534545") } },
+                // 2026-12-05: Soldier now wears the pack's real animations, recoloured (tinypack3.py): these are those colours
+                G("armor", "Armadura", "58777b", "3b6166", "939392", "bbb1aa", "696f71", "797a7b"),
+                G("tunic", "Túnica", "62182a", "882d44", "5d0c1b"),
+                G("leather", "Cinturón y correas", "752b0b", "8d4629", "ae6a54", "864529") } },
             { "HeroKnight", new[] {
                 G("armor", "Armadura", "7f909a", "607581", "9badb7", "425c6b", "6f828d", "516977", "b7c6cc", "c5d0d5", "c2d2db", "8fa1ae", "a7bcc3", "0e2838", "07161f", "0a212f"),
                 G("plume", "Penacho y capa", "943838", "b16363", "7b3535", "8f3838", "672020"),
@@ -87,6 +87,23 @@ namespace WoodsGame
             ("Negro", new Color32(0x30, 0x2c, 0x34, 0xff)), ("Blanco", new Color32(0xe8, 0xe8, 0xec, 0xff)), ("Amarillo", new Color32(0xe8, 0xc8, 0x30, 0xff)),
             ("Morado", new Color32(0x80, 0x40, 0xc0, 0xff)), ("Naranja", new Color32(0xe0, 0x78, 0x28, 0xff)), ("Rosa", new Color32(0xe8, 0x78, 0xb0, 0xff)),
             ("Cian", new Color32(0x30, 0xc0, 0xd0, 0xff)), ("Marrón", new Color32(0x80, 0x50, 0x28, 0xff)), ("Gris", new Color32(0x80, 0x84, 0x8c, 0xff)),
+        };
+
+        static Color C(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 0xff);
+
+        /// <summary>Ready-made outfits (2026-12-05): the hero's garments, in order, take these colours (repeated if he wears more).</summary>
+        public static readonly (string name, Color[] colors)[] Outfits =
+        {
+            ("Guardia real", new[] { C(0x3058c8), C(0xe0b040), C(0xe8e8ec), C(0x302c34) }),
+            ("Sombra", new[] { C(0x302c34), C(0x7038b0), C(0x484050), C(0x201c24) }),
+            ("Bosque", new[] { C(0x387a40), C(0x805028), C(0x5a8a3a), C(0x4a3020) }),
+            ("Sangre", new[] { C(0xa02020), C(0x302c34), C(0xc04030), C(0x401818) }),
+            ("Escarcha", new[] { C(0x60c0e0), C(0xe8eef4), C(0x3080c0), C(0xa0d8f0) }),
+            ("Dorado", new[] { C(0xe8c030), C(0xf0f0e8), C(0xc09020), C(0x806020) }),
+            ("Ceniza", new[] { C(0x80848c), C(0xe07828), C(0x5a5c64), C(0x302c34) }),
+            ("Rosa salvaje", new[] { C(0xe878b0), C(0x30c0d0), C(0xf0d0e0), C(0x803060) }),
+            ("Magma", new[] { C(0x2a2028), C(0xf06020), C(0xffb030), C(0x601810) }),
+            ("Mar", new[] { C(0x20a0a0), C(0xe8e0c0), C(0x205890), C(0x40c8b0) }),
         };
 
         static Material _mat;

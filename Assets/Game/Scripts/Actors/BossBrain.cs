@@ -34,6 +34,8 @@ namespace WoodsGame
 
         void Awake() { _e = GetComponent<EnemyController>(); }
 
+        void OnEnable() { Phase = 1; _busy = false; _crumbled = false; _next = 0; }      // a creature that comes back starts over
+
         void Update()
         {
             if (_e.health.IsDead) { Crumble(); return; }
@@ -167,6 +169,9 @@ namespace WoodsGame
                     moves.Add(() => Wave(Phase == 1 ? 1 : 2));
                     if (Phase >= 2) { moves.Add(() => Charge(p)); moves.Add(() => Summon(2)); }
                     if (Phase >= 3) moves.Add(() => Rings(2, FxKind.Dust));
+                    break;
+                case "plaguelich": // El Lich Pestilente (2026-12-05): its own skulls, poison and fire, and it thinks
+                    PlagueMoves(p, moves);
                     break;
                 default:   // summoner
                     moves.Add(() => Fan(p, GameAssets.I.fireballPrefab, 3, 36f, 6.5f));
@@ -442,6 +447,148 @@ namespace WoodsGame
             Fx.Spawn(FxKind.Summon, transform.position, -1, 6f);
             yield return new WaitForSeconds(0.25f);
             if (p != null) yield return FanE(p, GameAssets.I.fireballPrefab, Phase == 1 ? 5 : 7, 60f, 7f, Element.Fire);
+        }
+
+        // ------------------------------------------------------------ El Lich Pestilente
+        // It reads the fight instead of cycling: too close -> it vanishes and reappears far away, behind a skull volley;
+        // you keep moving -> it aims where you will be; you stand still or hide in a corner -> miasma under your feet;
+        // already poisoned -> it sets you on fire too (and the other way round), so the two keep eating you.
+        void PlagueMoves(PlayerController p, List<System.Func<IEnumerator>> moves)
+        {
+            float dist = Vector2.Distance(p.transform.position, transform.position);
+            var prb = p.GetComponent<Rigidbody2D>();
+            bool moving = prb && prb.linearVelocity.sqrMagnitude > 1f;
+            bool poisoned = Poison.IsPoisoned(p.health), burning = Burning.IsBurning(p.health);
+            if (dist < 2.4f) { moves.Add(() => PlagueEscape(p)); return; }
+            if (!moving && Random.value < 0.75f) { moves.Add(() => Miasma(p, Phase == 1 ? 3 : 5)); return; }
+            if (poisoned && !burning) { moves.Add(() => FireSkulls(p, Phase == 1 ? 3 : 4)); return; }
+            if (burning && !poisoned) { moves.Add(() => PlagueVolley(p, Phase == 1 ? 3 : 5)); return; }
+            moves.Add(() => PlagueVolley(p, Phase == 1 ? 3 : 5));
+            moves.Add(() => Miasma(p, Phase == 1 ? 3 : 5));
+            moves.Add(() => FireSkulls(p, Phase == 1 ? 2 : 4));
+            moves.Add(() => Summon(Phase == 1 ? 1 : 2));
+            if (Phase >= 2) moves.Add(() => PlagueEscape(p));
+            if (Phase >= 3) { moves.Add(() => PlagueNova(Phase == 3 ? 16 : 12)); moves.Add(() => MiasmaRing(p)); }
+        }
+
+        /// <summary>Where the player will be in <paramref name="t"/> seconds (its velocity, against walls).</summary>
+        Vector2 Lead(PlayerController p, float t)
+        {
+            var prb = p.GetComponent<Rigidbody2D>();
+            Vector2 at = (Vector2)p.transform.position + (prb ? prb.linearVelocity * t : Vector2.zero);
+            var wi = WorldInfo.Current;
+            return wi == null || wi.Walkable(at) ? at : (Vector2)p.transform.position;
+        }
+
+        /// <summary>A fan of plague skulls aimed where you are going (poison).</summary>
+        IEnumerator PlagueVolley(PlayerController p, int n)
+        {
+            LastMove = "plague_volley";
+            _e.Hold(1.0f);
+            _e.Face(p.Body - _e.Body);
+            _e.PlayAnim("SpecialAttack");
+            yield return new WaitForSeconds(0.5f);
+            if (p == null) yield break;
+            float speed = 6.5f + Phase * 0.5f;
+            Vector2 target = Lead(p, Vector2.Distance(p.Body, _e.Body) / speed) + Vector2.up * (p.Body.y - p.transform.position.y);
+            Vector2 aim = (target - _e.Body).normalized;
+            float spread = 16f + 8f * n;
+            for (int i = 0; i < n; i++)
+                LichFx.Shoot(LichFx.Kind.Plague, _e.Body + aim * 0.8f, Quaternion.Euler(0, 0, n == 1 ? 0 : -spread / 2 + spread * i / (n - 1)) * aim,
+                             speed, Dmg(_e.rangedDamage), _e.health.team, transform);
+            Sfx.Play("magic", 0.7f);
+            yield return new WaitForSeconds(0.25f);
+        }
+
+        /// <summary>Fire skulls that hunt you (they burn).</summary>
+        IEnumerator FireSkulls(PlayerController p, int n)
+        {
+            LastMove = "fire_skulls";
+            _e.Hold(1.1f);
+            _e.PlayAnim("CastSpell");
+            yield return new WaitForSeconds(0.45f);
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 d = Quaternion.Euler(0, 0, i * 360f / n + 30f) * Vector2.right;
+                var pr = LichFx.Shoot(LichFx.Kind.Ember, _e.Body + d * 0.7f, d, 4.2f, Dmg(_e.rangedDamage), _e.health.team, transform);
+                if (pr) { pr.life = 4.8f; var h = pr.gameObject.AddComponent<HomingShot>(); h.turn = 120f + Phase * 20f; h.seconds = 2.6f; h.speed = 4.2f; }
+            }
+            Sfx.Play("fireball", 0.7f);
+        }
+
+        /// <summary>Pools of miasma under you and where you are running to: a moment to step away, then they poison.</summary>
+        IEnumerator Miasma(PlayerController p, int n)
+        {
+            LastMove = "miasma";
+            _e.Hold(0.9f);
+            _e.PlayAnim("CastSpell");
+            yield return new WaitForSeconds(0.35f);
+            if (p == null) yield break;
+            MiasmaPool.Spawn(LichFx.Kind.Plague, p.transform.position, 1.3f, 0.9f, 5f, Phase, transform);
+            MiasmaPool.Spawn(LichFx.Kind.Plague, Lead(p, 1.2f), 1.3f, 1.1f, 5f, Phase, transform);
+            var wi = WorldInfo.Current;
+            for (int i = 2; i < n; i++)
+            {
+                Vector2 at = (Vector2)p.transform.position + Random.insideUnitCircle.normalized * Random.Range(2f, 3.5f);
+                if (wi != null && !wi.Walkable(at)) continue;
+                MiasmaPool.Spawn(i % 3 == 2 && Phase >= 2 ? LichFx.Kind.Ember : LichFx.Kind.Plague, at, 1.2f, 1.2f, 5f, Phase, transform);
+            }
+            Sfx.Play("summon", 0.5f);
+        }
+
+        /// <summary>Phase 3: a ring of miasma closes around you, only one gap left.</summary>
+        IEnumerator MiasmaRing(PlayerController p)
+        {
+            LastMove = "miasma_ring";
+            _e.Hold(1.0f);
+            _e.PlayAnim("CastSpell");
+            yield return new WaitForSeconds(0.4f);
+            if (p == null) yield break;
+            Vector2 c = p.transform.position;
+            int gap = Random.Range(0, 8);
+            for (int i = 0; i < 8; i++)
+                if (i != gap) MiasmaPool.Spawn(i % 2 == 0 ? LichFx.Kind.Plague : LichFx.Kind.Ember, c + (Vector2)(Quaternion.Euler(0, 0, i * 45f) * Vector2.right) * 2.6f, 1.1f, 1.3f, 4f, 2, transform);
+            Sfx.Play("summon", 0.7f);
+        }
+
+        /// <summary>Too close: it melts into smoke, leaves a pool where it stood and comes back far from you, shooting.</summary>
+        IEnumerator PlagueEscape(PlayerController p)
+        {
+            LastMove = "plague_escape";
+            Fx.Spawn(FxKind.Poof, _e.Body);
+            Sfx.Play("blink", 0.8f);
+            MiasmaPool.Spawn(LichFx.Kind.Plague, transform.position, 1.4f, 0.5f, 4f, Phase, transform);
+            var wi = WorldInfo.Current;
+            var rb = GetComponent<Rigidbody2D>();
+            Vector2 best = transform.position; float bestD = 0;
+            for (int i = 0; i < 14 && p != null; i++)
+            {
+                Vector2 t = (Vector2)p.transform.position + Random.insideUnitCircle.normalized * Random.Range(5f, 7.5f);
+                if (wi != null && !wi.Walkable(t)) continue;
+                float d = Vector2.Distance(t, p.transform.position);
+                if (d > bestD) { bestD = d; best = t; }
+            }
+            if (rb) rb.position = best; transform.position = best;
+            LichFx.Play(LichFx.Circle(LichFx.Kind.Plague), best, 18f, -10);
+            yield return new WaitForSeconds(0.3f);
+            if (p != null) yield return PlagueVolley(p, Phase == 1 ? 3 : 5);
+        }
+
+        /// <summary>Phase 3: skulls of both kinds burst out in every direction.</summary>
+        IEnumerator PlagueNova(int n)
+        {
+            LastMove = "plague_nova";
+            _e.Hold(1.2f);
+            _e.PlayAnim("CastSpell");
+            yield return new WaitForSeconds(0.55f);
+            CameraFollow.Shake(0.3f, 0.12f);
+            float off = Random.value * 360f;
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 d = Quaternion.Euler(0, 0, off + i * 360f / n) * Vector2.right;
+                LichFx.Shoot(i % 2 == 0 ? LichFx.Kind.Plague : LichFx.Kind.Ember, _e.Body + d * 0.8f, d, 5.2f, Dmg(_e.rangedDamage), _e.health.team, transform);
+            }
+            Sfx.Play("magic_burst", 0.8f);
         }
 
         /// <summary>Lowers its head, then charges in a straight line; the floor it crosses breaks behind it.</summary>

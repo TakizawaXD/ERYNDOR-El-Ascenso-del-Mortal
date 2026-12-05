@@ -11,7 +11,7 @@ namespace WoodsGame
         void Update()
         {
             var p = PlayerController.Current;
-            if (p == null || _anim == null || Time.frameCount % 10 != 0) return;
+            if (p == null || _anim == null || !FramePacing.Every(10)) return;
             Vector2 to = p.transform.position - transform.position;
             Look(to.sqrMagnitude < 9f ? Combat.Snap4(to) : Vector2.down);
         }

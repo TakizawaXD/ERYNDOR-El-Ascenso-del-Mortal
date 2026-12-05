@@ -78,7 +78,7 @@ namespace WoodsGame.EditorTools
         }
 
         /// <summary>A lich of the dungeons: floats, teleports around you, throws soul bolts, summons the dead (BossBrain "lich").</summary>
-        static GameObject LichPrefab(string id, string title, string flag, Color fx, string[] minions, int hp, string pattern = "lich")
+        static GameObject LichPrefab(string id, string title, string flag, Color fx, string[] minions, int hp, string pattern = "lich", System.Action<EnemyController> tweak = null)
         {
             if (!System.IO.File.Exists($"{ProjectRoot}/{Chars}/{id}/{id}_animations.json"))
             { Debug.LogError($"[GameBuilder] lich art missing for {id} (python Tools/CharAnim/lichpack.py)"); return null; }
@@ -93,6 +93,7 @@ namespace WoodsGame.EditorTools
                 BossLook(go, pattern, fx, minions, 0.42f, 1.2f);
                 var spr = go.transform.Find("Sprite");
                 if (spr) spr.localScale = new Vector3(0.35f, 0.35f, 1);      // the pack's lich is 115 px tall: 70 % keeps him a giant, not a wall
+                tweak?.Invoke(e);
             });
         }
 
@@ -124,6 +125,40 @@ namespace WoodsGame.EditorTools
             LichPrefab("LichFrost", "EL LICH DE ESCARCHA", "boss_L1", new Color(0.45f, 0.85f, 1f), new[] { "SkeletonSpear", "OrcFrost" }, 100, "frostlich");
             LichPrefab("LichEmber", "EL LICH DE BRASAS", "boss_L2", new Color(1f, 0.5f, 0.15f), new[] { "FlameSkull", "SkeletonAxe" }, 105, "emberlich");
             LichPrefab("LichBlood", "EL LICH DE SANGRE", "boss_L3", new Color(1f, 0.25f, 0.3f), new[] { "BloodMonster", "Skeleton" }, 105, "bloodlich");
+            // El Lich Pestilente (2026-12-05): haunts some caves. Not a milestone boss: a champion that comes back after three
+            // days, with its own skulls (poison and fire), miasma pools and a mind of its own (BossBrain "plaguelich")
+            LichPrefab("LichPlague", "EL LICH PESTILENTE", "", new Color(0.62f, 1f, 0.25f), new[] { "BloodToxic", "SlimeGreen" }, 70, "plaguelich", e =>
+            {
+                e.isBoss = false; e.rank = EnemyRank.Champion;
+                e.damage = 3; e.rangedDamage = 3; e.rangedCooldown = 2.0f; e.rangedMin = 3f; e.rangedMax = 8.5f;
+                e.aggroRange = 9f; e.chaseSpeed = 2.1f; e.xpReward = 120; e.coins = 50;
+                var b = e.GetComponent<BossBrain>(); if (b) { b.cooldown = 3.2f; b.maxMinions = 3; }
+            });
+        }
+
+        /// <summary>The caves El Lich Pestilente haunts: the creature nearest the middle of each becomes the lich.</summary>
+        static readonly string[] PlagueCaves = { "Cave_Gruta", "Cave_Minas", "Crypt_Real", "Crypt_Arena" };
+
+        static HashSet<int> PlagueLichLines(string[] lines)
+        {
+            var pick = new HashSet<int>();
+            foreach (var id in PlagueCaves)
+            {
+                var place = MapDB.Places.FirstOrDefault(pl => pl.id == id);
+                if (place == null) continue;
+                var c = place.cells.center;
+                int best = -1; float bestD = float.MaxValue;
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (!lines[i].StartsWith("ENEMY ")) continue;
+                    var p = lines[i].Split(new[] { ' ' }, 5);
+                    if (p.Length > 4 || !int.TryParse(p[2], out int x) || !int.TryParse(p[3], out int row) || !place.Contains(x, row)) continue;
+                    float d = Vector2.Distance(new Vector2(x, row), c);
+                    if (d < bestD) { bestD = d; best = i; }
+                }
+                if (best >= 0) pick.Add(best);
+            }
+            return pick;
         }
 
         /// <summary>Glowing eyes + aura per regional enemy type (their silhouettes are drawn by Tools/CharAnim/features.py).</summary>

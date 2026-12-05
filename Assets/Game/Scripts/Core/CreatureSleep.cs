@@ -11,7 +11,8 @@ namespace WoodsGame
     /// Enemies are only switched off once they have put themselves to sleep (their own AI decides that, as before).</summary>
     public class CreatureSleep : MonoBehaviour
     {
-        const int PerFrame = 400;                 // entries re-checked each frame
+        const int PerFrame = 400;                 // at most this many entries re-checked each frame
+        const float Cycle = 0.15f;                // seconds to go through every entry once
         const float AnimalSleep = 24f, AnimalWake = 21f;
         const float PickupSleep = 22f, PickupWake = 19f;
         const float EnemyMargin = 5f;             // beyond the enemy's own sleep range (EnemyController.ActiveRange)
@@ -52,7 +53,9 @@ namespace WoodsGame
             if (p == null || All.Count == 0) return;
             Vector2 hero = p.transform.position;
             // a teleport (door, gate, fast travel): check everything at once so nothing is left frozen in view
-            int budget = (hero - _lastHero).sqrMagnitude > 100f ? All.Count : Mathf.Min(PerFrame, All.Count);
+            // the whole list every ~0.15 s whatever the frame rate (at 120 fps each frame checks half as many as at 60)
+            int budget = (hero - _lastHero).sqrMagnitude > 100f ? All.Count
+                       : Mathf.Min(All.Count, Mathf.Clamp(Mathf.CeilToInt(All.Count * Time.unscaledDeltaTime / Cycle), 40, PerFrame));
             _lastHero = hero;
             for (int n = 0; n < budget; n++)
             {

@@ -122,7 +122,7 @@ namespace WoodsGame
             char r = p != null ? wi.RegionAt(p.transform.position) : '\0';
             r = r == 'q' || r == 'u' || r == 'v' || r == 'B' ? 'l' : r == 'r' || r == 'w' || r == 'y' ? 'm' : r == 's' || r == 'x' ? 'k' : r == 'z' ? 'n' : r == 't' || r == 'A' ? 'p' : r;     // generated caves borrow the catacombs' pieces
             if (r == '\0') r = wi.mapId == "Zone_MonteCeniza" ? 'g' : (_region != null ? _region[_region.Length - 1] : 'a');
-            string cand = "region_" + r;
+            string cand = DungeonAtmosphere.IsCastleRegion(r) && HasPiece("castle") ? "castle" : "region_" + r;   // the ten castles share one dark theme
             if (!HasPiece(cand)) cand = "region_a";
             // a region must hold for a moment before the music changes (walking along a border)
             if (_region == null) { _region = cand; _regionCandidate = cand; }

@@ -38,7 +38,7 @@ namespace WoodsGame
         protected override void Update()
         {
             base.Update();
-            if (_sr == null || Time.frameCount % 15 != 0) return;
+            if (_sr == null || !FramePacing.Every(15)) return;
             bool show = Ready;
             _sr.sprite = show ? ready : picked;
             if (NightOnly && show) _sr.color = DayNight.IsNight ? Color.white : new Color(0.75f, 0.8f, 0.75f);   // closed by day

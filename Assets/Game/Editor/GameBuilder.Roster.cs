@@ -24,7 +24,7 @@ namespace WoodsGame.EditorTools
             ("Skeleton",        "ESQUELETO",            EnemyKind.Demon,        AIProfile.Pack,        7, 2, 2.3f, 6f,   false, 4),
             ("SkeletonSpear",   "ESQUELETO LANCERO",    EnemyKind.Demon,        AIProfile.Duelist,    11, 3, 2.3f, 6f,   false, 8),
             ("SkeletonWarrior", "ESQUELETO GUERRERO",   EnemyKind.Demon,        AIProfile.Brute,      12, 3, 2.0f, 6f,   false, 8),
-            ("SkeletonAxe",     "ESQUELETO HACHERO",    EnemyKind.Demon,        AIProfile.Charger,    12, 3, 2.4f, 6.5f, false, 8),
+            ("SkeletonAxe",     "ESQUELETO ARQUERO",    EnemyKind.Demon,        AIProfile.Kiter,       9, 2, 2.4f, 8.5f, true,  7),
             ("Reaper",          "LA PARCA",             EnemyKind.Demon,        AIProfile.Wraith,     14, 4, 2.6f, 8f,   false, 12),
             ("ImpBlade",        "DIABLILLO",            EnemyKind.Demon,        AIProfile.Skirmisher,  6, 2, 3.0f, 6f,   false, 4),
             ("ImpCrossbow",     "DIABLILLO BALLESTERO", EnemyKind.Demon,        AIProfile.Kiter,       6, 2, 2.4f, 7.5f, true,  5),
@@ -56,6 +56,9 @@ namespace WoodsGame.EditorTools
             ("HellMinotaur",    "MINOTAURO INFERNAL",   EnemyKind.Demon,        AIProfile.Charger,    34, 5, 2.8f, 7.5f, false, 20),
             ("HellWarlock",     "BRUJO INFERNAL",       EnemyKind.Demon,        AIProfile.Caster,     18, 3, 2.0f, 8.5f, true,  14),
             ("HellDevil",       "EL DIABLO",            EnemyKind.Demon,        AIProfile.Brute,      60, 5, 2.2f, 9f,   true,  80),
+            // 2026-12-05: the horned wraith with green fire hands (Tools/CharAnim/wispwraith.py): blinks in a green pillar,
+            // throws ghost-fire that poisons, and cuts with a crescent of it up close
+            ("WispWraith",      "ESPECTRO FATUO",       EnemyKind.Demon,        AIProfile.Caster,     16, 3, 2.3f, 8.5f, true,  13),
         };
 
         static readonly Dictionary<string, Color> RosterGlow = new Dictionary<string, Color>
@@ -65,7 +68,7 @@ namespace WoodsGame.EditorTools
             { "Hellhound", new Color(1f, 0.4f, 0.1f) }, { "FireSlug", new Color(1f, 0.55f, 0.15f) }, { "DemonGreat", new Color(1f, 0.35f, 0.15f) },
             { "GoblinShaman", new Color(0.6f, 1f, 0.3f) }, { "SkeletonSpear", new Color(0.5f, 0.9f, 1f) },
             { "LavaSlime", new Color(1f, 0.5f, 0.15f) }, { "HellWarlock", new Color(1f, 0.3f, 0.2f) }, { "HellEye", new Color(1f, 0.3f, 0.3f) },
-            { "HellDevil", new Color(1f, 0.25f, 0.1f) }, { "HellMinotaur", new Color(1f, 0.45f, 0.15f) },
+            { "HellDevil", new Color(1f, 0.25f, 0.1f) }, { "WispWraith", new Color(0.4f, 1f, 0.3f) }, { "HellMinotaur", new Color(1f, 0.45f, 0.15f) },
         };
 
         /// <summary>Called from BuildRpgAssets: prefabs of the new monsters, added to GameAssets.enemyPrefabs.</summary>

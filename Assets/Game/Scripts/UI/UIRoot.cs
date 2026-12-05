@@ -16,7 +16,7 @@ namespace WoodsGame
         public static readonly Color Red = new Color32(0xed, 0x0d, 0x0d, 0xff);
 
         RectTransform _root, _hud, _popups, _bossBar, _bossFill, _dialog, _pause, _over, _victory, _controls;
-        Text _toast, _title, _subtitle, _dialogText, _bossName, _victoryStats;
+        Text _toast, _title, _subtitle, _dialogText, _bossName, _victoryStats, _overInfo;
         Image _fade;
         float _toastUntil, _titleUntil;
         Hud _hudView;
@@ -77,8 +77,7 @@ namespace WoodsGame
 
             // pause / game over / victory ------------------------------------
             _pause = PausePanel();
-            _over = Panel("GameOver", "HAS CAÍDO", out _overMenu, new[] { "VOLVER AL CAMPAMENTO", "MENÚ PRINCIPAL" },
-                new Action[] { () => { _over.gameObject.SetActive(false); GameManager.Respawn(); }, GameManager.ToMenu });
+            _over = GameOverPanel();
             _victory = Panel("Victory", "¡VICTORIA!", out _victoryMenu, new[] { "SEGUIR EXPLORANDO", "MENÚ PRINCIPAL" }, new Action[] { GameManager.KeepExploring, GameManager.ToMenu });
             _victoryStats = Label(_victory, "", new Vector2(0.5f, 0.5f), new Vector2(0, 14), TextAnchor.MiddleCenter, Cream);
             _controls = ControlsPanel(_root);
@@ -122,8 +121,8 @@ namespace WoodsGame
                 new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true),
                                () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); },
                                () => { GameManager.SetPaused(false); WorldUI.OpenAchievements(); }, OpenAccount,
-                               () => ShowControls(true), BugReport.Open, GameManager.ToMenu },
-                new Vector2(-70, -10), soft, Gold, 12, 116);
+                               () => ShowControls(true), BugReport.Open, () => Donate.Show(_root), GameManager.ToMenu },
+                new Vector2(-70, -12), soft, Gold, 11, 116);
             _pauseVol = dim.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
             var bars = dim.gameObject.AddComponent<VolumeBars>();
             bars.Build(box, _pauseMenu, VolumeOptions.MusicRow, VolumeOptions.SfxRow);
@@ -230,6 +229,7 @@ namespace WoodsGame
                 }
             }
             UpdatePopups();
+            if (_over.gameObject.activeSelf) AnimateGameOver();
             UpdateSays();
             if (_toast.text.Length > 0 && Time.unscaledTime > _toastUntil) _toast.text = "";
             if (_title.text.Length > 0 && Time.unscaledTime > _titleUntil) { _title.text = ""; _subtitle.text = ""; }
@@ -429,13 +429,122 @@ namespace WoodsGame
         /// <summary>True while the account panel is open over the pause menu (Esc closes it, not the pause).</summary>
         public static bool AccountOpen => _i != null && _i._account != null && _i._account.gameObject.activeInHierarchy;
 
+        /// <summary>True while the "Donar" sheet is open over the pause menu (Esc closes it, not the pause).</summary>
+        public static bool DonateOpen => Donate.IsOpen;
+
         public static void ShowControls(bool on) { MenuList.Overlay = I._controls.gameObject; I._controls.gameObject.SetActive(on); }
+
+        // ---------------------------------------------------------------- death screen (redesign 2026-12-05)
+        // A cinematic fall: the screen bleeds to dark red, black bands close in from above and below, "HAS CAÍDO" lands big
+        // in blood red with an epitaph under it; then who killed you and where, what the hero was (level, foes beaten, days
+        // lived), what your soul keeps where you fell, the choices, and a piece of advice in the lower band.
+        Image _overDim, _overBandTop, _overBandBot, _overSoulIcon;
+        Text _overTitle, _overEpitaph, _overKiller, _overStats, _overTip;
+        RectTransform _overBox, _overMenuRt;
+        float _overAt;
+
+        static readonly string[] Epitaphs =
+        {
+            "La oscuridad reclama a otro héroe...", "Tu historia no termina aquí.", "Hasta los más valientes caen.",
+            "El bosque guarda silencio por ti.", "Levántate. Eryndor aún te necesita.", "La muerte solo es un mal paso.",
+        };
+        static readonly string[] Tips =
+        {
+            "Consejo: rueda (espacio) a través de los golpes fuertes, eres invulnerable un instante.",
+            "Consejo: un parry justo a tiempo (F) deja al enemigo vendido para un contraataque.",
+            "Consejo: la Voluntad acorta el veneno y las quemaduras; la medicina los cura del todo.",
+            "Consejo: vence a tu alma donde caíste y recuperarás tus monedas y tu bolsa.",
+            "Consejo: descansa en una hoguera para recuperar vida y maná y guardar la partida.",
+            "Consejo: los jefes de las cuevas llaman a los suyos al 60% y al 25% de su vida.",
+            "Consejo: la Suerte te da más monedas y mejor botín en los cuerpos.",
+            "Consejo: la arquera fabrica una flecha cada pocos segundos; no te quedes sin carcaj.",
+        };
+
+        RectTransform GameOverPanel()
+        {
+            var dim = Rect(_root, "GameOver", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _overDim = dim.gameObject.AddComponent<Image>(); _overDim.color = new Color(0.16f, 0.01f, 0.02f, 0f);
+            // cinematic bands
+            _overBandTop = Img(dim, null, false); _overBandTop.color = Color.black;
+            var bt = _overBandTop.rectTransform; bt.anchorMin = new Vector2(0, 1); bt.anchorMax = new Vector2(1, 1); bt.pivot = new Vector2(0.5f, 1); bt.sizeDelta = new Vector2(0, 22);
+            _overBandBot = Img(dim, null, false); _overBandBot.color = Color.black;
+            var bb = _overBandBot.rectTransform; bb.anchorMin = new Vector2(0, 0); bb.anchorMax = new Vector2(1, 0); bb.pivot = new Vector2(0.5f, 0); bb.sizeDelta = new Vector2(0, 22);
+            _overTip = Label(_overBandBot.transform, "", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, new Color32(0xa9, 0xa3, 0xb8, 0xff));
+            _overTip.rectTransform.sizeDelta = new Vector2(300, 12);
+
+            // the title, big
+            _overTitle = Label(dim, "HAS CAÍDO", new Vector2(0.5f, 0.5f), new Vector2(0, 52), TextAnchor.MiddleCenter, new Color32(0xd8, 0x2a, 0x2a, 0xff));
+            var sh = _overTitle.gameObject.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.9f); sh.effectDistance = new Vector2(1, -1);
+            _overEpitaph = Label(dim, "", new Vector2(0.5f, 0.5f), new Vector2(0, 34), TextAnchor.MiddleCenter, new Color32(0xc8, 0xb8, 0xb0, 0xff));
+
+            // the record of the fall
+            _overBox = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(236, 62));
+            var bg = Img(_overBox, GameAssets.I ? GameAssets.I.dialog : null, true); bg.rectTransform.sizeDelta = new Vector2(236, 62);
+            if (!GameAssets.I || !GameAssets.I.dialog) bg.color = new Color(0.06f, 0.03f, 0.06f, 0.92f);
+            _overKiller = Label(_overBox, "", new Vector2(0.5f, 1), new Vector2(0, -6), TextAnchor.UpperCenter, new Color32(0xff, 0x9a, 0x7a, 0xff));
+            _overKiller.rectTransform.sizeDelta = new Vector2(226, 12);
+            _overStats = Label(_overBox, "", new Vector2(0.5f, 1), new Vector2(0, -18), TextAnchor.UpperCenter, Cream);
+            _overStats.rectTransform.sizeDelta = new Vector2(226, 12);
+            _overSoulIcon = Img(_overBox, GameAssets.I ? GameAssets.I.fxHeal != null && GameAssets.I.fxHeal.Length > 0 ? GameAssets.I.fxHeal[0] : null : null, false);
+            _overSoulIcon.color = new Color(0.55f, 0.8f, 1f, 1f);
+            var si = _overSoulIcon.rectTransform; si.anchorMin = si.anchorMax = new Vector2(0, 1); si.pivot = new Vector2(0, 1);
+            si.anchoredPosition = new Vector2(6, -32); si.sizeDelta = new Vector2(16, 16);
+            _overInfo = Label(_overBox, "", new Vector2(0, 1), new Vector2(26, -31), TextAnchor.UpperLeft, new Color32(0xa9, 0xd8, 0xff, 0xff));
+            _overInfo.rectTransform.sizeDelta = new Vector2(204, 26);
+            _overInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            _overMenu = MenuList.Create(dim, new[] { "VOLVER AL CAMPAMENTO", "MENÚ PRINCIPAL" },
+                new Action[] { () => { _over.gameObject.SetActive(false); GameManager.Respawn(); }, GameManager.ToMenu },
+                new Vector2(0, -54), new Color32(0xa9, 0xa3, 0xb8, 0xff), new Color32(0xff, 0xc8, 0x5a, 0xff));
+            _overMenuRt = (RectTransform)_overMenu.transform;
+            dim.gameObject.SetActive(false);
+            return dim;
+        }
 
         public static void ShowGameOver()
         {
-            I._over.gameObject.SetActive(true);
-            I._overMenu.Select(0);
+            var ui = I;
+            var s = GameManager.State;
+            ui._over.gameObject.SetActive(true);
+            ui._overMenu.Select(0);
+            ui._overAt = Time.unscaledTime;
+            ui._overEpitaph.text = Pretty(Epitaphs[UnityEngine.Random.Range(0, Epitaphs.Length)]);
+            ui._overTip.text = Pretty(Tips[UnityEngine.Random.Range(0, Tips.Length)]);
+            var wi = WorldInfo.Current; var p = PlayerController.Current;
+            string place = HellDimension.PlayerInside ? "el Infierno" : Interior.Current != null ? Interior.Current.title
+                         : wi != null && p != null ? wi.NameOf(wi.RegionAt(p.transform.position)) : "";
+            string who = string.IsNullOrEmpty(PlayerController.LastHitBy) ? "" : "Abatido por " + PlayerController.LastHitBy;
+            if (!string.IsNullOrEmpty(place)) who += (who.Length > 0 ? " en " : "Caíste en ") + place;
+            ui._overKiller.text = Pretty(who);
+            ui._overStats.text = s != null ? Pretty($"{s.DisplayName} · Nivel {s.level} · {s.kills} enemigos · día {s.day}") : "";
+            if (ui._overInfo) ui._overInfo.text = HeroSoul.Describe(s);
+            ui.AnimateGameOver();
         }
+
+        /// <summary>The entrance of the death screen (unscaled time: the world may be frozen).</summary>
+        void AnimateGameOver()
+        {
+            float t = Time.unscaledTime - _overAt;
+            float k(float from, float dur) => Mathf.Clamp01((t - from) / dur);
+            float ease(float x) => 1f - (1f - x) * (1f - x);
+            _overDim.color = new Color(0.16f, 0.01f, 0.02f, 0.78f * ease(k(0f, 0.9f)));
+            float band = 22f * ease(k(0.1f, 0.7f));
+            _overBandTop.rectTransform.sizeDelta = new Vector2(0, band);
+            _overBandBot.rectTransform.sizeDelta = new Vector2(0, band);
+            // the title drops in big and settles; then it beats slowly, like a last heartbeat
+            float ti = ease(k(0.25f, 0.5f));
+            float beat = 1f + 0.04f * Mathf.Max(0f, Mathf.Sin((t - 0.8f) * 2.4f)) * (t > 0.8f ? 1f : 0f);
+            _overTitle.rectTransform.localScale = Vector3.one * Mathf.Lerp(4.2f, 2.4f, ti) * beat;
+            _overTitle.color = new Color(0.85f, 0.16f, 0.16f, ti);
+            SetAlpha(_overEpitaph, k(0.7f, 0.6f));
+            float bi = ease(k(1.0f, 0.5f));
+            _overBox.anchoredPosition = new Vector2(0, Mathf.Lerp(-20f, -6f, bi));
+            foreach (var g in _overBox.GetComponentsInChildren<Graphic>()) { var c = g.color; c.a = g == _overSoulIcon ? bi * (0.7f + 0.3f * Mathf.Sin(t * 3f)) : bi; g.color = c; }
+            _overMenuRt.gameObject.SetActive(t > 1.3f);
+            SetAlpha(_overTip, k(1.5f, 0.8f));
+        }
+
+        static void SetAlpha(Graphic g, float a) { if (g) { var c = g.color; c.a = a; g.color = c; } }
 
         public static void ShowVictory()
         {

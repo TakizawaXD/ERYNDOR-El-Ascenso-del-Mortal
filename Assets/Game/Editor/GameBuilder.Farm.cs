@@ -19,6 +19,9 @@ namespace WoodsGame.EditorTools
             ("cow", 6, 0.34f, 0.6f, new[] { "carne", "cuero" }, 1, "acb", 3),
             ("sheep", 4, 0.28f, 0.7f, new[] { "tela", "carne" }, 1, "abe", 4),
             ("boar", 12, 0.3f, 0.85f, new[] { "carne", "carne", "cuero" }, 1, "b", 2),   // wild boars: the West Wood (our own art)
+            ("penguin", 3, 0.2f, 0.7f, new[] { "carne" }, 1, "e", 4),                       // 2026-12-05: the snow (our own art)
+            ("wolfwhite", 10, 0.28f, 1.0f, new[] { "piel_lobo", "carne" }, 1, "e", 3),
+            ("snowman", 8, 0.3f, 0.5f, new[] { "cristal" }, 1, "e", 1),
             ("cat", 3, 0.16f, 0.9f, new string[0], 0, "", 1),          // the kittens: friends, never loot
             ("catgrey", 3, 0.16f, 0.9f, new string[0], 0, "", 1),
         };
@@ -33,7 +36,8 @@ namespace WoodsGame.EditorTools
         {
             foreach (var a in Animals)
             {
-                var sheet = Sheet((a.id == "boar" ? "Assets/Art/World/Nature/" : CF) + $"animal_{a.id}_32x32.png");
+                bool own = a.id == "boar" || a.id == "penguin" || a.id == "wolfwhite" || a.id == "snowman";
+                var sheet = Sheet((own ? "Assets/Art/World/Nature/" : CF) + $"animal_{a.id}_32x32.png");
                 if (sheet.Length < 4) { Debug.LogWarning("[GameBuilder] missing animal sheet " + a.id); continue; }
                 var go = new GameObject("Animal_" + a.id);
                 var rb = go.AddComponent<Rigidbody2D>(); rb.gravityScale = 0; rb.freezeRotation = true; rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
@@ -46,6 +50,10 @@ namespace WoodsGame.EditorTools
                 an.maxHP = a.hp; an.walkSpeed = a.speed; an.drops = a.drops; an.dropCount = a.n; an.sound = Sound(a.id);
                 an.roam = a.id == "chicken" ? 2f : 3.5f;
                 if (a.id == "boar") { an.aggressive = true; an.chargeDamage = 3; an.chargeSpeed = 6f; an.bonusDrop = "colmillo_jabali"; an.bonusChance = 0.6f; an.roam = 4f; }
+                // the white wolves of the snow lunge at you; the living snowmen stand still like scenery until you come close
+                if (a.id == "wolfwhite") { an.aggressive = true; an.chargeDamage = 4; an.chargeSpeed = 7.5f; an.bonusDrop = "colmillo"; an.bonusChance = 0.4f; an.roam = 5f; }
+                if (a.id == "snowman") { an.aggressive = true; an.chargeDamage = 3; an.chargeSpeed = 5f; an.bonusDrop = "aceite_hielo"; an.bonusChance = 0.25f; an.roam = 0.5f; }
+                if (a.id == "penguin") { an.fleeSpeed = 2.6f; an.roam = 2.5f; }
                 if (a.id.StartsWith("cat"))
                 {
                     an.species = "cat"; an.friendly = true; an.fleeSpeed = 3.8f; an.roam = 2.5f;
@@ -162,6 +170,7 @@ namespace WoodsGame.EditorTools
                         if (sp.Length == 0) continue;
                         var a = sp[(int)(Rand01(x, row, 32) * sp.Length) % sp.Length];
                         if (reg == 'b' && Rand01(x, row, 33) < 0.4f) a = Animals.First(q => q.id == "boar");     // the wood is boar country
+                        if (reg == 'e' && MapDB.Places.Any(pl => pl.kind == "town" && pl.Contains(x, row))) continue;  // not inside the snow kingdom
                         Herd(a.id, new Vector2(x + 0.5f, d.h - 1 - row), a.herd);
                     }
             }

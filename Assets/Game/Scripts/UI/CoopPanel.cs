@@ -127,6 +127,7 @@ namespace WoodsGame
 
         public void Close()
         {
+            MobileKeyboard.Close();
             gameObject.SetActive(false);
             if (MenuList.Overlay == gameObject) MenuList.Overlay = null;
         }
@@ -244,7 +245,8 @@ namespace WoodsGame
             if (f == null) return;
             bool on = _rows.IndexOf(f) == _index;
             string shown = _code.Length > 4 ? _code.Substring(0, 4) + "-" + _code.Substring(4) : _code;
-            f.label.text = shown.Length == 0 && !on ? "K 7 Q X - 2 9" : string.Join(" ", shown.ToCharArray()) + (on && (_blink % 1f) < 0.5f ? " _" : "");
+            f.label.text = shown.Length == 0 && MobileKeyboard.Needed && !MobileKeyboard.OpenFor(f) ? "Toca para escribir" :
+                           shown.Length == 0 && !on ? "K 7 Q X - 2 9" : string.Join(" ", shown.ToCharArray()) + (on && (_blink % 1f) < 0.5f ? " _" : "");
             f.label.color = shown.Length == 0 && !on ? Dim : UIRoot.Cream;
         }
 
@@ -304,7 +306,7 @@ namespace WoodsGame
             var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
             enter.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled && i != _index) { _index = i; Paint(); Sfx.Play("select", 0.4f); } });
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled) { _index = i; Paint(); if (!row.field) Activate(); } });
+            click.callback.AddListener(_ => { int i = _rows.IndexOf(row); if (i >= 0 && row.enabled) { _index = i; Paint(); if (!row.field) Activate(); else Keyboard(row); } });
             trig.triggers.Add(enter); trig.triggers.Add(click);
             _rows.Add(row);
         }
@@ -338,6 +340,7 @@ namespace WoodsGame
         {
             if (_working || _rows.Count == 0) return;
             var r = _rows[_index];
+            if (r.field && MobileKeyboard.Needed && _code.Length < 6) { Keyboard(r); return; }   // phones: type the code first
             if (r.field) { Join(_code); return; }
             if (!r.enabled) { Sfx.Play("error", 0.5f); return; }
             Sfx.Play("confirm", 0.6f);
@@ -349,8 +352,16 @@ namespace WoodsGame
             if (MenuList.Overlay != gameObject || Time.unscaledTime - _openedAt < 0.15f) return;
             _blink += Time.unscaledDeltaTime;
             if (_working) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { Sfx.Play("select", 0.5f); Close(); return; }
             var cur = _rows.Count > 0 ? _rows[_index] : null;
+            // phones: the system keyboard writes the code; Done tries to join
+            foreach (var r in _rows)
+                if (r.field && MobileKeyboard.Poll(r, out string typed, out bool done, out bool cancelled))
+                {
+                    _code = ""; AddCode(typed); PaintField();
+                    if (done && !cancelled && _code.Length == 6) Join(_code);
+                    return;
+                }
+            if ((Input.GetKeyDown(KeyCode.Escape) || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
             if (cur != null && cur.field)
             {
                 // typing the friend's code: letters and numbers only, the dash is put by itself; AltGr is typing too
@@ -374,6 +385,13 @@ namespace WoodsGame
             else if (GameInput.Up) Move(-1);
             else if (GameInput.Down) Move(1);
             else if (GameInput.Confirm) Activate();
+        }
+
+        /// <summary>Phones: opens the system keyboard for the friend's code.</summary>
+        void Keyboard(Row r)
+        {
+            if (!MobileKeyboard.Needed || _working) return;
+            MobileKeyboard.Open(r, _code, TouchScreenKeyboardType.ASCIICapable, false, "Código de tu amigo (K7QX29)", 7);
         }
 
         void AddCode(string s)

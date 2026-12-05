@@ -96,7 +96,7 @@ namespace WoodsGame
                 else if (GameInput.Skills) WorldUI.ToggleSkills();
                 return;
             }
-            if (UIRoot.AccountOpen) return;                                   // the account panel handles its own Esc
+            if (UIRoot.AccountOpen || UIRoot.DonateOpen) return;                                   // the account panel handles its own Esc
             if (GameInput.Pause) SetPaused(!Paused);
             else if (!Paused && GameInput.Map) WorldUI.ToggleMap();
             else if (!Paused && GameInput.Journal) WorldUI.ToggleJournal();
@@ -156,15 +156,13 @@ namespace WoodsGame
             _transitioning = false;
         }
 
-        /// <summary>Back to the last campfire with the last saved state (a quarter of the coins is lost).</summary>
+        /// <summary>Back to the last campfire. Your progress stays; what you carried stayed with your soul where you fell
+        /// (HeroSoul, taken in PlayerDied).</summary>
         public static void Respawn()
         {
-            int coins = State.coins;
-            var saved = SaveSystem.Load();
             _resumeAt = null;                           // dying always sends you to the rest point
-            State = saved ?? new PlayerState();
-            State.coins = Mathf.Max(0, Mathf.Min(State.coins, coins) - coins / 4);
             State.hp = State.maxHP; State.Mana = State.MaxMana;
+            SaveSystem.Save(State);
             LoadMap(ResumeMap(State), null);
         }
 
@@ -193,6 +191,12 @@ namespace WoodsGame
             if (_ended) return;
             _ended = true;
             WorldUI.CloseAll();                   // a camp / shop / conversation never stays open over the death screen
+            // the coins and the bag stay with your soul where you fell; saved now, so quitting doesn't bring them back
+            var p = PlayerController.Current;
+            HeroSoul.Leave(State, SceneManager.GetActiveScene().name, PlayerController.SafeSpot != Vector2.zero ? PlayerController.SafeSpot : p ? (Vector2)p.transform.position : Vector2.zero);
+            State.hp = State.maxHP; State.Mana = State.MaxMana;
+            SaveSystem.Save(State);
+            State.hp = 0;
             Sfx.Music(false);
             Sfx.Jingle("defeat");
             UIRoot.ShowGameOver();
@@ -247,6 +251,22 @@ namespace WoodsGame
         public static void EnterInterior(Interior room) { if (room != null && !_transitioning) I.StartCoroutine(I.Door(room, true)); }
         public static void ExitInterior() { if (Interior.Current != null && !_transitioning) I.StartCoroutine(I.Door(Interior.Current, false)); }
 
+        /// <summary>The nearest open ground to a point (2026-12-05: the lighthouse's door left you standing in the sea).</summary>
+        public static Vector2 DryGround(Vector2 at)
+        {
+            var wi = WorldInfo.Current;
+            if (wi == null || wi.Walkable(at)) return at;
+            for (int r = 1; r <= 6; r++)
+                for (int a = 0; a < 16; a++)
+                {
+                    // prefer below the door (in front of the house), then the sides
+                    float ang = -Mathf.PI / 2 + (a % 2 == 0 ? 1 : -1) * ((a + 1) / 2) * Mathf.PI / 8;
+                    var c = at + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * (r * 0.5f);
+                    if (wi.Walkable(c) && wi.Walkable(c + Vector2.left * 0.3f) && wi.Walkable(c + Vector2.right * 0.3f)) return c;
+                }
+            return at;
+        }
+
         IEnumerator Door(Interior room, bool enter)
         {
             _transitioning = true;
@@ -255,7 +275,7 @@ namespace WoodsGame
             var p = PlayerController.Current;
             if (p != null)
             {
-                Vector2 to = enter ? room.entry : room.outside;
+                Vector2 to = enter ? room.entry : DryGround(room.outside);
                 var rb = p.GetComponent<Rigidbody2D>();
                 rb.position = to; rb.linearVelocity = Vector2.zero; p.transform.position = to;
                 p.Face(enter ? Vector2.up : Vector2.down);
@@ -333,6 +353,13 @@ namespace WoodsGame
             {
                 UIRoot.TitleCard("EL SEÑOR DE LA MAZMORRA HA CAÍDO", "EL CALOR AFLOJA... POR AHORA");
                 Chest.SpawnTreasure(where);                                      // and its treasure (2026-11-30)
+                yield break;
+            }
+            if (flag.StartsWith("boss_C"))                                       // the boss of a cave (CaveBoss)
+            {
+                UIRoot.TitleCard("EL SEÑOR DE LA CUEVA HA CAÍDO", "SU TESORO ES TUYO");
+                Chest.SpawnTreasure(where);
+                AutoSave();
                 yield break;
             }
             if (flag == "boss_R" || flag.StartsWith("boss_L"))                   // a lich of the dungeons

@@ -10,7 +10,7 @@ namespace WoodsGame
     /// Rain is WeatherSystem's own. Follows the effects volume.</summary>
     public class AmbienceDirector : MonoBehaviour
     {
-        static readonly string[] Layers = { "wind", "wind_strong", "desert", "birds", "crickets", "waves", "lake", "lava", "swamp", "fire", "corrupt", "town" };
+        static readonly string[] Layers = { "wind", "wind_strong", "desert", "birds", "crickets", "waves", "lake", "lava", "swamp", "fire", "corrupt", "town", "dungeon" };
         readonly Dictionary<string, AudioSource> _src = new Dictionary<string, AudioSource>();
         readonly Dictionary<string, float> _target = new Dictionary<string, float>();
         readonly Dictionary<string, float> _vol = new Dictionary<string, float>();
@@ -67,6 +67,7 @@ namespace WoodsGame
             {
                 char cr = wi.RegionAt(pos);
                 _target["birds"] = 0; _target["crickets"] = 0; _target["wind"] = 0.12f;
+                if (DungeonAtmosphere.IsCastleRegion(cr)) { _target["wind"] = 0.05f; _target["dungeon"] = 0.85f; return; }   // the castles: stone, water, chains
                 if (cr == 'p' || cr == 't') _target["corrupt"] = 0.35f;
                 if (cr == 'r') _target["wind_strong"] = 0.2f;
                 return;

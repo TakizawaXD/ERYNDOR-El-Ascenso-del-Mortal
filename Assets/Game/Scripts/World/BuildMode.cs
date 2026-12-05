@@ -160,7 +160,7 @@ namespace WoodsGame
             foreach (var (mat, n) in pc.cost) s.Consume(mat, n, true);
             var b = new BuiltThing { kind = pc.id, x = _at.x, y = _at.y };
             s.built.Add(b);
-            Spawn(b);
+            Spawn(b); WorldPictures.Invalidate();             // the map shows what you build
             Sfx.Play("craft"); Fx.Spawn(FxKind.Dust, _at + Vector2.up * 0.3f);
             UIRoot.Toast($"{pc.name.ToUpperInvariant()} CONSTRUIDA", 1.4f);
             Quests.Refresh();

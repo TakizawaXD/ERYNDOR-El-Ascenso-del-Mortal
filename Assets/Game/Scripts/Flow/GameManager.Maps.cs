@@ -35,6 +35,51 @@ namespace WoodsGame
             LoadMap(map, gate);
         }
 
+        /// <summary>Why "Volver a la hoguera" can't be read now (null = it can).</summary>
+        public static string CanReturnToRest(PlayerController p)
+        {
+            var s = State;
+            if (_transitioning || _ended || p == null) return "AHORA NO";
+            if (s.saveX < 0) return "AÚN NO HAS DESCANSADO EN NINGUNA HOGUERA";
+            if (HellDimension.PlayerInside) return "LA HOGUERA NO TE OYE DESDE EL INFIERNO";
+            foreach (var e in EnemyController.Active)
+                if (e != null && !e.ally && !e.health.IsDead && e.Engaged && (e.isBoss || Vector2.Distance(e.transform.position, p.transform.position) < 6f))
+                    return e.isBoss ? "NO PUEDES HUIR DE UN JEFE" : "HAY ENEMIGOS DEMASIADO CERCA";
+            return null;
+        }
+
+        /// <summary>Back to the last campfire / bed: in this same map a fade and a move, else the map is loaded there.</summary>
+        public static void ReturnToRest(string arrivedAt = null)
+        {
+            var p = PlayerController.Current;
+            if (p != null) State.hp = p.health.hp;
+            string map = ResumeMap(State);
+            if (map == CurrentMap && State.saveX >= 0) I.StartCoroutine(I.ReturnRoutine(new Vector2(State.saveX, State.saveY), arrivedAt));
+            else LoadMap(map, null);
+        }
+
+        IEnumerator ReturnRoutine(Vector2 to, string arrivedAt)
+        {
+            _transitioning = true;
+            yield return UIRoot.Fade(1f, 0.35f);
+            var p = PlayerController.Current;
+            if (p != null)
+            {
+                var rb = p.GetComponent<Rigidbody2D>();
+                rb.position = to; rb.linearVelocity = Vector2.zero; p.transform.position = to;
+                p.Face(Vector2.down);
+            }
+            Interior.Current = Interior.At(to);
+            Interior.EnteredAt = Time.time;
+            MapGate.BlockUntil = Time.time + 1.2f;
+            CameraFollow.SnapTo(to + Vector2.up * 0.5f);
+            yield return null;
+            yield return UIRoot.Fade(0f, 0.35f);
+            _transitioning = false;
+            if (arrivedAt != null) UIRoot.TitleCard(arrivedAt, "VIAJE ENTRE HOGUERAS");
+            else UIRoot.TitleCard("DE VUELTA A LA HOGUERA", "");
+        }
+
         /// <summary>A gate inside the same map (a cave entrance and its stairs): fade, move, fade back - no loading.</summary>
         IEnumerator Teleport(string gateId)
         {
@@ -146,6 +191,7 @@ namespace WoodsGame
                 if (sr.sortingOrder > -50 && sr.sortingOrder < 50) sr.spriteSortPoint = SpriteSortPoint.Pivot;   // depth by the feet
             State.map = s.name;
             I.StartCoroutine(I.RestoreDefeated(s.name));
+            HeroSoul.SpawnIfHere(s.name);                                // your soul waits where you fell
         }
 
         /// <summary>One frame after a map loads (enemies have run Start): residents still dead in this save stay dead

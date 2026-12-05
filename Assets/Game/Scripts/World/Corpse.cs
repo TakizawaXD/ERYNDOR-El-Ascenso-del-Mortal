@@ -27,7 +27,7 @@ namespace WoodsGame
             }
         }
 
-        public const float Lifetime = 120f;
+        public const float Lifetime = 120f, EmptyLifetime = 25f;
         public string title = "Cadáver";
         public readonly List<Loot> loot = new List<Loot>();
         float _until;
@@ -36,32 +36,47 @@ namespace WoodsGame
 
         public override bool CanInteract => !_fading && loot.Count > 0;
 
-        /// <summary>Lays the enemy's last frame on the ground as a separate object (the enemy itself can respawn).</summary>
-        public static Corpse Leave(Actor from, SpriteRenderer look, string name, List<Loot> items)
+        /// <summary>Lays the enemy's body on the ground as a separate object (the enemy itself can respawn).
+        /// <paramref name="body"/>: the frame to show (the last visible one of the death animation, since many end on an
+        /// empty frame); null = what the renderer shows now. With nothing to loot the body just lies there a while.</summary>
+        public static Corpse Leave(Component from, SpriteRenderer look, string name, List<Loot> items, Sprite body = null, bool flip = false, bool upsideDown = false)
         {
-            if (items == null || items.Count == 0 || look == null || !look.enabled || look.sprite == null) return null;
+            if (look == null) return null;
+            var sprite = body ? body : look.enabled ? look.sprite : null;
+            if (sprite == null) return null;
+            if (!body) flip = look.flipX;
+            items = items ?? new List<Loot>();
             var go = new GameObject("Corpse " + name);
             go.transform.position = from.transform.position;
             var c = go.AddComponent<Corpse>();
             c.title = name;
             c.loot.AddRange(items);
-            c._until = Time.time + Lifetime;
+            c._until = Time.time + (items.Count > 0 ? Lifetime : EmptyLifetime);
             c.promptHeight = 0.9f;
 
-            var body = new GameObject("Body");
-            body.transform.SetParent(go.transform, false);
-            body.transform.position = look.transform.position;
-            body.transform.rotation = look.transform.rotation;
-            body.transform.localScale = look.transform.lossyScale;
-            c._body = body.AddComponent<SpriteRenderer>();
-            c._body.sprite = look.sprite;
-            c._body.flipX = look.flipX; c._body.flipY = look.flipY;
+            var bodyGo = new GameObject("Body");
+            bodyGo.transform.SetParent(go.transform, false);
+            bodyGo.transform.position = look.transform.position;
+            bodyGo.transform.rotation = look.transform.rotation;
+            bodyGo.transform.localScale = look.transform.lossyScale;
+            c._body = bodyGo.AddComponent<SpriteRenderer>();
+            c._body.sprite = sprite;
+            c._body.flipX = flip; c._body.flipY = look.flipY;
+            if (upsideDown)
+            {
+                // animals have no death animation: they lie legs up. Flipping turns the sprite over its pivot (the feet),
+                // so it is lifted back by its own height to stay on the same spot of the ground.
+                c._body.flipY = true;
+                var b = sprite.bounds;
+                bodyGo.transform.position += Vector3.up * (b.max.y + b.min.y) * bodyGo.transform.lossyScale.y;
+            }
             c._body.color = new Color(look.color.r * 0.8f, look.color.g * 0.8f, look.color.b * 0.8f, 1f);
             c._body.sortingLayerID = look.sortingLayerID;
             c._body.sortingOrder = look.sortingOrder - 1;             // under the living
             c._body.sharedMaterial = look.sharedMaterial;
 
-            // a faint glint so a full body is easy to spot in the grass
+            // a faint glint so a full body is easy to spot in the grass (an empty one has none)
+            if (items.Count == 0) return c;
             bool rich = items.Exists(l => l.kind == PickupKind.Item);
             LightGlow.Attach(go.transform, new Vector2(0, 0.25f), rich ? 1.1f : 0.7f, rich ? new Color(1f, 0.8f, 0.4f) : new Color(0.8f, 0.75f, 1f), 0.45f, true);
             return c;

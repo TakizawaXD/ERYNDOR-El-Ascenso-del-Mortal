@@ -8,7 +8,7 @@ repeats without a seam. The game mixes up to four of them by region, time of day
 import math, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from synth import SR, write_wav, secs, lowpass, highpass, biquad, sine, tri, INSTRUMENTS, midi_hz   # noqa: E402
+from synth import SR, write_wav, secs, lowpass, highpass, biquad, sine, tri, saw, reverb, echo, INSTRUMENTS, midi_hz   # noqa: E402
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'Assets', 'Game', 'Audio', 'Ambience'))
 XF = 3.0
@@ -176,6 +176,101 @@ def town(length, seed):
     return out + birds(length, seed + 4) * 0.4
 
 
+
+# ------------------------------------------------------------------ the castles (2026-12-05): a dungeon you can hear
+def drip(seed, vol=1.0):
+    r = rng(seed); m = int(0.35 * SR); tt = secs(m)
+    f = r.uniform(900, 1700)
+    ping = np.sin(2 * math.pi * f * tt * (1 + 0.9 * np.exp(-tt / 0.012))) * np.exp(-tt / 0.03)   # the pitch drops: plip
+    return ping * vol
+
+
+def chain_rattle(seed, dur=0.9):
+    r = rng(seed); m = int(dur * SR); out = np.zeros(m); t = 0.0
+    while t < dur - 0.1:                                         # links knocking: short metallic rings
+        k = int(r.uniform(0.02, 0.05) * SR); tt = secs(k)
+        ring = sum(np.sin(2 * math.pi * f * tt) for f in r.uniform(2200, 5200, 3)) * np.exp(-tt / 0.012)
+        place(out, ring * r.uniform(0.2, 0.7), t); t += r.exponential(0.05)
+    return highpass(out, 1200)
+
+
+def moan(seed, dur=2.6):
+    """a voice far away down the corridors: a vowel that sinks and dies"""
+    r = rng(seed); n = int(dur * SR); tt = secs(n)
+    f0 = r.uniform(150, 220) * (1 - 0.3 * tt / dur) * (1 + 0.01 * np.sin(2 * math.pi * 5 * tt))
+    x = saw(f0)
+    x = sum(biquad(x, 'bp', f, 6) * g for f, g in ((r.uniform(500, 750), 1.0), (r.uniform(900, 1200), 0.6), (2500, 0.2)))
+    env = np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 1.5
+    return lowpass(x * env, 1600)
+
+
+def creak(seed, dur=1.6):
+    """an iron door somewhere, slowly"""
+    r = rng(seed); n = int(dur * SR); tt = secs(n)
+    f = 70 + 90 * (0.5 + 0.5 * np.sin(2 * math.pi * r.uniform(0.6, 1.2) * tt)) + r.uniform(-8, 8, n).cumsum() * 0.002
+    pulses = saw(np.clip(f, 30, 400))
+    x = biquad(pulses, 'bp', 900, 2.5) + biquad(pulses, 'bp', 2100, 4) * 0.5
+    return x * np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 0.7
+
+
+def rumble(seed, dur=3.0):
+    r = rng(seed); n = int(dur * SR); tt = secs(n)
+    x = lowpass(r.uniform(-1, 1, n), 90) * 6 + np.sin(2 * math.pi * 38 * tt) * 0.4
+    return x * np.sin(np.pi * np.clip(tt / dur, 0, 1)) ** 2
+
+
+def whisper(seed, dur=2.2):
+    r = rng(seed); n = int(dur * SR); tt = secs(n)
+    syl = np.clip(np.sin(2 * math.pi * r.uniform(3.5, 5.5) * tt + r.uniform(0, 6)), 0, 1) ** 2
+    x = varbp(r.uniform(-1, 1, n), 1800 * (1 + 0.4 * slow_lfo(n, 6, seed)), 5) * lowpass(syl, 30)
+    return x * np.sin(np.pi * np.clip(tt / dur, 0, 1))
+
+
+def far(x, wet=0.75, dist=1.0):
+    """send it down the corridors: muffled, with a long stone reverb"""
+    x = np.concatenate([x, np.zeros(int(2.5 * SR))])
+    d = lowpass(x, 2600 / dist)
+    return d * (1 - wet) + reverb(d, 1.6, 2200, 0.86) * wet * 2.2
+
+
+def dungeon(length, seed):
+    """the bed of every castle: a low stone hum, cold air in the corridors, water dripping into puddles, and now and
+    then chains moving far away"""
+    n = int((length + XF) * SR); t = secs(n); r = rng(seed)
+    hum = sum(np.sin(2 * math.pi * f * t * (1 + 0.004 * slow_lfo(n, 0.15, seed + k))) * g
+              for k, (f, g) in enumerate(((41.2, 0.5), (55, 0.35), (61.7, 0.2), (82.4, 0.12))))
+    hum *= 0.6 + 0.4 * slow_lfo(n, 0.1, seed + 5)
+    air = wind(length, seed + 2, 0.45, 260)
+    drips = np.zeros(n); tt = 0.3
+    while tt < length + XF - 0.5:
+        place(drips, drip(int(seed * 7 + tt * 100), r.uniform(0.25, 1.0)), tt)
+        tt += r.choice([r.uniform(0.6, 1.2), r.uniform(2, 5)])
+    drips = drips * 0.5 + echo(drips, 0.23, 0.45) * 0.5
+    far_stuff = np.zeros(n)
+    for k in range(3):
+        c = far(chain_rattle(seed + 40 + k, 1.2), 0.85, 1.6)
+        place(far_stuff, c * 0.6, r.uniform(1, length - 3))
+    return hum * 0.5 + air * 0.6 + drips * 0.35 + far_stuff * 0.4
+
+
+ONESHOTS = {                                                       # Assets/Game/Audio/sfx_dng_<name>_<n>.wav
+    'drip': [lambda k=k: far(drip(500 + k), 0.6, 0.8) for k in range(3)],
+    'chain': [lambda k=k: far(chain_rattle(520 + k, 1.4), 0.7, 1.3) for k in range(2)],
+    'moan': [lambda k=k: far(moan(540 + k), 0.85, 1.5) for k in range(3)],
+    'creak': [lambda k=k: far(creak(560 + k), 0.7, 1.2) for k in range(2)],
+    'rumble': [lambda k=k: far(rumble(580 + k), 0.5, 1.0) for k in range(2)],
+    'whisper': [lambda k=k: far(whisper(600 + k), 0.55, 1.0) for k in range(2)],
+}
+
+
+def build_oneshots():
+    root = os.path.join(os.path.dirname(OUT))
+    for name, fns in ONESHOTS.items():
+        for k, fn in enumerate(fns):
+            x = fn(); write_wav(os.path.join(root, f'sfx_dng_{name}_{k + 1}.wav'), x / (np.abs(x).max() or 1) * 0.7)   # sparse sounds: by peak, no clipping
+    print('dungeon one-shots', sum(len(v) for v in ONESHOTS.values()))
+
+
 AMBIENCES = {
     'wind': (24, lambda: wind(24, 11, 1.0, 450), 0.05),
     'wind_strong': (24, lambda: wind(24, 12, 1.0, 700, hiss=0.25), 0.08),
@@ -189,12 +284,14 @@ AMBIENCES = {
     'fire': (16, lambda: fire(16, 71), 0.05),
     'corrupt': (24, lambda: corrupt(24, 81), 0.06),
     'town': (30, lambda: town(30, 91), 0.04),
+    'dungeon': (32, lambda: dungeon(32, 101), 0.06),
 }
 
 
-def build():
+def build(only=None):
     os.makedirs(OUT, exist_ok=True)
     for name, (length, fn, rms) in AMBIENCES.items():
+        if only and name not in only: continue
         x = loop(fn(), length)
         write_wav(os.path.join(OUT, f'amb_{name}.wav'), norm_rms(x, rms))
         print(name, length, flush=True)
@@ -202,4 +299,6 @@ def build():
 
 
 if __name__ == '__main__':
-    print(build(), 'ambience loops')
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    print(build(set(args) if args else None), 'ambience loops')
+    if not args or 'dungeon' in args: build_oneshots()

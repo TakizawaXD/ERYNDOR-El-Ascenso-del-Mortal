@@ -53,6 +53,7 @@ namespace WoodsGame
             health.invulnerableAfterHit = 0.9f;
             S.Migrate();
             health.Init(S.maxHP, S.hp);
+            SafeSpot = Vector2.zero;                                   // a new map: the first safe spot is where you appear
             health.Changed += () => S.hp = health.hp;
             Stamina = MaxStamina;
             Face(Vector2.down);
@@ -91,7 +92,7 @@ namespace WoodsGame
         void RegenMana()
         {
             if (!S.UsesMana || S.Mana >= S.MaxMana || Time.time < _nextManaTick) return;
-            _nextManaTick = Time.time + 6f;                     // barely: mana comes from potions and rest
+            _nextManaTick = Time.time + 6f / (1f + S.StatusResist * 1.6f);   // barely (Voluntad: a little faster): mana comes from potions and rest
             S.Mana += 1;
         }
 
@@ -147,15 +148,26 @@ namespace WoodsGame
 
         void OnDestroy() { if (Current == this) Current = null; }
 
+        /// <summary>Where the hero last stood unharmed for a moment: the soul is left here when you fall (not in the lava
+        /// or the pit that killed you).</summary>
+        public static Vector2 SafeSpot;
+        float _nextSafe;
+
         void Update()
         {
             if (health.IsDead) return;
+            if (Time.time >= _nextSafe)
+            {
+                _nextSafe = Time.time + 0.5f;
+                if (Time.time - _lastHurt > 1.5f || SafeSpot == Vector2.zero) SafeSpot = transform.position;
+            }
             if (GameManager.Paused || GameManager.InputBlocked)
             {
                 moveVel = Vector2.zero; SetLocomotion(0); SetBlock(false);
                 return;
             }
             Regenerate();
+            Fletch();
             RegenStamina();
             RegenMana();
             Vector2 input = GameInput.Move;
@@ -176,7 +188,8 @@ namespace WoodsGame
             {
                 bool wantBlock = GameInput.Block && Stamina > 0 && !_attacking;
                 SetBlock(wantBlock);
-                if (GameInput.Attack) { if (!_attacking && !TryRiposte() && Spend(AttackCost)) Run(AttackChain()); }
+                if (GameInput.Attack && !_attacking && RangerShoots()) { if (!TryRiposte() && Spend(bowCost)) Run(Bow()); }   // Arquera: J shoots
+                else if (GameInput.Attack) { if (!_attacking && !TryRiposte() && Spend(AttackCost)) Run(AttackChain()); }
                 else if (GameInput.Heavy && Time.time >= _nextHeavy) { if (Spend(AttackCost * heavyMul)) Run(HeavyOrCharged()); }
                 else if (GameInput.Parry && Time.time >= _nextParry) { if (Spend(parryCost)) Run(Parry()); }
                 else if (GameInput.Special) TryBow();
@@ -206,7 +219,7 @@ namespace WoodsGame
                 if (moving && !_blocking) Face(input);
                 else if (moving && _blocking && (facing - Combat.Snap4(input)).sqrMagnitude > 3.5f) { }   // keep the shield up while backing off
                 SetLocomotion(moving ? (running ? 1f : 0.5f) : 0f);
-                if (moving && Time.time > _nextStep) { Sfx.Step(transform.position, running ? 0.6f : 0.45f); _nextStep = Time.time + (running ? 0.22f : 0.32f); }
+                if (moving && Time.time > _nextStep) { Sfx.Step(transform.position, running ? 0.6f : 0.45f); Footprints.Step(transform.position, input); _nextStep = Time.time + (running ? 0.22f : 0.32f); }
             }
             else if (_attacking && _rollVel == Vector2.zero && !_charging)
             {
@@ -426,7 +439,7 @@ namespace WoodsGame
             {
                 Vector2 d = nova ? (Vector2)(Quaternion.Euler(0, 0, i * 45f) * facing) : (Vector2)(Quaternion.Euler(0, 0, (i - (shots - 1) / 2f) * spread) * facing);
                 bool crit = Random.value < S.CritChance;
-                int dmg = Mathf.Max(1, S.SwordDamage + bonus / 2 + (heavy ? 1 : 0) + (S.classId == "mage" ? 1 : 0) + S.Mods.magicDmg);   // Mago: arcano
+                int dmg = Mathf.Max(1, S.MagicDamage + bonus / 2 + (heavy ? 1 : 0));   // Inteligencia: ataque mágico (2026-12-05; the Mago's arcane +1 is in it)
                 bool side = !nova && shots > 1 && !heavy && i != (shots - 1) / 2;
                 dmg = Mathf.RoundToInt(dmg * PlayerAbilities.DamageMul);
                 if (side) dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * 0.6f));                  // the side bolts of a triple cast hit softer
@@ -577,6 +590,28 @@ namespace WoodsGame
             if (!Spend(bowCost)) return;
             Run(Bow());
         }
+
+        /// <summary>Arquera (2026-12-05): her main attack is the bow. She only draws the dagger when an enemy is on top of her
+        /// (or the quiver is empty).</summary>
+        bool RangerShoots()
+        {
+            if (!KnightClass.Get(S.classId).UsesBow) return false;
+            bool special = !string.IsNullOrEmpty(S.ammo) && S.InBag(S.ammo) > 0;
+            if (!special && S.arrows <= 0) return false;
+            Vector2 me = Body;
+            foreach (var e in EnemyController.Active)
+                if (e != null && e.health != null && !e.health.IsDead && ((Vector2)e.transform.position - me).sqrMagnitude < 1.1f * 1.1f) return false;
+            return true;
+        }
+
+        /// <summary>Arquera: she fletches one arrow every 4 seconds while her quiver has fewer than 12, so she never runs dry.</summary>
+        void Fletch()
+        {
+            if (!KnightClass.Get(S.classId).UsesBow || S.arrows >= 12 || Time.time < _nextFletch) return;
+            if (_nextFletch > 0) S.arrows++;
+            _nextFletch = Time.time + 4f;
+        }
+        float _nextFletch;
 
         /// <summary>Mago: a quick spell (L) - a magic bolt from the staff, no arrows needed.</summary>
         IEnumerator MagicCast()
@@ -737,6 +772,12 @@ namespace WoodsGame
                     UIRoot.Toast($"{m.name.ToUpperInvariant()} APLICADO: 30 GOLPES", 2f); return true;
                 case "flecha_fuego": case "flecha_veneno": case "flecha_plata":
                     S.ammo = id; Sfx.Play("select"); UIRoot.Toast($"CARGADAS: {m.name.ToUpperInvariant()} ({S.InBag(id)})", 1.8f); return true;
+                case "regreso":
+                {
+                    string why = GameManager.CanReturnToRest(this);
+                    if (why != null) { UIRoot.Toast(why, 2.2f); Sfx.Play("error"); return false; }
+                    Run(ReadReturn(id)); return true;
+                }
                 case "kit_reparar":
                 {
                     var w = S.Weapon;
@@ -749,6 +790,31 @@ namespace WoodsGame
             return false;
         }
 
+        /// <summary>Volver a la hoguera: the hero reads the parchment (a moment; a blow interrupts it and keeps the parchment),
+        /// a ring of embers rises, and he is taken back to his rest point.</summary>
+        IEnumerator ReadReturn(string id)
+        {
+            moveVel = Vector2.zero;
+            Lock(1.3f);
+            Trigger("CastSpell");
+            Sfx.Play("magic_charge", 0.7f);
+            int hp0 = health.hp;
+            float t0 = Time.time;
+            var glow = LightGlow.Attach(transform, new Vector2(0, 0.5f), 2.2f, new Color(1f, 0.6f, 0.2f), 0.9f, true);
+            while (Time.time - t0 < 1.2f)
+            {
+                moveVel = Vector2.zero;
+                if (health.IsDead || health.hp < hp0) { if (glow) Destroy(glow.gameObject); UIRoot.Toast("TE HAN INTERRUMPIDO", 1.4f); yield break; }
+                if (Random.value < 0.35f) Fx.Spawn(FxKind.Sparkle, Body + Random.insideUnitCircle * 0.6f);
+                yield return null;
+            }
+            if (glow) Destroy(glow.gameObject);
+            S.Consume(id, 1, false);
+            WeaponFx.Play("runes", transform.position, new Color(1f, 0.6f, 0.2f), 1.6f, 14f, 6);
+            Sfx.Play("gate", 0.8f);
+            GameManager.ReturnToRest();
+        }
+
         IEnumerator Heal(string id)
         {
             moveVel = Vector2.zero;
@@ -758,6 +824,7 @@ namespace WoodsGame
             float t0 = Time.time;
             while (Time.time - t0 < 0.55f) { moveVel = Vector2.zero; yield return null; }    // interrupted if hit: OnDamaged cancels this
             S.Consume(id, 1, false);
+            if (id == "venda" || id == "unguento" || id == "medicina" || id == "elixir") Poison.Cure(health);
             switch (id)
             {
                 case "venda": health.Heal(S.HealPower(4)); break;
@@ -789,8 +856,15 @@ namespace WoodsGame
         }
 
         // ------------------------------------------------------------ damage
+        /// <summary>What hurt the hero last (the death screen says who killed you).</summary>
+        public static string LastHitBy = "";
+
         protected override void OnDamaged(DamageInfo d)
         {
+            var foe = d.attacker ? d.attacker.GetComponentInParent<EnemyController>() : null;
+            LastHitBy = foe ? foe.displayName : d.element == Element.Venom ? "EL VENENO" : d.element == Element.Fire ? "LAS LLAMAS"
+                      : d.element == Element.Frost ? "EL FRÍO" : d.dot ? "SUS HERIDAS" : "";
+            if (d.dot && !health.IsDead) { _lastHurt = Time.time; return; }     // burn / poison ticks: they hurt, they don't stagger you
             base.OnDamaged(d);
             Blood.Hit(Body, transform.position, d, Blood.Red, health.maxHP, health.IsDead);
             _lastHurt = Time.time;
@@ -883,8 +957,18 @@ namespace WoodsGame
             if (PlayerAbilities.Absorb()) { d.amount = 0; return d; }                          // Égida / Escudo de fe
             if (Random.value < S.DodgeChance) { d.amount = 0; return d; }
             d.amount = Armored(d.amount);
+            if (d.amount >= health.hp && health.hp > 1 && S.Skill("second_wind") && Time.time >= _secondWindAt)   // skill: Último aliento
+            {
+                d.amount = health.hp - 1;
+                _secondWindAt = Time.time + 180f;
+                UIRoot.Popup(Body + Vector2.up * 0.9f, "¡ÚLTIMO ALIENTO!", UIRoot.Gold);
+                Fx.Spawn(FxKind.Sparkle, Body);
+                Sfx.Play("levelup", 0.6f);
+            }
             return d;
         }
+
+        float _secondWindAt;
 
         /// <summary>Armour takes its points off every blow, but at least 40% of it always gets through (2026-11-30: with enough
         /// Defence the enemies did 1 damage and the game stopped being dangerous).</summary>

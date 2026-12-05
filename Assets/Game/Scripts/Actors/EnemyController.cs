@@ -35,6 +35,12 @@ namespace WoodsGame
         public ActiveTime activeAt = ActiveTime.Always;
         public int maxHP = 6;
         public int damage = 2;
+        [HideInInspector] public bool noLoot;          // the hero's soul: gives back what you lost instead of loot, leaves no body
+        [HideInInspector] public bool fixedStats;      // not scaled to the hero's level (the soul copies your own stats)
+        [HideInInspector] public bool shootsArrows;    // its ranged attack is an arrow (the soul of an archer)
+        [HideInInspector] public Color tint = Color.white;
+        /// <summary>More loot on top of what DropLoot rolled (a cave boss's reward, see CaveBoss).</summary>
+        public event System.Action<List<Corpse.Loot>> extraLoot;
         public float chaseSpeed = 2.2f;
         public float aggroRange = 5f;
         public float attackRange = 0.9f;
@@ -130,7 +136,7 @@ namespace WoodsGame
         /// as the hero levels up, and a little quicker. Bosses grow more gently. Raised allies never.</summary>
         void ScaleToHero()
         {
-            if (_heroScaled || ally) return;
+            if (_heroScaled || ally || fixedStats) return;
             _heroScaled = true;
             int lvl = Mathf.Max(1, GameManager.State.level);
             if (lvl > 30) lvl = 30 + (lvl - 30) / 2;          // level cap 80: past 30 the enemies grow at half the pace
@@ -187,6 +193,7 @@ namespace WoodsGame
             if (ally) c = new Color(0.78f, 0.62f, 1f);
             if (ai == AIProfile.Wraith) c.a = 0.72f;
             if (_hidden) c.a = 0.18f;
+            if (tint != Color.white) c = new Color(tint.r, tint.g, tint.b, tint.a * c.a);    // the hero's soul: pale blue, see-through
             sr.color = c;
             if (ally && GetComponentInChildren<LightGlow>() == null)
                 LightGlow.Attach(transform, new Vector2(0, 0.4f), 1.6f, new Color(0.7f, 0.4f, 1f), 0.7f, true);
@@ -198,6 +205,7 @@ namespace WoodsGame
         // ------------------------------------------------------------ main loop
         void Update()
         {
+            if (health.IsDead) TrackBody();
             if (health.IsDead || GameManager.Paused) { moveVel = Vector2.zero; return; }
             var p = PlayerController.Current;
             // sleep when far from the player: no AI, no animation, no physics work
@@ -220,7 +228,7 @@ namespace WoodsGame
                 if (near != _bossBarShown) { _bossBarShown = near; if (near) UIRoot.ShowBoss(this); else UIRoot.HideBoss(); }
             }
             if (Locked) { if (action == null) moveVel = Vector2.zero; SetLocomotion(0); return; }
-            if (ally) { AllyThink(p); return; }
+            if (ally) { AllyThink(p); Unpile(); Prints(); return; }
 
             Actor tgt = ChooseTarget(p);
             _curTarget = tgt;
@@ -245,11 +253,14 @@ namespace WoodsGame
                 if (UsesTokens) TacticsTick(tgt, dist);
                 if (Decide(tgt, dist)) return;
                 Chase(tgt, dist, to);
+                Unpile();
+                Prints();
             }
             else
             {
                 _wasChasing = false; _alerted = false; ReleaseToken();
                 Wander();
+                Prints();
                 if (ai == AIProfile.Ambusher && !_hidden && Vector2.Distance(transform.position, _home) < 0.6f)
                 {
                     if (_hideAt == 0) _hideAt = Time.time + 3f;
@@ -337,8 +348,73 @@ namespace WoodsGame
         bool _wasChasing;
         float _sideSign = 1f;
 
+        // ------------------------------------------------------------ not piling up (2026-12-05)
+        Vector2 _crowd; float _nextCrowd, _crowdA = -1f;
+
+        /// <summary>A push away from the creatures of the same side standing too close: each one keeps a little room of
+        /// its own (bigger for big ones), so a pack spreads around you instead of melting into one heap.</summary>
+        Vector2 Crowd()
+        {
+            if (Time.time < _nextCrowd) return _crowd;
+            _nextCrowd = Time.time + 0.1f + Random.value * 0.05f;
+            Vector2 me = transform.position, sum = Vector2.zero;
+            float myR = 0.5f * Scale;
+            foreach (var o in Active)
+            {
+                if (o == null || o == this || o.ally != ally || o._asleep || o.health.IsDead) continue;
+                Vector2 d = me - (Vector2)o.transform.position;
+                float r = myR + 0.5f * o.Scale, sq = d.sqrMagnitude;
+                if (sq >= r * r) continue;
+                float dist = Mathf.Sqrt(sq);
+                if (dist < 0.01f) { if (_crowdA < 0f) _crowdA = Random.value * 6.28f; float a = _crowdA; d = new Vector2(Mathf.Cos(a), Mathf.Sin(a)); dist = 0.01f; }
+                sum += d / dist * (1f - dist / r) * (o.Scale > Scale * 1.3f ? 1.6f : 1f);
+            }
+            return _crowd = Vector2.ClampMagnitude(sum, 1f);
+        }
+
+        // ------------------------------------------------------------ footprints (2026-12-05)
+        readonly Footprints.Walker _feet = new Footprints.Walker();
+        int _floats = -1;
+
+        /// <summary>Bats, eyes, skulls, spirits and wraiths hover: they leave no prints.</summary>
+        bool Floats
+        {
+            get
+            {
+                if (_floats < 0)
+                {
+                    string id = typeId ?? "";
+                    _floats = ai == AIProfile.Wraith || id == HeroSoul.TypeId || id.Contains("Bat") || id.Contains("Eye") || id == "FlameSkull" ||
+                              id == "DemonWraith" || id == "WispWraith" || id == "CryptShade" || id == "HellBloodFlyer" ? 1 : 0;
+                }
+                return _floats == 1;
+            }
+        }
+
+        void Prints()
+        {
+            if (Floats) return;
+            float sp = moveVel.magnitude;
+            if (sp < 0.3f) return;
+            Footprints.Walk(transform.position, moveVel, _feet, Mathf.Clamp(0.7f / sp, 0.16f, 0.45f) * Mathf.Max(1f, Scale), Mathf.Max(1f, Scale));
+        }
+
+        /// <summary>Standing still next to another creature: drift apart slowly.</summary>
+        void Unpile()
+        {
+            if (moveVel.sqrMagnitude > 0.01f || action != null) return;
+            var c = Crowd();
+            if (c.sqrMagnitude > 0.04f) { moveVel = c * walkSpeed * 0.6f; SetLocomotion(0.5f); }
+        }
+
         Vector2 Steer(Vector2 dir)
         {
+            var push = Crowd();
+            if (push.sqrMagnitude > 0.0001f)
+            {
+                var v = dir + push * 1.3f;
+                if (v.sqrMagnitude > 0.0001f) dir = v.normalized;
+            }
             // tiny anti-stuck: if we barely moved while trying to, slide sideways for a moment
             if (((Vector2)transform.position - _lastPos).sqrMagnitude < 0.0004f) _stuckTimer += Time.deltaTime;
             else _stuckTimer = 0;
@@ -493,6 +569,13 @@ namespace WoodsGame
         // ------------------------------------------------------------ attacks
         protected override CharacterAnimationController CreateAnimController() => gameObject.AddComponent<EnemyAnimationController>();
 
+        /// <summary>Wears another character's animations (the hero's soul looks like the hero). Before Awake is best.</summary>
+        public void UseAnimations(RuntimeAnimatorController ctrl)
+        {
+            var a = anim ? anim : GetComponentInChildren<Animator>();
+            if (a && ctrl) a.runtimeAnimatorController = ctrl;
+        }
+
         EnemyAnimationController EAnim => AnimCtrl as EnemyAnimationController;
         /// <summary>Last attack played (tests): Attack / HeavyAttack / SpecialAttack.</summary>
         public string LastMove { get; private set; } = "";
@@ -561,7 +644,21 @@ namespace WoodsGame
         {
             if (p == null || health.IsDead) return;
             Vector2 dir = (p.Body - Body).normalized;
-            bool bolt = typeId == "ImpCrossbow";                     // crossbow imps shoot bolts, not fire
+            if (typeId == "LichPlague")                                          // its own plague skull, not a fireball
+            {
+                Sfx.PlayAt("magic", transform.position, 0.7f);
+                LichFx.Shoot(LichFx.Kind.Plague, Body + dir * 0.8f, dir, 6.5f, rangedDamage, health.team, transform);
+                return;
+            }
+            if (typeId == "WispWraith")                                          // its green ghost-fire, one ball (three when enraged)
+            {
+                Sfx.PlayAt("magic", transform.position, 0.7f);
+                int n = _enraged || rank == EnemyRank.Champion ? 3 : 1;
+                for (int i = 0; i < n; i++)
+                    LichFx.Shoot(LichFx.Kind.Wisp, Body + dir * 0.6f, Quaternion.Euler(0, 0, (i - (n - 1) / 2f) * 16f) * dir, 6f, rangedDamage, health.team, transform);
+                return;
+            }
+            bool bolt = typeId == "ImpCrossbow" || typeId == "SkeletonAxe" || shootsArrows;     // crossbow imps (and an archer's soul) shoot bolts, not fire
             var prefab = bolt ? GameAssets.I.arrowPrefab : kind == EnemyKind.Demon ? GameAssets.I.fireballPrefab : GameAssets.I.spitPrefab;
             Sfx.PlayAt(bolt ? "crossbow_shot" : kind == EnemyKind.Demon ? "fireball" : "spit", transform.position);
             int shots = _enraged || rank == EnemyRank.Champion ? 3 : (typeId == "DemonAsh" ? 2 : 1);
@@ -698,6 +795,8 @@ namespace WoodsGame
                 d.amount = 0;
             if (knockbackResist > 0) d.knockback *= 1f - knockbackResist;
             if (d.element == Element.Holy && kind == EnemyKind.Demon) d.amount = Mathf.CeilToInt(d.amount * 1.5f);
+            if (d.source == Team.Player && d.amount > 0 && (isBoss || rank == EnemyRank.Champion) && GameManager.State.Skill("bosshunter"))
+                d.amount = Mathf.CeilToInt(d.amount * 1.2f);                                // skill: Cazador de jefes
             return d;
         }
 
@@ -744,6 +843,7 @@ namespace WoodsGame
         {
             DiedAt = Time.time;
             _stunUntil = 0;
+            _bodySprite = null; _deathFirst = 0;
             Sfx.PlayAt("enemy_die", transform.position); Sfx.Voice(this, "die", 0.9f);
             foreach (var c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
             rb.linearVelocity = Vector2.zero;
@@ -810,13 +910,14 @@ namespace WoodsGame
         void DropLoot()
         {
             var s = GameManager.State;
+            if (noLoot) { _loot = null; return; }
             var l = new List<Corpse.Loot>();
             void Add(PickupKind k, string id, int n)
             {
                 var same = l.Find(x => x.kind == k && x.id == id);
                 if (same != null) same.n += n; else l.Add(new Corpse.Loot { kind = k, id = id, n = n });
             }
-            if (coins > 0) Add(PickupKind.Coin, "", coins);
+            if (coins > 0) Add(PickupKind.Coin, "", GameManager.State != null ? Mathf.RoundToInt(coins * GameManager.State.LootLuck) : coins);   // Suerte
             if (Random.value < potionChance) Add(PickupKind.Material, Random.value < 0.25f ? "venda" : "hierba", 1);
             if (HellDimension.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
                 Add(PickupKind.Material, "brasa", 1);                                // Hell's embers
@@ -826,21 +927,38 @@ namespace WoodsGame
             if (Random.value < ac) Add(PickupKind.Arrows, "", 5);
             // equipment: rare from normal enemies, likely from elites, always from champions and bosses
             float itemChance = isBoss ? 1f : rank == EnemyRank.Champion ? 1f : rank == EnemyRank.Elite ? 0.35f : 0.04f;
+            itemChance = Mathf.Min(1f, itemChance * s.LootLuck);                                   // Suerte (2026-12-05)
+            if (s.Skill("treasure")) { itemChance = Mathf.Min(1f, itemChance * 2f); if (coins > 0) Add(PickupKind.Coin, "", 1); }   // skill: Olfato de tesoro
             if (Random.value < itemChance)
             {
                 var floor = isBoss ? Rarity.Epic : rank == EnemyRank.Champion ? Rarity.Rare : Rarity.Common;
                 var item = ItemDB.Roll(ItemDB.RollRarity(s.Threat, floor), isBoss ? Rarity.Legendary : rank == EnemyRank.Normal ? Rarity.Epic : Rarity.Legendary);
                 if (item != null) Add(PickupKind.Item, item.id, 1);
             }
+            extraLoot?.Invoke(l);
             _loot = l;
         }
 
-        /// <summary>Leaves the body with the loot. If the body can't be drawn (no sprite) the loot falls to the ground as before.</summary>
+        // the body for the corpse: the last frame of the death animation that still shows most of the creature
+        // (31 of the death animations end on an empty frame: it fades away, and the corpse came out invisible)
+        Sprite _bodySprite; bool _bodyFlip; int _deathFirst;
+
+        void TrackBody()
+        {
+            if (sr == null || !sr.enabled || sr.sprite == null) return;
+            int a = SpriteOpacity.Count(sr.sprite);
+            if (_deathFirst == 0 && a > 0) _deathFirst = a;
+            if (a < 0 || (a > 0 && a >= _deathFirst * 0.35f)) { _bodySprite = sr.sprite; _bodyFlip = sr.flipX; }
+        }
+
+        /// <summary>Leaves the body (with the loot, if any). If the body can't be drawn (no sprite) the loot falls to the ground as before.</summary>
         void LeaveCorpse()
         {
             var l = _loot; _loot = null;
-            if (l == null || l.Count == 0) return;
-            if (Corpse.Leave(this, sr, displayName, l) != null) return;
+            if (ally || noLoot) return;                                          // your own summons and your soul just vanish
+            TrackBody();
+            if (Corpse.Leave(this, sr, displayName, l ?? new List<Corpse.Loot>(), _bodySprite, _bodyFlip) != null) return;
+            if (l == null) return;
             var a = GameAssets.I;
             foreach (var e in l)
                 switch (e.kind)
