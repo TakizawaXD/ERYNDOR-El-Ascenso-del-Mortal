@@ -11,15 +11,22 @@
 </p>
 
 <p align="center">
-  <b>Versión 1.0.6</b> · <a href="https://eryndor-mu.vercel.app">Descargar el juego</a> ·
+  <b>Versión 1.2.2</b> (en preparación) · <a href="https://eryndorgame.netlify.app">Descargar el juego</a> ·
   <a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases">Releases</a> ·
-  <a href="#novedades-de-la-106">Novedades</a>
+  <a href="#novedades-de-la-122">Novedades</a> ·
+  <a href="Documentation/ONLINE.md">Jugar en línea</a>
 </p>
 
 ---
 
 ## Índice
 
+- [Capturas](#capturas)
+- [Novedades de la 1.2.2](#novedades-de-la-122)
+- [Novedades de la 1.2.0](#novedades-de-la-120)
+- [Novedades de la 1.1.0](#novedades-de-la-110)
+- [Novedades de la 1.0.8](#novedades-de-la-108)
+- [Novedades de la 1.0.7](#novedades-de-la-107)
 - [Novedades de la 1.0.6](#novedades-de-la-106)
 - [De la 1.0.3 a la 1.0.5](#de-la-103-a-la-105)
 - [Novedades tras la 1.0.2](#novedades-tras-la-102)
@@ -50,6 +57,416 @@
 22. [Créditos](#22-créditos)
 
 ---
+
+## Capturas
+
+<p align="center"><img src="Documentation/readme/capturas/portada.webp" alt="La pantalla de inicio, animada" width="100%"></p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/valtherion.webp" alt="La plaza mayor de Valtherion" width="100%"><br><sub>La plaza mayor de Valtherion</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/aurelith.webp" alt="El palacio de Aurelith" width="100%"><br><sub>El palacio de Aurelith</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/noxheim.webp" alt="La puerta de Noxheim" width="100%"><br><sub>La puerta de Noxheim</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/valgrimm.webp" alt="Las casas nevadas de Valgrimm" width="100%"><br><sub>Las casas nevadas de Valgrimm</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/mirasol.webp" alt="Las afueras de Mirasol" width="100%"><br><sub>Las afueras de Mirasol</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/ytzala.webp" alt="Otoño en Ytzalá" width="100%"><br><sub>Otoño en Ytzalá</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/trono.webp" alt="Un salón del trono" width="100%"><br><sub>Un salón del trono</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/audiencia.webp" alt="Audiencia con la corona" width="100%"><br><sub>Audiencia con la corona</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/combate.webp" alt="Combate en el bosque" width="100%"><br><sub>Combate en el bosque</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/online.webp" alt="En línea: Lyra, otra jugadora, en tu mundo" width="100%"><br><sub>En línea: Lyra, otra jugadora, en tu mundo</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/barco.webp" alt="Travesía entre los dos continentes" width="100%"><br><sub>Travesía entre los dos continentes</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/mapa.webp" alt="El mapa del mundo (M)" width="100%"><br><sub>El mapa del mundo (M)</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/infierno.webp" alt="El Infierno" width="100%"><br><sub>El Infierno</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/vacio.webp" alt="Las Tierras Fragmentadas, en el Vacío" width="100%"><br><sub>Las Tierras Fragmentadas, en el Vacío</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="Documentation/readme/capturas/leviatan.webp" alt="El Leviatán sin Orilla" width="100%"><br><sub>El Leviatán sin Orilla</sub></td>
+    <td width="50%"><img src="Documentation/readme/capturas/fortaleza.webp" alt="Una de las diez fortalezas" width="100%"><br><sub>Una de las diez fortalezas</sub></td>
+  </tr>
+</table>
+
+---
+
+## Novedades de la 1.2.2
+
+**El mar ya es peligroso, los héroes estrenan dibujo y siete de ellos llevan un libro de técnicas.** Texto para la Release en
+[Documentation/NOTAS_1.2.2.md](Documentation/NOTAS_1.2.2.md). Las partidas de versiones anteriores siguen funcionando.
+
+<table>
+  <tr>
+    <td width="50%"><img src="web/assets/img/capturas/mar-kraken.webp" alt="El Kraken abraza el galeón" width="100%"><br><sub>El Kraken abraza el galeón</sub></td>
+    <td width="50%"><img src="web/assets/img/capturas/mar-leviatan.webp" alt="El Leviatán muerde la cubierta" width="100%"><br><sub>El Leviatán muerde la cubierta</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="web/assets/img/capturas/campamento.webp" alt="Elegir héroe, junto a la hoguera" width="100%"><br><sub>Elegir héroe, junto a la hoguera</sub></td>
+    <td width="50%"><img src="web/assets/img/capturas/maga-eclipse.webp" alt="La Maga y su Eclipse" width="100%"><br><sub>La Maga y su Eclipse</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="web/assets/img/capturas/ficha-combos.webp" alt="La ficha de combos" width="100%"><br><sub>La ficha de combos</sub></td>
+    <td width="50%"><img src="web/assets/img/capturas/caballero-lluvia.webp" alt="El Juicio de espadas del Caballero" width="100%"><br><sub>El Juicio de espadas del Caballero</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="web/assets/img/capturas/mirasol-plaza.webp" alt="La plaza de Mirasol, llena de gente" width="100%"><br><sub>La plaza de Mirasol, llena de gente</sub></td>
+    <td width="50%"><img src="web/assets/img/capturas/noxheim-plaza.webp" alt="La plaza de Noxheim" width="100%"><br><sub>La plaza de Noxheim</sub></td>
+  </tr>
+</table>
+
+### Viajes por mar
+
+- **Siete puertos**: las seis capitales y el Puerto de las Ruinas. Se viaja de pie en la cubierta de un **galeón de tres palos**.
+- El barco se para cuando algo sale del agua y **no sigue hasta que lo vences**. Cada travesía trae entre tres y seis ataques.
+- **Te defiendes a bordo** con todo lo tuyo (arma, escudo, voltereta, técnicas) y con **dos cañones** (tecla **E**), que la
+  tripulación recarga en cinco segundos.
+- **Llegar da monedas** (30 más 5 por nivel). Si el casco se rompe, el mar te devuelve a la orilla de salida y pierdes una de cada
+  diez monedas. Con tormenta fuerte no zarpa ningún barco.
+- Las rutas cortas entre los dos continentes estrenan **bergantín**, más grande y con más detalle.
+
+| Amenaza | Cómo ataca |
+|---|---|
+| Tiburones de hueso | rondan el casco, saltan sobre la cubierta y quedan a tu alcance |
+| Medusas de luto | flotan sobre las velas y bajan sobre ti |
+| Los ahogados | trepan por la borda y pelean cuerpo a cuerpo |
+| El Leviatán | saca la cabeza junto al barco y muerde |
+| El Kraken | en las travesías largas: tres tentáculos sobre la borda; cortarlos le hace mucho daño |
+
+Lo que dejas vivo muerde el casco. Cada golpe se anuncia con una marca roja en las tablas.
+
+### Héroes redibujados
+
+- **Guerrero del Hacha, Mercenario, Mago y Samurái** tienen dibujo nuevo. El Samurái pelea con katana recta y también con arco.
+- **La Maga** es otra figura del Mago, con aspecto y brujería propios.
+- **Otras figuras** que se eligen en la misma clase: Aprendiz, Hachero de Hierro y Mercenario de Cuero.
+- La **Arquera** lleva una cuchilla para cuando el enemigo está cerca.
+- Estos diseños son **solo del jugador**: ningún vecino ni enemigo los usa.
+
+### Combos
+
+Nueve combos que se hacen con los botones de siempre, en teclado y en el teléfono:
+
+| Combo | Teclas | Efecto |
+|---|---|---|
+| Cadena | J · J · J · J | El cuarto golpe empuja a todos |
+| Rompeguardias | J · K | Atraviesa los escudos |
+| Torbellino | J · J · K | Golpea a todos a tu alrededor |
+| Ejecución | J · J · J · K | Un solo enemigo, el golpe más fuerte |
+| Terremoto | K · K | Tiembla el suelo: derriba y frena |
+| Embestida | ESPACIO · J | Atraviesa la fila de enemigos |
+| Caída del verdugo | ESPACIO · K | Saltas y caes sobre ellos |
+| Danza de filos | J · J · ESPACIO · J · J | Ruedas sin perder el combo |
+| Castigo | F · J · K | Desvía, contragolpea y remata |
+
+Cinco clases los cambian por versiones propias, con otro nombre y otro efecto:
+
+| Combo base | Caballero Real | Cruzado | Guerrero del Hacha | Mercenario | Arquera |
+|---|---|---|---|---|---|
+| Cadena | Guardia firme | Letanía | Carnicero | Pago por adelantado | Abanico |
+| Rompeguardias | Golpe de escudo | Rompeherejes | Partecráneos | Patada sucia | Flecha perforante |
+| Torbellino | Círculo real | Anillo sagrado | Molino de sangre | Arena a los ojos | Rosa de flechas |
+| Ejecución | Sentencia real | Pilar de luz | Decapitar | Contrato cumplido | Tiro de gracia |
+| Terremoto | Muralla | Tierra consagrada | Marea roja | Bomba de humo | Lluvia de flechas |
+| Embestida | Carga de escudo | Carga de la fe | Embestida del carnicero | Tajo y bolsa | Tiro en retirada |
+| Caída del verdugo | Estandarte del rey | Caída del arcángel | Sed de sangre | Emboscada | Flecha explosiva |
+| Danza de filos | Paso de la corte | Voto de fe | Frenesí | Dagas voladoras | Ráfaga |
+| Castigo | La ley del rey | Juicio divino | Ojo por ojo | Puñalada trapera | Flecha cepo |
+
+Cada clase tiene además **dos combos largos**, que encadenan varios sin pausa. Su último golpe hace un 50 % más de daño:
+
+| Clase | Combos largos |
+|---|---|
+| Caballero | **Tormenta de acero** (Torbellino + Ejecución) · **Juramento del rey** (Cadena + Embestida + Terremoto) |
+| Caballero Real | **Baluarte** (Castigo + Cadena) · **Muro roto** (Rompeguardias + Rompeguardias + Terremoto) |
+| Cruzado | **Cruzada** (Embestida + Torbellino + Terremoto) · **Luz del juicio** (Castigo + Caída del verdugo + Ejecución) |
+| Guerrero del Hacha | **Avalancha** (Terremoto + Torbellino + Caída del verdugo) · **Carnicería** (Rompeguardias + Ejecución + Terremoto) |
+| Mercenario | **Golpe sucio** (Embestida + Rompeguardias + Torbellino) · **Cobro final** (Danza de filos + Ejecución) |
+| Mago y Maga | **Tormenta arcana** (Torbellino + Terremoto + Rompeguardias) · **Cataclismo** (Cadena + Terremoto + Caída del verdugo) |
+| Espadachina | **Danza eterna** (Danza de filos + Torbellino) · **Mil filos** (Embestida + Cadena + Embestida) |
+| Sacerdotisa | **Plegaria** (Castigo + Torbellino) · **Juicio final** (Terremoto + Ejecución + Caída del verdugo) |
+| Arquera | **Cacería** (Embestida + Torbellino + Embestida) · **Lluvia de flechas** (Cadena + Caída del verdugo + Torbellino) |
+| Samurái | **Flor de cerezo** (Danza de filos + Embestida) · **Camino del guerrero** (Castigo + Rompeguardias + Ejecución) |
+
+### Libros de técnicas (tecla L)
+
+**L** lanza la técnica elegida; **mantener L o girar la rueda del ratón** pasa la página. Con el ratón también sirve **X**. Cada libro
+tiene diez técnicas, que se abren al subir de nivel.
+
+<details>
+<summary><b>Mago</b>: grimorio (gasta maná)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Rayo en cadena | Salta entre 5 enemigos | 7 |
+| 1 | Lanza de hielo | Atraviesa y congela | 6 |
+| 1 | Llamarada | Un abanico de fuego delante | 7 |
+| 1 | Piel de escarcha | +armadura; quien te pega se congela | 9 |
+| 2 | Paso del viento | Corres más y recuperas maná | 8 |
+| 3 | Orbes cazadores | 3 orbes que persiguen | 8 |
+| 5 | Furia arcana | +35% de daño mágico | 10 |
+| 7 | Sendero de espinas | Brotan en fila y envenenan | 9 |
+| 9 | Barrera arcana | Para los próximos 3 golpes | 12 |
+| 12 | Vórtice | Los atrae y estalla | 16 |
+
+</details>
+
+<details>
+<summary><b>Maga</b>: brujería (gasta maná)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Estrella fugaz | Cae sobre el enemigo y estalla | 7 |
+| 1 | Mariposas | Cinco mariposas que persiguen | 7 |
+| 1 | Beso de luna | Te cura y te devuelve maná | 6 |
+| 2 | Polvo de sueño | Duerme a todo un grupo | 9 |
+| 3 | Reflejos | 3 espejos paran golpes y los devuelven | 10 |
+| 5 | Jardín de rosas | Rosas que envenenan y enredan | 11 |
+| 7 | ¡sapo! | Convierte a un enemigo en sapo | 10 |
+| 9 | Luna llena | +30% de daño y te cura poco a poco | 12 |
+| 12 | Lluvia de estrellas | Doce estrellas sobre los enemigos | 16 |
+| 15 | Eclipse | Les roba la luz a todos y te cura | 20 |
+
+</details>
+
+<details>
+<summary><b>Sacerdotisa</b>: plegarias (gasta maná)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Luz sanadora | Te cura y cura a tus aliados | 8 |
+| 1 | Castigo divino | Un rayo de luz cae sobre el enemigo | 6 |
+| 1 | Nova sagrada | Hiere alrededor; cada uno te cura | 8 |
+| 2 | Bendición | +25% de daño y +armadura | 9 |
+| 3 | Lanza de luz | Atraviesa a toda la fila | 7 |
+| 5 | Santuario | Suelo sagrado: te cura y los quema | 12 |
+| 7 | Cadena de vida | Les roba la vida y te la da | 10 |
+| 9 | Escudo de fe | Para 3 golpes y te cura poco a poco | 12 |
+| 12 | Juicio del cielo | Luz sobre todos los que ves | 16 |
+| 15 | Milagro | Si caes, te levantas con media vida | 18 |
+
+</details>
+
+<details>
+<summary><b>Mercenario</b>: trucos (gasta aguante)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Abanico de dagas | Lanza 7 dagas de una vez | 14 |
+| 1 | Cepo | Atrapa y hiere al que lo pisa | 14 |
+| 1 | Piedra de afilar | +25% de daño | 16 |
+| 2 | Frasco de veneno | Deja una nube que envenena | 16 |
+| 3 | Por la espalda | Apareces detrás y apuñalas | 18 |
+| 5 | Trago de ron | Te cura, +armadura y corres más | 14 |
+| 7 | Bomba incendiaria | Estalla donde cae y quema | 22 |
+| 9 | Soborno | Pagas y el enemigo deja de pelear | 10 |
+| 12 | Contrato | +15% de daño y cada muerte paga doble | 18 |
+| 15 | Barril de pólvora | Gran explosión al momento | 30 |
+
+</details>
+
+<details>
+<summary><b>Samurái</b>: bushido (gasta aguante)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Arco samurái | Una flecha que los mantiene lejos | 0 |
+| 1 | Iai | Desenvainas y cruzas la fila de un tajo | 14 |
+| 1 | Luna creciente | Un tajo que vuela y los atraviesa | 14 |
+| 2 | Mente en calma | +20% de daño y +15% de críticos | 12 |
+| 3 | Kiai | Tu grito los aturde y los frena | 16 |
+| 5 | Tifón | Cuatro giros con la katana | 20 |
+| 7 | Guardia del junco | Para 3 golpes y responde a cada uno | 16 |
+| 9 | Tormenta de pétalos | Pétalos de acero que persiguen a uno | 20 |
+| 12 | Cien cortes | Cortas a todos; las heridas se abren a la vez | 28 |
+| 15 | Último samurái | Si caes, te levantas con media vida | 24 |
+
+</details>
+
+<details>
+<summary><b>Espadachina</b>: esgrima (gasta aguante)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Estocada relámpago | Cruzas la fila en un parpadeo | 11 |
+| 1 | Mil punzadas | Ocho pinchazos en un suspiro | 14 |
+| 1 | Vals de acero | +20% de daño y corres más | 12 |
+| 2 | Rosa de espinas | Cortas alrededor y los dejas sangrando | 15 |
+| 3 | Finta | Saltas atrás; tu reflejo los aturde | 12 |
+| 5 | Punto débil | +30% de golpes críticos | 14 |
+| 7 | Corte de viento | Tres filos que vuelan | 16 |
+| 9 | En guardia | Para 3 golpes y contraataca | 16 |
+| 12 | Baile de sombras | Apareces junto a seis enemigos y los cortas | 24 |
+| 15 | Último acto | Una estocada enorme; peor si ya está herido | 30 |
+
+</details>
+
+<details>
+<summary><b>Caballero</b>: caballería (gasta aguante)</summary>
+
+| Nivel | Técnica | Qué hace | Coste |
+|:-:|---|---|:-:|
+| 1 | Carga | Atropellas a toda la fila | 14 |
+| 1 | Alzar el escudo | Para 3 golpes y los devuelve | 14 |
+| 1 | Gran tajo | Un arco enorme que rompe escudos | 14 |
+| 2 | Grito de valor | +20% de daño y +armadura | 14 |
+| 3 | Desafío | Los traes a ti y los aturdes | 14 |
+| 5 | Onda de espada | Un tajo de luz que vuela lejos | 16 |
+| 7 | Segundo aire | Recuperas vida y todo el aguante | 0 |
+| 9 | Espada clavada | La tierra tiembla cuatro veces | 22 |
+| 12 | Juicio de espadas | Cae una espada sobre cada enemigo | 28 |
+| 15 | Héroe del reino | +35% de daño, +armadura y corres más | 26 |
+
+</details>
+
+### Elegir héroe
+
+- La selección es un **campamento vivo**: los héroes se sientan alrededor de la hoguera, hablan y cada uno trae su música.
+- La **ficha** enseña atributos, combos y poderes antes de elegir.
+
+### Ciudades con más vida
+
+- **Aldeanos con la ropa de cada capital** y **niños** que juegan por la plaza.
+- **Guardias con uniforme propio** en cada reino, y caballeros montados.
+- **Tablero de misiones** en los pueblos: se elige una misión y se acepta allí mismo. También ofrece el trabajo del día.
+- Las **cuevas de enemigos** quedan lejos de las murallas de las capitales.
+- Capitales más ordenadas, con árboles, jardines y murallas rediseñados.
+
+### Más cómodo
+
+- **Avisos pequeños**: subir de nivel, entrar en una región o terminar una misión ya no tapa la pantalla.
+- **Pantalla de carga nueva**: tu héroe camina de noche hacia el castillo y enciende los faroles mientras el mundo se prepara en segundo plano.
+- Los enemigos **crecen contigo**, sin llegar a ser más duros que tú.
+- En línea, todos ven **la misma estación** que el anfitrión.
+
+### Arreglos
+
+- El **mapa** ya no falla al abrirlo sin una misión seguida.
+- Ya no crecen árboles **encima de los muelles**.
+- Los cadáveres se saquean bien.
+
+### La web
+
+[eryndorgame.netlify.app](https://eryndorgame.netlify.app) muestra los modelos nuevos, la Maga, los libros de técnicas, una sección del mar y
+capturas nuevas de las seis capitales.
+
+## Novedades de la 1.2.0
+
+**Reinos vivos, un mundo más grande y juego en línea entre PC y teléfono.** Notas completas en
+[Documentation/NOTAS_1.2.0.md](Documentation/NOTAS_1.2.0.md). Las partidas de versiones anteriores siguen funcionando.
+
+### Juego en línea
+
+- **Hasta 8 aventureros en el mismo mundo, mezclando PC y Android.** Salas públicas o solo con código de amigo.
+- Ves a tus amigos moverse y pelear, luchas contra los mismos enemigos y **cada uno recibe su experiencia y su botín**.
+- La hora y el clima son los del anfitrión. La historia, la bolsa y la partida guardada son de cada uno.
+- Toca el nombre de un amigo (o la tecla **0**) para viajar a su lado. Si se corta internet, el juego intenta volver solo.
+- Cómo prepararlo y jugar, paso a paso: **[Documentation/ONLINE.md](Documentation/ONLINE.md)**.
+
+### Seis capitales reales
+
+- **Valtherion, Aurelith, Noxheim, Valgrimm, Mirasol e Ytzalá**: seis ciudades al aire libre, cada una con sus murallas,
+  su castillo, su gente, su orden de caballería y su música.
+- **Castillos por dentro**, con salón del trono, y reyes y reinas con su corte, sus audiencias y sus encargos.
+- **Arrabales, granjas y caminos** alrededor de cada ciudad, con murallas que siguen el terreno.
+
+### Un mundo más grande y natural
+
+- **El mapa se amplió** para dar terreno propio a cada reino, y los biomas se funden unos con otros en vez de cortarse.
+- **Seis rutas en barco** entre los dos continentes, con paradas en la Isla del Faro, la Isla del Naufragio y la Isla
+  Calavera. La travesía se navega: no es un salto.
+- **El mapa (M) muestra el mundo entero**: ciudades, cuevas, mazmorras, puertos y rutas.
+
+### El Vacío, la tercera dimensión
+
+- Más allá del Infierno: ocho regiones sobre un cielo sin fondo, con sus señores, sus puentes que aparecen y desaparecen y
+  sus propias misiones. Algunos personajes de la Tierra y del Infierno dan pistas de cómo llegar.
+
+### Castillos, jefes y enemigos
+
+- **Diez fortalezas que se cruzan a pie**, cada una con un reto distinto y un señor que pelea en tres fases.
+- **El Invocador, Gorgrak, el Coloso de Escarcha y el Diablo** tienen dibujo gigante y pelea propia. La **Madre de Sangre**
+  estrena diseño y una mazmorra a su medida.
+- **Veintisiete jefes redibujados desde cero**, uno para cada cueva, castillo, mazmorra del sur y calabozo del Infierno: cuerpo,
+  doce animaciones, tres habilidades, efectos y rugido propios. [Lista completa](#los-27-jefes-de-cuevas-castillos-y-calabozos).
+- **Todos los enemigos estrenan dibujo y habilidad.** Los de la Tierra son más listos y no anuncian sus ataques, y las
+  cuevas tienen variantes que no salen en ningún otro sitio.
+- **Cada especie pelea a su manera**: tres habilidades por especie, ningún repertorio repetido y ataques que cambian el suelo.
+- **Viven a su aire**: descansan, comen y defienden su nido en **catorce tipos de guarida** repartidos por el mundo.
+- **Treinta voces de monstruo** y una **zona de golpe medida sobre el dibujo**: la espada acierta donde se ve el cuerpo.
+- **Animales a escala real**: cada especie tiene la altura que le toca al lado de una persona.
+
+### Tu base y tu aventura
+
+- **Construir, sembrar, pescar, vecinos y asedios** con defensas, cuatro **monturas** y mascotas exóticas.
+- **Estaciones** que se ven, **ocho enfermedades** con su médico en cada pueblo y el oficio de curar.
+- **Mazmorras distintas en cada partida, cinco finales y Partida nueva+** (hasta +7). **Álbum** de colección (tecla **Y**).
+- **Nivel máximo 100**, con un comienzo más fácil y recompensas más seguidas.
+
+### Aspecto y sonido
+
+- **Pantalla de inicio nueva**, animada y a pantalla completa.
+- **Banda sonora de la Tierra rehecha**: música propia por región, de día y de noche, y para ciudades, interiores,
+  combates y reinos.
+- **Cajas de texto y diálogos rediseñados**. La lista de misiones es una **bandeja que se oculta** con **T**.
+
+## Novedades de la 1.1.0
+
+**Gatos, celular y el mundo más vivo.** Notas completas en
+[Documentation/NOTAS_1.1.0.md](Documentation/NOTAS_1.1.0.md).
+
+- **Gatos compañeros**: los gatos callejeros de los pueblos se domestican con carne; tu gato te sigue y araña a los
+  monstruos. Ocho pelajes, hasta cuatro gatos y una tienda de mascotas «próximamente».
+- **Menú de gráficos** distinto en PC y celular, calidad elegida según el dispositivo y auto-ajuste si bajan los FPS.
+- **Controles táctiles nuevos**: solo iconos, todo abajo al alcance del pulgar, con tamaño, opacidad y modo zurdo.
+- **Montañas escalables** con cumbres y cofres, nieve y veneno que se vadean, pantano transitable y más vegetación.
+- **Diálogos rediseñados** y **editor de la barra rápida (G)**.
+
+## Novedades de la 1.0.8
+
+**Las Tierras del Sur, la caza y el Rey en su trono.** Notas completas en
+[Documentation/NOTAS_1.0.8.md](Documentation/NOTAS_1.0.8.md).
+
+- **Las Tierras del Sur**: un continente nuevo al otro lado del mar con **23 biomas** ordenados por clima y con
+  fronteras que se funden (glaciar, cerezos, bosque otoñal, páramo embrujado, cristal, ruinas celestes, manglar,
+  sabana, volcán, dunas con oasis...), seis aldeas vivas con construcciones propias, cuatro castillos y seis mazmorras
+  ocultas con guardianes. Se llega en barco.
+- **Crecidas en el Delta**: los ríos se desbordan, el agua te frena y te arrastra, y al bajar deja tesoros.
+- **Caza y botín**: rachas de caza con cofres, maestría por tipo de enemigo, material propio de cada bioma, enemigos
+  dorados, tres desafíos diarios y pilares de luz para el equipo épico y legendario.
+- **Combate ajustado**: los enemigos pegan un 18 % menos, las trampas mucho más, y fuera hay menos enemigos.
+- **Los esqueletos se reconstruyen**: hay que romper el montón de huesos para acabar con ellos.
+- **Pantalla de carga**: se acabó el «No responde» de Windows al cargar el mundo. El juego solo se abre una vez y
+  arranca con el logo de **TakerStudios**.
+- **Pantano Venenoso**: nuevo bioma con ríos de veneno que hay que vadear para avanzar y efecto de veneno en pantalla.
+- **La Ciénaga Hundida**: nueva mazmorra bajo el pantano con su jefa, **Vermis, Madre de la Ponzoña**.
+- **Entradas de cueva de roca natural**, con musgo, raíces y estalactitas.
+- **El Rey Aldric** te recibe en su trono dorado, en el Salón del Trono de la Ciudadela, con su guardia real.
+- **Ciudades con vida:** mariposas, luciérnagas, pájaros, palomas y estandartes.
+- **Los guardias atacan a los enemigos** que se acercan a su puesto.
+- **Castillos decorados e iluminados:** antorchas, velas, sangre, huesos, ataúdes y jaulas.
+- **Caer al abismo** quita un tercio de la vida y te devuelve a la entrada; **las trampas dañan a los enemigos**.
+- **5 puntos por nivel**, más habilidades en las ramas, iconos en el árbol y pestaña de **objetos clave**.
+- **Seis tipos de lluvia** que caen por zonas; el mapa se usa solo con el teclado.
+- Arreglados el texto de la pantalla de muerte, el arco negro de las escaleras, las escaleras de los castillos en la
+  boca de los pasillos y los iconos de las habilidades.
+
+## Novedades de la 1.0.7
+
+**Arreglo urgente.** En la 1.0.6 el juego se cerraba al pulsar «Continuar» o abrir una partida. Notas en
+[Documentation/NOTAS_1.0.7.md](Documentation/NOTAS_1.0.7.md).
+
+- Las trampas, rejas, llaves, muros secretos y acechadores de los castillos tienen cada uno su propio archivo
+  (`Assets/Game/Scripts/World/Castle/`). Antes compartían archivo y el juego compilado no podía cargar el mundo.
+- `ReleaseBuilder` se niega a compilar si una escena tiene componentes sin script.
 
 ## Novedades de la 1.0.6
 
@@ -182,16 +599,17 @@ Cambios desde la 1.0.0.
 
 **Distribución**
 - Autoactualizador: al abrir, el juego avisa de una versión nueva en GitHub y se actualiza solo.
-- Web del juego con descarga directa: https://eryndor-mu.vercel.app
+- Web del juego con descarga directa: https://eryndorgame.netlify.app
 
 ---
 
 ## 1. Resumen
 
 El Señor Demonio corrompió el reino de Eryndor y los demonios se han retirado al Infierno. El jugador elige uno de diez
-héroes, le da un nombre y parte desde la Aldea del Valle hacia un continente continuo: diez biomas, tres ciudades, el
-volcán sellado de Drakmor y un subsuelo de trece cuevas y catacumbas. El mundo completo es **una única escena**; no hay
-pantallas de carga entre lugares.
+héroes, le da un nombre y parte desde la Aldea del Valle hacia un mundo continuo: dos continentes unidos por barco, seis
+capitales con su reino, el volcán sellado de Drakmor y un subsuelo de cuevas, catacumbas y mazmorras. Bajo la Tierra está
+el Infierno, y más allá, el Vacío. La Tierra es **una única escena**, sin pantallas de carga entre lugares. Se juega en
+solitario o **en línea con hasta 8 personas, en PC y Android** (ver [ONLINE.md](Documentation/ONLINE.md)).
 
 El camino principal:
 1. Derrotar a **El Invocador**, a **Gorgrak el Caudillo** y a **la Madre de Sangre**; los dos últimos sostienen el Sello del
@@ -202,9 +620,12 @@ El camino principal:
 
 | Magnitud | Valor |
 |---|---|
-| Tamaño del mapa | 1200 × 480 casillas (superficie 720 × 480 + subsuelo) y el Infierno (180 × 130) |
-| Superficie terrestre | 265 626 casillas en 10 biomas |
-| Ciudades | 3, con 18 vecinos con rutina propia |
+| Tamaño del mapa | superficie de 960 × 1350 casillas, más el subsuelo, el Infierno y el Vacío (240 × 190) |
+| Biomas | 10 en el continente original y 23 en las Tierras del Sur |
+| Capitales | 6 (Valtherion, Aurelith, Noxheim, Valgrimm, Mirasol e Ytzalá), además de los pueblos y aldeas |
+| Rutas en barco | 6, con tres islas de paso |
+| Nivel máximo | 100 |
+| Juego en línea | hasta 8 jugadores por mundo, PC y Android juntos |
 | Edificios con interior | 47: 36 casas, 2 molinos, el faro y 8 torres de vigía |
 | Subsuelo | 13 zonas: 8 con jefe (4 de ellos Lich) y 5 de exploración |
 | Clases jugables | 10 |
@@ -267,7 +688,7 @@ git clone https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal.git
 
 ### Arte de pago (no incluido en el repositorio)
 
-45 personajes se generan a partir de tres packs de pago cuyas licencias no permiten compartir los sprites, ni siquiera
+Más de un centenar de personajes se generan a partir de packs de pago cuyas licencias no permiten compartir los sprites, ni siquiera
 modificados. Por eso sus hojas de sprites y sus animaciones no están en el repositorio (ver `.gitignore`); el `.exe`
 publicado en *Releases* sí los incluye.
 
@@ -276,6 +697,10 @@ publicado en *Releases* sí los incluye.
 | *Tiny RPG Character Asset Pack v1.03 – Full 20 Characters* | los 9 héroes, goblins, esqueletos, lobos, hombre lobo, limo |
 | *Tiny RPG Character Asset Pack 02 – Full 20 Characters* | las 20 criaturas del Infierno |
 | *AW – Lich King v1.0* (artistworld) | los 5 Lich |
+| *Tiny RPG Character Asset Pack 01 v2.0* y sus packs hermanos | orcos, minotauro, monstruos de sangre, gólem de lava, ojo vigía, segador y sus variantes de cueva y de guerra |
+
+Las poses de descanso y comida que salen de esos personajes (`Resources/Natural`) y las hojas de héroes de la web tampoco se incluyen.
+Los 27 jefes, el bestiario nuevo, los gigantes y El Invocador se dibujan con las herramientas de `Tools/` y sí están en el repositorio.
 
 Para reconstruirlos, con los packs comprados:
 1. Copia las carpetas de los packs en `SourceArt/` con su nombre original: `SourceArt/Tiny RPG Character Asset Pack v1.03 -Full 20 Characters/`,
@@ -301,11 +726,12 @@ Sin esos packs el proyecto abre, pero esos personajes aparecen como referencias 
 | Moverse / correr | WASD o flechas / Shift |
 | Ataque ligero (repetir para encadenar el combo) | J o clic izquierdo |
 | Golpe fuerte (mantener para cargarlo) | K o clic derecho |
-| Arco (Arquera) / saeta mágica (Mago) | L |
+| Arco (Arquera) / técnica del libro (Mago, Maga, Sacerdotisa, Mercenario, Samurái, Espadachina y Caballero) | L (con ratón, también X) |
+| Cambiar de técnica | mantener L o rueda del ratón |
 | Habilidades activas del árbol | 1 / 2 / 3 |
 | Voltereta con invulnerabilidad | Espacio |
 | Bloquear / parry | Ctrl / F |
-| Interactuar: hablar, abrir, entrar, dormir, descansar | E |
+| Interactuar: hablar, abrir, entrar, dormir, descansar, disparar un cañón del barco | E |
 | Talar un árbol / picar una roca | golpearlos con el arma (J) |
 | Modo construcción | B (R o rueda: elegir pieza · J: construir · E: desmontar · B o Esc: salir) |
 | Usar / cambiar objeto rápido | Q / R |
@@ -313,7 +739,12 @@ Sin esos packs el proyecto abre, pero esos personajes aparecen como referencias 
 | Inventario (R: cambia entre Equipo y Bolsa) | I |
 | Árbol de habilidades (W/A/S/D moverse, Enter aprender, 1/2/3 asignar) | H |
 | Invocar / dar órdenes (tras derrotar a El Invocador) | V |
+| Subir o bajar de la montura | N |
+| Álbum | Y |
 | Mapa / diario de misiones | M / Tab |
+| Ocultar o mostrar la bandeja de misiones | T |
+| Editor de la barra rápida | G |
+| En línea: viajar junto al primer compañero (o clic en su nombre) | 0 |
 | Pausa y volumen | Esc |
 
 ---
@@ -340,6 +771,10 @@ Sin esos packs el proyecto abre, pero esos personajes aparecen como referencias 
 | La Torre Prohibida | tierra corrupta tras un portón | caballeros caídos, berserkers, ojos vigía, segadores | caballeros caídos, esqueletos, murciélagos | ceniza y ascuas |
 | Reino de Valtherion | la Ciudadela y el camino real | sin enemigos de día | caballeros caídos, esqueletos | lluvia |
 | Ruinas Eternas | costa este y faro | corsarios, vikingos, chamanes | corsarios, esqueletos | lluvia |
+
+La tabla recoge el continente original. Las **Tierras del Sur** añaden 23 biomas más (glaciar, cerezos, manglar, sabana,
+cristal, dunas...), descritos en las [notas de la 1.0.8](Documentation/NOTAS_1.0.8.md). Los mapas y las cifras de esta
+sección son anteriores a la ampliación de la 1.2.0.
 
 Desde la 1.0.2 no hay demonios en la Tierra: el Infierno es su único hogar.
 
@@ -369,6 +804,22 @@ xychart-beta
 ---
 
 ## 5. Ciudades
+
+### Las seis capitales (1.2.0)
+
+| Reino | Territorio | Orden de caballería |
+|---|---|---|
+| **Valtherion** | la corona, en el centro del continente | Orden del León Azul |
+| **Aurelith** | la ciudad sagrada y sus terrazas | Orden del Alba Serena |
+| **Noxheim** | las tierras de sombras y sus faroles | Orden del Velo |
+| **Valgrimm** | las tierras heladas y sus fiordos | Hermandad del Lobo |
+| **Mirasol** | las llanuras doradas del sur | Orden del Girasol |
+| **Ytzalá** | la selva del sur | Orden del Jaguar |
+
+Todas están en el mundo abierto: se entra andando por sus puertas. Dentro hay barrios, castillo con salón del trono, corte
+y audiencias. El código está en `Assets/Game/Scripts/Kingdoms` y sus generadores en `Tools/reinos`.
+
+### Pueblos y ciudades del continente original
 
 Las ciudades están integradas en el mapa: sus calles enlazan con la red de caminos y se entra caminando. Todas las casas
 del mundo tienen interior propio (E en la puerta), igual que los molinos, el faro y las torres de vigía. Los vecinos siguen
@@ -430,8 +881,11 @@ iluminación es la de antorchas, braseros y el farol del jugador; no hay clima y
 | Arquera | M | 2 | 3 | 5 | 6 | 2 | daga y arco largo | Ojo de halcón: flechas perforantes |
 | Samurái | H | 5 | 3 | 5 | 3 | 2 | katana | Bushido: +2 de daño con katana |
 
-**Restricciones de equipo.** La magia es exclusiva del Mago (solo bastones; L lanza una saeta mágica) y el arco es exclusivo
-de la Arquera (arcos y dagas). El resto de clases emplea cualquier arma cuerpo a cuerpo salvo bastones.
+El Mago puede jugarse también como **Maga**, con su propio libro. Los combos y los libros de técnicas están en las
+[novedades de la 1.2.2](#combos).
+
+**Restricciones de equipo.** Los bastones son exclusivos del Mago, y los arcos, de la Arquera (que también usa dagas); el Samurái
+dispara el suyo como técnica. El resto de clases emplea cualquier arma cuerpo a cuerpo salvo bastones.
 
 ### Fórmulas
 
@@ -489,6 +943,16 @@ y botón «+», y las estadísticas derivadas con una vista previa en dorado de 
 Cada enemigo combina un **perfil de comportamiento** con sus parámetros (vida, daño, velocidad, radio de detección,
 alcance, enfriamientos y ataques a distancia). El controlador es una máquina de estados evaluada en cada fotograma, con
 una capa de optimización que duerme a los enemigos lejanos.
+
+### Identidad de cada especie (1.2.0)
+
+- **Habilidades propias.** Cada especie tiene tres, y no hay dos con el mismo repertorio. Veinticuatro ataques salen de su anatomía:
+  el gusano muerde desde abajo, la araña teje, el cangrejo atrapa con la pinza, el sapo tira con la lengua y el limo se parte en dos.
+- **Suelo que cambia.** El hielo hace resbalar, la telaraña frena, el veneno y las esporas envenenan, el fuego quema y los
+  excavadores dejan agujeros. El fuego derrite el hielo y quema la seda; el hielo apaga el fuego.
+- **Vida propia.** Descansan, comen, patrullan y defienden su guarida, con poses dibujadas para cada especie.
+- **Guaridas.** Catorce tipos (nidos de tejedoras, cavernas de esporas, geodas, osarios, ciénagas...), con 95 repartidas por el mundo.
+- **Zona de golpe real.** El cuerpo de cada enemigo se mide sobre su dibujo y su alcance es el de su arma.
 
 ### Máquina de estados
 
@@ -625,9 +1089,6 @@ vida × (1,3 + 0,1·(nivel − 1)), daño + nivel/3 y ataques un 10 % más rápi
 <p align="center"><img src="Documentation/CharacterPreviews/bosses.png" alt="Los jefes" width="100%"></p>
 <p align="center"><sub>Figura 8. Los jefes principales.</sub></p>
 
-<p align="center"><img src="Documentation/CharacterPreviews/lich_bosses.png" alt="Los cuatro Lich" width="100%"></p>
-<p align="center"><sub>Figura 8b. Los jefes Lich de las mazmorras: Alma (el Rey Sepultado), Escarcha, Brasas y Sangre.</sub></p>
-
 Los jefes usan el controlador común (persecución, golpes y disparos) más una capa de **fases**: la segunda fase empieza al
 66 % de vida y la tercera al 33 %; cada fase añade ataques y acorta la pausa entre ellos. Cada jefe pelea en una guarida con
 su iluminación, su niebla, su música y obstáculos propios.
@@ -652,6 +1113,51 @@ flowchart LR
 Los cuatro jefes de la Tierra (Gorgrak, la Madre de Sangre, el Coloso y El Invocador) dejan su **alma** al caer. Los Lich
 dan botín y experiencia, pero su alma no hace falta para abrir el Infierno. Las vidas de la tabla son las base: el
 escalado con el héroe las aumenta.
+
+### Los 27 jefes de cuevas, castillos y calabozos
+
+<p align="center"><img src="Documentation/readme/jefes27.webp" alt="Los 27 jefes redibujados" width="100%"></p>
+<p align="center"><sub>Figura 8c. Los 27 jefes de la 1.2.0, dibujados para el juego desde cero.</sub></p>
+
+Cada uno tiene doce animaciones, tres habilidades que va alternando, su proyectil, su erupción, su tajo y su voz. Al perder
+cada tercio de su vida ruge y su poder estalla a su alrededor.
+
+<details>
+<summary><b>Quiénes son y dónde esperan</b></summary>
+
+| Jefe | Lugar | Zona |
+|---|---|---|
+| Fenrak, el Alfa de la Guarida | Guarida de los Lobos | Las cuevas |
+| Grommash, Capataz de las Minas | Minas Abandonadas | Las cuevas |
+| El Centinela del Lago | Gruta del Lago Sagrado | Las cuevas |
+| El Senescal Caído de Valtherion | Cripta Real de Valtherion | Las cuevas |
+| El Minotauro de Escarcha | Caverna de Hielo Eterno | Las cuevas |
+| Asterión, Señor de las Tumbas | Tumbas bajo la Arena | Las cuevas |
+| El Corazón de Magma | Grieta de Magma | Las cuevas |
+| Morgra, Reina de los Corsarios | Cueva de los Corsarios | Las cuevas |
+| El Rey Lobo de Eldoria | Fortaleza de las Raíces | Los diez castillos |
+| Asterión el Eterno | Alcázar de las Arenas | Los diez castillos |
+| El Infernal de Drakmor | Fortaleza de Ceniza | Los diez castillos |
+| El Señor Demonio de la Torre | Torre Negra del Brujo | Los diez castillos |
+| El Rey Caído de Valtherion | Castillo Real Maldito | Los diez castillos |
+| Itzamá, el Sacerdote Jaguar | Templo-Fortaleza de Ytzal | Las Tierras del Sur |
+| El Arconte de Obsidiana | Ciudadela de Obsidiana | Las Tierras del Sur |
+| La Dama de Brumagris | Castillo de Brumagris | Las Tierras del Sur |
+| Úrsula, la Loba de las Raíces | Raíces del Árbol Madre | Las Tierras del Sur |
+| Micelia, la Espora Reina | Gruta Micelial | Las Tierras del Sur |
+| Kragg, Capataz de Rocaroja | Minas Profundas de Rocaroja | Las Tierras del Sur |
+| El Rey de Bruma | Cripta de los Reyes de Bruma | Las Tierras del Sur |
+| Escamas, Capitán de las Mareas | Cueva de las Mareas | Las Tierras del Sur |
+| La Reina Escarabajo | Nido de la Reina Escarabajo | Las Tierras del Sur |
+| El Archibrujo | Las Cámaras del Brujo | El Infierno |
+| El Minotauro del Abismo | El Laberinto del Minotauro | El Infierno |
+| La Guardiana de los Libros | La Biblioteca Prohibida | El Infierno |
+| El Carcelero de Almas | Las Catacumbas del Silencio | El Infierno |
+| El Capataz de Magma | La Mina del Azufre | El Infierno |
+
+</details>
+
+Los dibujos se generan con `Tools/CharAnim`, se cargan al acercarte y se sueltan al alejarte para no ocupar memoria.
 
 ---
 
@@ -728,9 +1234,6 @@ escalado con el héroe las aumenta.
 ---
 
 ## El Infierno
-
-<p align="center"><img src="Documentation/CharacterPreviews/tinypack2_infierno.png" alt="Las criaturas del Infierno" width="100%"></p>
-<p align="center"><sub>Figura 10. Las criaturas del Infierno (Tiny RPG Character Asset Pack 02). En la tercera fila, el gran caballero negro de cuernos es el Diablo.</sub></p>
 
 **Cómo se llega.** Con las almas de los cuatro jefes de la Tierra, pulsa E dos veces en el altar de obsidiana del Monte
 Ceniza (tras el sello). Después se puede ir y volver cuando quieras; el portal azul de la entrada lleva de vuelta.
@@ -859,6 +1362,8 @@ Desmontar una pieza (E en modo construcción) devuelve la mitad de los materiale
 | Autoguardado | cada 60 segundos, al volver al menú y al cerrar el juego; *Continuar* restaura la posición exacta (nunca dentro del Infierno, que se construye al entrar) |
 | Muerte | reaparición en el último punto de descanso con la pérdida de un cuarto de las monedas |
 | Enemigos derrotados | cada residente vuelve una hora de juego después de morir |
+| Nube | con cuenta e internet, las tres ranuras se guardan también en Supabase y siguen en otro PC o teléfono |
+| En línea | cada jugador guarda su propia partida, también en el mundo de un amigo |
 | Compatibilidad | las partidas de versiones con mapas separados se trasladan a la posición equivalente del mapa único; la partida de la 1.0.0 pasa a la ranura 1 |
 | Actualizaciones | el nombre del producto (ERYNDOR) no cambia entre versiones, así que las partidas se conservan al actualizar |
 
@@ -1009,6 +1514,8 @@ La guía detallada de todos los sistemas está en [GUIA_DEL_JUEGO.md](Documentat
 | Ruta | Contenido |
 |---|---|
 | `Assets/Game/Scripts` | código del juego |
+| `Assets/Game/Scripts/Online` | juego en línea: conexión, sala, enemigos compartidos, héroes de otros jugadores |
+| `Assets/Game/Scripts/Kingdoms` | reinos, capitales, corte y rutas en barco |
 | `Assets/Game/Editor` | constructor de escenas y prefabs, reconstrucción automática |
 | `Assets/Editor/ArtPipeline` | importación de sprites y construcción de animadores |
 | `Assets/Game/Levels` | datos del mapa |
@@ -1017,17 +1524,20 @@ La guía detallada de todos los sistemas está en [GUIA_DEL_JUEGO.md](Documentat
 | `Tools/GameGen` | mundo, fusión, catacumbas, música, efectos, auditoría del mapa |
 | `Tools/ArtGen2` | pintores de suelo, estructuras, naturaleza, interiores, guaridas, auditoría de objetos |
 | `Tools/CharAnim` | esqueletos, animaciones, variantes, armas, acciones de héroes, auditoría de sprites |
+| `Tools/reinos`, `Tools/banda` | terreno de los reinos y banda sonora |
+| `Tools/online` | servidor local para probar el juego en línea |
+| `supabase` | SQL de cuentas, partidas en la nube, salas y juego en vivo |
 | `Documentation` | guía, auditorías, informes de arte, láminas y capturas |
 | `SourceArt` | paquetes de arte originales (Tiny RPG v1.03 y 02, AW Lich King, pixel 16 woods, Catacumbas) y referencias; solo los leen las herramientas de `Tools/`, no entran en el juego |
 | `ERYNDOR` | el juego compilado (`ERYNDOR.exe`), generado por `Tools → Release → Compilar Windows`; no se sube al repositorio |
 | `Builds` | los .zip de cada versión para subir a GitHub; no se sube al repositorio |
-| `web` | la web del juego (HTML, CSS y JS sin dependencias), publicada en Vercel: https://eryndor-mu.vercel.app |
+| `web` | la web del juego (HTML, CSS y JS sin dependencias), publicada en Netlify: https://eryndorgame.netlify.app |
 | `Tools/Web` | `build_assets.py`: genera la fuente, los sprites y las capturas de la web a partir del arte del juego |
 
 Cómo compilar el .exe y publicar actualizaciones automáticas: [ACTUALIZACIONES.md](Documentation/ACTUALIZACIONES.md).
 
-**Web del juego.** Está en `web/` y está publicada en Vercel en **https://eryndor-mu.vercel.app** (proyecto `eryndor`).
-Para publicar cambios: `cd web` y `npx vercel deploy --prod`. El botón de descarga apunta siempre al `.zip` de la última
+**Web del juego.** Está en `web/` y publicada en Netlify en **https://eryndorgame.netlify.app** (proyecto `eryndorgame`).
+Para publicar cambios se sube la carpeta `web/`, sin los archivos `.env`. El botón de descarga apunta siempre al `.zip` de la última
 Release, así que publicar una versión del juego no requiere tocar la web. Para verla en local:
 `python -m http.server 8765 --directory web`. Si cambia el arte del juego: `python Tools/Web/build_assets.py`
 (necesita `pip install pillow fonttools brotli soundfile`): regenera la fuente, los sprites, la música y los efectos de la web.
@@ -1036,12 +1546,24 @@ Release, así que publicar una versión del juego no requiere tocar la web. Para
 
 ## 21. Estado del proyecto y limitaciones
 
-**Estado (1.0.2).** El código del juego, del editor y de las pruebas compila contra los ensamblados de Unity 6000.6.4f1.
-El Infierno, los jefes Lich, la tala, la construcción y el desgaste se construyen con **Build Game**; falta su
-verificación jugando.
+**Estado (1.2.2, 28 de diciembre de 2026): lista para compilar, todavía sin publicar.** La última versión publicada es la 1.2.1.
+
+- **Comprobado con pruebas automáticas:** la travesía completa con sus cinco amenazas y los cañones, los puertos y sus rutas, el
+  campamento de selección, los avisos y la magia del Mago, la Maga, el Samurái y el Caballero.
+- **Pendiente de confirmar:** la tanda final de combos, técnicas, reinos y textos, con los dos últimos arreglos (el mapa y los muelles), y
+  cuánto tarda la carga en una versión compilada.
+- **Código:** este repositorio guarda el código del juego hasta la 1.0.6. De las versiones posteriores están aquí la web, las notas y este
+  documento, así que algunas rutas que se citan todavía no aparecen.
+
+**Estado de la 1.2.0 (26 de diciembre de 2026).** El código compila contra Unity 6000.6.4f1. Las pruebas automáticas recorren las
+seis capitales, los caminos, las rutas en barco, el trono y el juego en línea con un segundo jugador simulado y un servidor
+local, los 27 jefes (aparecen, pelean, reciben los golpes y mueren), los 24 ataques de especie y las guaridas. Falta
+jugarlo entre dos equipos de verdad, sobre todo entre PC y teléfono, y repasar la caza de animales por parte de los depredadores.
 
 **Limitaciones conocidas**
 
+- En línea, los siervos invocados, las mascotas y los colores del héroe solo los ve su dueño, y con más de cuatro personas
+  el movimiento de los demás se ve menos fino. Más detalles en [ONLINE.md](Documentation/ONLINE.md#límites).
 - El juego trabaja con cuatro direcciones; en diagonal se muestra la más cercana.
 - Los personajes de los paquetes Tiny RPG y Lich solo tienen vista de perfil (ver [Animación y sprites](#18-animación-y-sprites)).
 - El Infierno se reconstruye en cada visita: sus legiones reaparecen y no se puede guardar dentro.

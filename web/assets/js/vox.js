@@ -114,7 +114,7 @@
   const data = () => (sheets = sheets || fetch('assets/data/combos.json').then((r) => r.json()));
   async function sheet(who) {
     return pics[who] = pics[who] || (async () => {
-      const m = (await data())[who], im = new Image(); im.src = `assets/img/combos/${who}.webp`; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      const m = (await data())[who], im = new Image(); im.src = `assets/img/combos/${who}.webp?v=35`; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
       return { m, px: x.getImageData(0, 0, im.width, im.height).data, W: im.width };
     })();
   }

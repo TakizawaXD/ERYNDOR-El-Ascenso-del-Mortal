@@ -293,17 +293,18 @@
     { id: 'knight', name: 'Caballero', kit: 'Espada larga y cota de malla', stats: [3, 4, 3, 3, 3], perk: 'Versátil: 6 puntos por nivel en vez de 5', desc: 'Soldado del rey. Equilibrado en todo.', say: '¡Por el reino!' },
     { id: 'royal', name: 'Caballero Real', kit: 'Espada de caballero y armadura de placas', stats: [4, 4, 2, 2, 5], perk: 'Baluarte: recibe 1 de daño menos', desc: 'Espada y escudo de la guardia real.', say: '¡Firmes, guardia!' },
     { id: 'crusader', name: 'Cruzado', kit: 'Lanza y armadura bendita', stats: [3, 5, 2, 3, 4], perk: 'Sagrado: sus golpes castigan a los demonios', desc: 'Lanza bendita y fe inquebrantable.', say: '¡La luz me guía!' },
-    { id: 'dark', name: 'Guerrero del Hacha', kit: 'Hacha y cuero', stats: [6, 4, 2, 2, 3], perk: 'Sed de sangre: cada enemigo te cura', desc: 'Golpes brutales. Vive al límite.', say: '¡Más sangre!' },
-    { id: 'merc', name: 'Mercenario', kit: 'Espada corta y cuero', stats: [4, 3, 4, 3, 2], perk: 'Codicia: 50 % más de monedas', desc: 'Lucha por oro y nunca pierde una moneda.', say: '¿Cuánto pagan?' },
-    { id: 'mage', name: 'Mago', kit: 'Bastón de roble y túnica', stats: [2, 3, 3, 6, 2], perk: 'Arcano: sus saetas hacen 1 de daño más', desc: 'Bastón y saetas de energía arcana.', say: '¡Apartaos!' },
+    { id: 'dark', name: 'Guerrero del Hacha', kit: 'Hacha y cuero', stats: [6, 4, 2, 2, 3], perk: 'Sed de sangre: cada enemigo te cura', desc: 'Casco de cuernos, hacha y muy poca paciencia. Vive al límite.', say: '¡Más sangre!' },
+    { id: 'merc', name: 'Mercenario', kit: 'Espada corta y cuero', stats: [4, 3, 4, 3, 2], perk: 'Codicia: 50 % más de monedas', desc: 'Capucha roja y espada de alquiler. Cepos, dagas y golpes sucios.', say: '¿Cuánto pagan?' },
+    { id: 'mage', name: 'Mago', kit: 'Bastón de roble y túnica', stats: [2, 3, 3, 6, 2], perk: 'Arcano: sus saetas hacen 1 de daño más', desc: 'Archimago de sombrero azul. Rayos en cadena, hielo y meteoros.', say: '¡Apartaos!' },
+    { id: 'maga', book: 'maga', kin: 'mage', name: 'Maga', kit: 'Bastón de roble y túnica', stats: [2, 3, 3, 6, 2], perk: 'Arcana: sus saetas hacen 1 de daño más', desc: 'La otra cara del Mago, con brujería propia: estrellas fugaces y mariposas que persiguen.', say: '¡Mirad qué bonito!' },
     { id: 'blade', name: 'Espadachina', kit: 'Estoque y cuero', stats: [3, 3, 6, 4, 2], perk: 'Filo certero: 10 % más de crítico', desc: 'Veloz y precisa con el estoque.', say: '¡En guardia!' },
     { id: 'paladin', name: 'Sacerdotisa', kit: 'Maza sagrada, armadura bendita y 3 pociones', stats: [2, 6, 3, 3, 4], perk: 'Fe: pociones un 50 % mejores y vida que vuelve sola', desc: 'Sanadora de Aurelith. Resiste lo que sea.', say: '¡Que la fe te cure!' },
-    { id: 'ranger', name: 'Arquera', kit: 'Arco largo, daga y 30 flechas', stats: [2, 3, 5, 6, 2], perk: 'Ojo de halcón: sus flechas atraviesan', desc: 'Rápida y certera con el arco.', say: '¡Ni lo verás venir!' },
-    { id: 'samurai', name: 'Samurái', kit: 'Katana y cuero', stats: [5, 3, 5, 3, 2], perk: 'Bushido: 2 de daño más con katana', desc: 'Llega de Oriente. La katana es su alma.', say: '¡Por el honor!' },
+    { id: 'ranger', name: 'Arquera', kit: 'Arco largo, daga y 30 flechas', stats: [2, 3, 5, 6, 2], perk: 'Ojo de halcón: sus flechas atraviesan', desc: 'Combos con el arco de lejos y con la cuchilla de cerca.', say: '¡Ni lo verás venir!' },
+    { id: 'samurai', name: 'Samurái', kit: 'Katana y cuero', stats: [5, 3, 5, 3, 2], perk: 'Bushido: 2 de daño más con katana', desc: 'Katana recta, arco propio y la calma de quien solo golpea una vez.', say: '¡Por el honor!' },
   ];
   const node = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const FPS = { idle: 6, walk: 10, a: 13, b: 14, c: 15, d: 19, hurt: 14, death: 9 }, CHAIN = ['a', 'b', 'c', 'd'];
-  const art = (id) => `assets/img/combos/${id}.webp`;
+  const art = (id) => `assets/img/combos/${id}.webp?v=35`;
 
   /** Un combo: cada pulsación encadena el golpe siguiente; si se deja pasar un momento, vuelve al primero. */
   function chain(play, moves, opt = {}) {
@@ -319,9 +320,16 @@
   /** Girar arrastrando, sin que el arrastre cuente como golpe. */
   function spin(el, turn) { let x = 0, far = 0, down = false; el.addEventListener('pointerdown', (e) => { down = true; x = e.clientX; far = 0; }); window.addEventListener('pointermove', (e) => { if (!down) return; const d = e.clientX - x; x = e.clientX; far += Math.abs(d); if (far > 8) turn.yaw += d * .012; }); window.addEventListener('pointerup', () => { down = false; setTimeout(() => { far = 0; }, 0); }); el.addEventListener('click', (e) => { if (far > 8) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); }
   const col = (h) => Vox.rgb(parseInt(h.slice(1), 16)), unit = (h) => col(h).map((v) => v / 255);
+  // ---------------------------------------------------------------- lo que vive en el mar
+  const SEA = [['Kraken', 'mar-kraken', 'El Kraken abraza el galeón', 'Tres tentáculos caen sobre la cubierta. Córtalos y tendrás la cabeza a tiro.'], ['Leviatán', 'mar-leviatan', 'El Leviatán muerde la proa', 'Asoma por un costado, abre la boca y muerde. Espera a que falle y contesta.'], ['Tiburones de hueso', 'mar-tiburon', 'Un tiburón de hueso salta la borda', 'Rodean el casco y saltan a la cubierta. Al caer se quedan un momento sin agua: es el tuyo.'], ['Medusas de luto', 'mar-medusa', 'Medusas de luto sobre las velas', 'Bajan flotando entre las velas y descargan sobre la madera. Mira el círculo rojo y apártate.'], ['Ahogados', 'mar-ahogado', 'Los ahogados suben al barco', 'Fueron la tripulación de otro barco. Suben de cuatro en cuatro y no hablan.']];
+  const seaPic = $('[data-sea-pic]');
+  if (seaPic) tabs(SEA.map(([name]) => { const b = node('button', name); b.type = 'button'; b.setAttribute('role', 'tab'); $('[data-sea-tabs]').append(b); return b; }), (i) => {
+    const [, pic, cap, text] = SEA[i], img = $('img', seaPic); seaPic.dataset.full = img.src = `assets/img/capturas/${pic}.webp`; img.alt = $('.shot__cap', seaPic).textContent = cap; $('[data-sea-text]').textContent = text;
+  });
+
   let hero = HEROES[0];
 
-  Promise.all([json('assets/data/combos.json'), json('assets/data/skills.json').catch(() => ({}))]).then(([meta, skills]) => {
+  Promise.all([json('assets/data/combos.json'), json('assets/data/skills.json').catch(() => ({})), json('assets/data/libros.json').catch(() => ({}))]).then(([meta, skills, books]) => {
     const act = (s, id, move, k, fps, once) => { const f = meta[id], m = f.m[move]; s.play(art(id), m[1], f.w * k, f.h * k, fps, once, m[0], f.r, f.n); };
     /** Coloca la hoja de alguien con los pies en el punto (x, y) de su hueco. */
     const stand = (el, id, k, x, y) => { const f = meta[id]; Object.assign(el.style, { position: 'absolute', width: `${f.w * k}px`, height: `${f.h * k}px`, left: `${x - f.cx * k}px`, top: `${y - f.pies * k}px` }); };
@@ -361,9 +369,10 @@
       hero = HEROES[i]; combo.reset();
       for (const [k, v] of [['name', hero.name], ['desc', hero.desc], ['weapon', hero.kit], ['perk', hero.perk]]) $(`[data-hero-${k}]`).textContent = v;
       [...dl.children].forEach((row, k) => { [...$('dd', row).children].forEach((p, n) => p.classList.toggle('on', n < hero.stats[k])); $('dd', row).setAttribute('aria-label', `${hero.stats[k]} de 6`); $('dd', row).setAttribute('role', 'img'); });
-      const sk = skills[hero.id] || { actives: [], passives: [] };
+      const sk = skills[hero.kin || hero.id] || { actives: [], passives: [] };
       $('[data-hero-skills]').replaceChildren(...sk.actives.map((a) => { const li = node('li'); li.append(node('b', a.name), node('span', a.desc)); return li; }));
       $('[data-hero-passives]').textContent = sk.passives.length ? `Pasivas: ${sk.passives.join(', ')}.` : '';
+      const book = books[hero.id] || []; $('[data-hero-book]').hidden = !book.length; $('[data-hero-book] ul').replaceChildren(...book.map(([name, what, , tone]) => { const li = node('li', name); li.title = what; li.style.setProperty('--t', tone); return li; }));
       cast(); document.dispatchEvent(new CustomEvent('heroe'));
     });
 
@@ -520,7 +529,7 @@
     return value;
   }
 
-  const NEXT = '1.2.0';                                         // la versión que cuenta esta página
+  const NEXT = '1.2.2';                                         // la versión que cuenta esta página
   const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); return false; };
   const pc = $('[data-download-main]'), droid = $('[data-download-android]'), status = $('[data-release-status]');
   latestRelease().then((rel) => {

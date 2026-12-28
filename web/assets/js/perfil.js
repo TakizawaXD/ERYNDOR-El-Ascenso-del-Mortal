@@ -86,7 +86,7 @@
       b.disabled = !r;
       b.setAttribute('aria-pressed', String(on));
       const face = el('span', 'slot__face');
-      if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png?v=33")`;
+      if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png?v=35")`;
       const txt = el('span', 'slot__txt');
       txt.append(el('b', null, r ? (r.hero || CLASSES[r.class_id] || 'Héroe') : 'Pedestal libre'), el('small', null, r ? `${CLASSES[r.class_id] || 'Héroe'}, nivel ${r.level}` : `Ranura ${i + 1}`));
       b.append(face, txt);

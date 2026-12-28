@@ -90,7 +90,7 @@
     const el = $('[data-sprite]');
     if (el.dataset.id === id) return;
     el.dataset.id = id;
-    const url = `assets/img/classes/${id}.png`;
+    const url = `assets/img/classes/${id}.png?v=35`;
     const img = new Image();
     img.onload = () => {
       if (el.dataset.id !== id) return;
@@ -253,7 +253,7 @@
         const li = document.createElement('li');
         li.className = r ? 'saves__item' : 'saves__item saves__item--empty';
         const face = document.createElement('span'); face.className = 'saves__face';
-        if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png")`;
+        if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png?v=35")`;
         const txt = document.createElement('span'); txt.className = 'saves__txt';
         const name = document.createElement('b');
         const info = document.createElement('small');
