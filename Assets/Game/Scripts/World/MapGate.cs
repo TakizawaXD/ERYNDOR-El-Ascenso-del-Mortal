@@ -18,6 +18,8 @@ namespace WoodsGame
         public string label;         // destination name (map markers, toast)
         /// <summary>After a teleport inside the map no gate fires for a moment (you appear next to the other end).</summary>
         public static float BlockUntil;
+        /// <summary>Where the hero last came in through a gate (a pit throws you back here: the entrance of the dungeon).</summary>
+        public static Vector2? LastArrival;
 
         void OnEnable() { All.Add(this); }
         void OnDisable() { All.Remove(this); }

@@ -40,8 +40,8 @@ namespace WoodsGame
         {
             var s = State;
             if (_transitioning || _ended || p == null) return "AHORA NO";
-            if (s.saveX < 0) return "AÚN NO HAS DESCANSADO EN NINGUNA HOGUERA";
-            if (HellDimension.PlayerInside) return "LA HOGUERA NO TE OYE DESDE EL INFIERNO";
+            if (!s.HasRest) return "AÚN NO HAS DESCANSADO EN NINGUNA HOGUERA";
+            if (Beyond.Inside) return VoidDimension.PlayerInside ? "LA HOGUERA NO TE OYE DESDE EL VACÍO" : "LA HOGUERA NO TE OYE DESDE EL INFIERNO";
             foreach (var e in EnemyController.Active)
                 if (e != null && !e.ally && !e.health.IsDead && e.Engaged && (e.isBoss || Vector2.Distance(e.transform.position, p.transform.position) < 6f))
                     return e.isBoss ? "NO PUEDES HUIR DE UN JEFE" : "HAY ENEMIGOS DEMASIADO CERCA";
@@ -54,7 +54,7 @@ namespace WoodsGame
             var p = PlayerController.Current;
             if (p != null) State.hp = p.health.hp;
             string map = ResumeMap(State);
-            if (map == CurrentMap && State.saveX >= 0) I.StartCoroutine(I.ReturnRoutine(new Vector2(State.saveX, State.saveY), arrivedAt));
+            if (map == CurrentMap && State.HasRest) I.StartCoroutine(I.ReturnRoutine(new Vector2(State.saveX, State.saveY), arrivedAt));
             else LoadMap(map, null);
         }
 
@@ -81,6 +81,35 @@ namespace WoodsGame
         }
 
         /// <summary>A gate inside the same map (a cave entrance and its stairs): fade, move, fade back - no loading.</summary>
+        /// <summary>Walk to a point of the same map through a door made at runtime (the Sunken Mire, 2026-12-07).</summary>
+        public static void TravelTo(Vector2 arrival, Vector2 facing, string title, string subtitle)
+        {
+            if (_transitioning || _ended) return;
+            var p = PlayerController.Current;
+            if (p != null) State.hp = p.health.hp;
+            I.StartCoroutine(I.TeleportTo(arrival, facing, title, subtitle));
+        }
+
+        IEnumerator TeleportTo(Vector2 arrival, Vector2 facing, string title, string subtitle)
+        {
+            _transitioning = true;
+            var p = PlayerController.Current;
+            Sfx.Play("door_open", 0.8f);
+            yield return UIRoot.Fade(1f, 0.3f);
+            if (p != null)
+            {
+                var rb = p.GetComponent<Rigidbody2D>();
+                rb.position = arrival; rb.linearVelocity = Vector2.zero; p.transform.position = arrival;
+                p.Face(facing);
+            }
+            RealmCity.Arrived(arrival); MapGate.BlockUntil = Time.time + 1.2f; MapGate.LastArrival = arrival;
+            CameraFollow.SnapTo(arrival + Vector2.up * 0.5f);
+            yield return null; yield return null;
+            yield return UIRoot.Fade(0f, 0.3f);
+            _transitioning = false;
+            if (!string.IsNullOrEmpty(title)) UIRoot.TitleCard(title, subtitle ?? "");
+        }
+
         IEnumerator Teleport(string gateId)
         {
             var g = MapGate.Find(gateId);
@@ -96,7 +125,7 @@ namespace WoodsGame
                 rb.position = g.arrival; rb.linearVelocity = Vector2.zero; p.transform.position = g.arrival;
                 p.Face(g.facing);
             }
-            MapGate.BlockUntil = Time.time + 1.2f;
+            MapGate.BlockUntil = Time.time + 1.2f; MapGate.LastArrival = g.arrival;
             CameraFollow.SnapTo(g.arrival + Vector2.up * 0.5f);
             yield return null;
             yield return UIRoot.Fade(0f, 0.3f);
@@ -109,7 +138,7 @@ namespace WoodsGame
         /// overworld, or in the start village if their rest point was inside a town (its houses moved to the town map).</summary>
         public static string ResumeMap(PlayerState s)
         {
-            if (s == null || s.saveX < 0) return MapDB.StartMap;
+            if (s == null || !s.HasRest) return MapDB.StartMap;
             // saves from the time of several maps: a rest point in a town / Monte Ceniza moves to where that place now
             // lies in the one map; one in the old, smaller overworld cannot be placed again -> start at the village
             if (!string.IsNullOrEmpty(s.saveMap) && s.saveMap != WorldScene && MapDB.MergedOffset(s.saveMap, out var off))
@@ -126,6 +155,7 @@ namespace WoodsGame
         public static void SetRestPoint(Vector2 spot, string map)
         {
             State.saveX = spot.x; State.saveY = spot.y; State.Set("world_v3");
+            State.RefillFlasks();                               // resting fills the healing flasks again
             State.saveMap = string.IsNullOrEmpty(map) ? CurrentMap : map;
             State.map = State.saveMap;
         }
@@ -147,7 +177,7 @@ namespace WoodsGame
                 if (g != null) { at = g.arrival; facing = g.facing; State.map = map; return true; }
             }
             var s = State;
-            if (s.saveX >= 0 && (s.saveMap == map || (string.IsNullOrEmpty(s.saveMap) && map == WorldScene)))
+            if (s.HasRest && (s.saveMap == map || (string.IsNullOrEmpty(s.saveMap) && map == WorldScene)))
             {
                 at = new Vector2(s.saveX, s.saveY); State.map = map;
                 return true;
@@ -187,7 +217,7 @@ namespace WoodsGame
         static void OnMapLoaded(Scene s)
         {
             if (s.name == MenuScene || !MapDB.Exists(s.name)) return;
-            foreach (var sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            if (!SceneryStore.I) foreach (var sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))      // a built world comes with it done (SceneSlimmer)
                 if (sr.sortingOrder > -50 && sr.sortingOrder < 50) sr.spriteSortPoint = SpriteSortPoint.Pivot;   // depth by the feet
             State.map = s.name;
             I.StartCoroutine(I.RestoreDefeated(s.name));

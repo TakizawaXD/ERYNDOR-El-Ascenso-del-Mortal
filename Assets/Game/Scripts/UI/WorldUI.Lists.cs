@@ -57,6 +57,8 @@ namespace WoodsGame
                     icon[r].sprite = it?.icon; icon[r].color = it?.icon != null ? Color.white : Color.clear;
                     name[r].text = it != null ? it.name : ""; name[r].color = it == null ? Color.clear : s && focused ? Color.white : it.color;
                     right[r].text = it != null ? it.right ?? "" : ""; right[r].color = it != null ? it.rightColor : Color.clear;
+                    float room = root.sizeDelta.x - 28f - (string.IsNullOrEmpty(right[r].text) ? 0f : right[r].preferredWidth);        // a long name never runs over its price
+                    if (it != null && name[r].preferredWidth > room) { string full = name[r].text; for (int n = full.Length - 1; n > 3 && name[r].preferredWidth > room; n--) name[r].text = full.Substring(0, n).TrimEnd() + "..."; }
                 }
             }
         }
@@ -75,8 +77,8 @@ namespace WoodsGame
                 sub = UIRoot.Label(det, "", new Vector2(0, 1), new Vector2(42, -15), TextAnchor.UpperLeft, Soft);
                 body = UIRoot.Label(det, "", new Vector2(0, 1), new Vector2(0, -44), TextAnchor.UpperLeft, UIRoot.Cream);
                 body.rectTransform.sizeDelta = new Vector2(w, 60); body.horizontalOverflow = HorizontalWrapMode.Wrap;
-                desc = UIRoot.Label(det, "", new Vector2(0, 1), new Vector2(0, -104), TextAnchor.UpperLeft, Soft);
-                desc.rectTransform.sizeDelta = new Vector2(w, 30); desc.horizontalOverflow = HorizontalWrapMode.Wrap;
+                desc = UIRoot.Label(det, "", new Vector2(0, 1), new Vector2(0, -93), TextAnchor.LowerLeft, Soft);
+                desc.rectTransform.pivot = new Vector2(0, 1); desc.rectTransform.sizeDelta = new Vector2(w, 36); desc.horizontalOverflow = HorizontalWrapMode.Wrap;
             }
 
             public void Show(Row r)
@@ -91,7 +93,7 @@ namespace WoodsGame
         /// <summary>A "book" panel: title, tabs, list, details, coins and hint.</summary>
         class Book
         {
-            public RectTransform panel; public Text title, tabs, coins, hint;
+            public RectTransform panel; public Text title, tabs, coins, hint; public Image coin;
             public ListView list; public ListView list2; public DetailView details;
             public int sel, sel2, tab, column;
             public List<Row> rows = new List<Row>(), rows2 = new List<Row>();
@@ -100,15 +102,16 @@ namespace WoodsGame
 
         Book MakeBook(string name, bool twoLists)
         {
-            var b = new Book { panel = Panel(name, new Vector2(300, 168)) };
+            var b = new Book { panel = Panel(name, new Vector2(300, 174)) };
             var box = b.panel.Find("Box");
             b.title = Label(box, "", new Vector2(0, 1), new Vector2(10, -7), TextAnchor.UpperLeft, UIRoot.Cream);
-            b.tabs = Label(box, "", new Vector2(0.5f, 1), new Vector2(20, -7), TextAnchor.UpperCenter, Soft);
+            b.tabs = Label(box, "", new Vector2(0, 1), new Vector2(60, -7), TextAnchor.UpperLeft, Soft);
             b.coins = Label(box, "", new Vector2(1, 1), new Vector2(-10, -7), TextAnchor.UpperRight, new Color32(0xff, 0xc8, 0x5a, 0xff));
             b.list = new ListView(box, new Vector2(8, -22), 9, twoLists ? 138 : 146);
             if (twoLists) b.list2 = new ListView(box, new Vector2(154, -22), 9, 138);
             else b.details = new DetailView(box, new Vector2(160, -22), 132);
-            b.hint = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, Soft);
+            b.coin = UIRoot.Img(box, GameAssets.I ? GameAssets.I.iconCoin : null, false); var cr = b.coin.rectTransform; cr.anchorMin = cr.anchorMax = cr.pivot = new Vector2(1, 1);
+            b.hint = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 7), TextAnchor.LowerCenter, Soft);
             return b;
         }
 
@@ -143,7 +146,18 @@ namespace WoodsGame
             if (b.details != null) b.details.Show(b.sel < b.rows.Count ? b.rows[b.sel] : null);
             var cur = b.column == 0 ? (b.sel < b.rows.Count ? b.rows[b.sel] : null) : (b.sel2 < b.rows2.Count ? b.rows2[b.sel2] : null);
             if (cur != null && !string.IsNullOrEmpty(cur.hint)) b.hint.text = cur.hint;
-            b.coins.text = $"Monedas  {GameManager.State.coins}";
+            b.coins.text = GameManager.State.coins.ToString(); Head(b);
+        }
+
+        /// <summary>Title, tabs and coins share one line without ever touching: the tabs start after the title and, when they
+        /// do not fit before the coins, only the open one is shown.</summary>
+        static void Head(Book b)
+        {
+            string Plain(string s) => (s ?? "").Replace("↑↓", "W/S").Replace("←→", "A/D").Replace("←", "<").Replace("→", ">");
+            b.tabs.text = Plain(b.tabs.text); b.hint.text = Plain(b.hint.text); bool rich = b.coins.text.Length > 0; b.coin.enabled = rich && b.coin.sprite != null; float right = 290f;
+            if (rich) { float w = Mathf.Ceil(b.coins.preferredWidth); b.coin.rectTransform.sizeDelta = new Vector2(10, 10); b.coin.rectTransform.anchoredPosition = new Vector2(-10 - w - 3, -8); right -= w + 21; }
+            float x = 10 + Mathf.Ceil(b.title.preferredWidth) + 12; if (b.tabs.preferredWidth > right - x) { int i = b.tabs.text.IndexOf('['), j = b.tabs.text.IndexOf(']'); if (i >= 0 && j > i) b.tabs.text = "< " + b.tabs.text.Substring(i + 1, j - i - 1) + " >"; }
+            b.tabs.rectTransform.anchoredPosition = new Vector2(Mathf.Round(x), -7);
         }
 
         static Sprite Mi(MatDef m) => m != null && GameAssets.I ? GameAssets.I.MatIcon(m.icon) : null;
@@ -197,6 +211,8 @@ namespace WoodsGame
             {
                 var m = CraftDB.Get(r.result);
                 bool can = r.needs.All(n => Have(n.id) >= n.n);
+                if (!Doctors.Knows(r.result)) return new Row { icon = Mi(m), name = r.name, color = new Color(0.5f, 0.47f, 0.56f), right = "?", rightColor = Soft, title = m.name, sub = "Receta de médico",
+                    body = "Aún no sabes prepararlo.", desc = m.desc + " Los médicos de los pueblos enseñan sus recetas a cambio de ayuda.", hint = "Haz encargos para un médico · ←→ categoría · Esc salir", act = () => Sfx.Play("error") };
                 return new Row
                 {
                     icon = Mi(m), name = r.name + (r.count > 1 ? $" x{r.count}" : ""), color = can ? UIRoot.Cream : new Color(0.7f, 0.66f, 0.75f),
@@ -214,8 +230,9 @@ namespace WoodsGame
         static void Craft(Recipe r)
         {
             var s = GameManager.State; bool camp = AtCamp;
-            if (!camp) { Sfx.Play("error"); return; }
+            if (!camp || !Doctors.Knows(r.result)) { Sfx.Play("error"); return; }
             if (!r.needs.All(n => s.Total(n.id) >= n.n)) { Sfx.Play("error"); I._craft.hint.text = "Te faltan ingredientes"; return; }
+            if (s.Room(r.result) < r.count) { Sfx.Play("error"); I._craft.hint.text = "No te cabe: bolsa llena"; return; }
             foreach (var (id, n) in r.needs) s.Consume(id, n, true);
             int stored = s.Give(r.result, r.count);
             Sfx.Play("craft");
@@ -235,7 +252,7 @@ namespace WoodsGame
         void RefreshStash()
         {
             var b = _stash; var s = GameManager.State;
-            b.title.text = "Almacén"; b.tabs.text = b.column == 0 ? "[Bolsa] → almacén" : "bolsa ← [Almacén]";
+            b.title.text = "Baúl"; b.tabs.text = b.column == 0 ? $"[Bolsa {s.bag.Count}/{PlayerState.BagSlots}] → baúl {s.stash.Count}/{s.StoreSlots}" : $"bolsa {s.bag.Count}/{PlayerState.BagSlots} ← [Baúl {s.stash.Count}/{s.StoreSlots}]";
             Row R(ItemStack st, bool inBag)
             {
                 var m = CraftDB.Get(st.id);
@@ -255,10 +272,11 @@ namespace WoodsGame
         static void MoveStack(string id, bool toStash)
         {
             var s = GameManager.State; var m = CraftDB.Get(id);
+            if (toStash && !s.ChestRoom(id)) { Sfx.Play("error"); I._stash.hint.text = s.StoreSlots == 0 ? "Construye un baúl (B) para guardar cosas" : "Baúl lleno: construye otro (B)"; return; }
             if (toStash) { int n = s.InBag(id); PlayerState.TakeFrom(s.bag, id, n); PlayerState.AddTo(s.stash, id, n); }
             else
             {
-                int room = Mathf.Max(0, m.BagCap - s.InBag(id));
+                int room = s.Room(id);
                 int n = PlayerState.TakeFrom(s.stash, id, room);
                 if (n == 0) { Sfx.Play("error"); I._stash.hint.text = "No te cabe más en la bolsa"; return; }
                 PlayerState.AddTo(s.bag, id, n);
@@ -283,7 +301,7 @@ namespace WoodsGame
 
         static readonly Dictionary<string, (string id, int price)[]> Stocks = new Dictionary<string, (string, int)[]>
         {
-            { "general", new[] { ("tela", 4), ("aceite", 5), ("frasco", 3), ("madera", 2), ("hierba", 4), ("carne", 5) } },
+            { "general", new[] { ("tela", 4), ("aceite", 5), ("frasco", 3), ("madera", 2), ("hierba", 4), ("carne", 5), ("combustible", 7), ("racion", 12), ("cana", 35), ("semilla_trigo", 3), ("semilla_zanahoria", 3), ("semilla_tomate", 4), ("semilla_maiz", 4), ("semilla_calabaza", 5) } },
             { "herbs", new[] { ("hierba", 3), ("raiz", 6), ("frasco", 3), ("seta_azul", 8), ("flor_luna", 15), ("seta_roja", 4) } },
             { "exotic", new[] { ("aceite", 4), ("frasco", 3), ("tela", 4), ("cristal", 18), ("plata", 22), ("ceniza", 12), ("madera", 2) } },
         };
@@ -339,7 +357,7 @@ namespace WoodsGame
                 // only what your class can wield, weakest to strongest (2026-11-30); the royal smith (Tordo) has the best steps
                 foreach (var it in ItemDB.ShopFor(s, _vendor == "tordo").Where(x => !s.Owns(x.id)))
                 {
-                    string id = it.id; int price = Mathf.RoundToInt(it.price * PriceMul);
+                    string id = it.id; int price = Mathf.RoundToInt(it.price * PriceMul * WorldSim.SmithHere);
                     rows.Add(new Row
                     {
                         icon = Ii(it), bigIcon = IiL(it), name = it.name, color = it.RarityColor, right = price.ToString(),
@@ -358,14 +376,15 @@ namespace WoodsGame
             }
             foreach (var (id, basePrice) in Stocks.TryGetValue(_stock, out var st) ? st : Stocks["general"])
             {
-                int price = Mathf.Max(1, Mathf.RoundToInt(basePrice * PriceMul));
+                float market = WorldSim.PriceHere(id); int left = WorldSim.LeftHere(id);                 // the town's own market (2026-12-25)
                 var m = CraftDB.Get(id); if (m == null) continue;
+                int price = Mathf.Max(1, Mathf.RoundToInt(basePrice * PriceMul * market), CraftDB.SellPrice(m, _stock));
                 rows.Add(new Row
                 {
                     icon = Mi(m), name = m.name, right = price.ToString(), rightColor = s.coins >= price ? GoldC : new Color(1f, 0.45f, 0.45f),
-                    title = m.name, sub = $"Llevas {s.InBag(id)} · almacén {s.InStash(id)}", body = "", desc = m.desc,
+                    title = m.name, sub = $"Llevas {s.InBag(id)} · almacén {s.InStash(id)}", body = left < 0 ? "" : left == 0 ? "Agotado. Espera a la próxima caravana." : $"Aquí está {WorldSim.PriceWord(market)}." + (left < 8 ? $" Quedan {left}." : ""), desc = m.desc,
                     hint = "Enter comprar uno · ←→ pestaña · Esc salir",
-                    act = () => { if (s.coins < price) { Sfx.Play("error"); return; } s.coins -= price; s.Give(id, 1); Sfx.Play("buy"); },
+                    act = () => { if (s.coins < price || WorldSim.LeftHere(id) == 0) { Sfx.Play("error"); return; } if (s.Room(id) <= 0) { Sfx.Play("error"); Pickup.SayFull(); return; } s.coins -= price; s.Give(id, 1); WorldSim.Bought(id, 1); Sfx.Play("buy"); },
                 });
             }
             rows.Add(new Row
@@ -407,13 +426,13 @@ namespace WoodsGame
             }
             foreach (var st in s.bag.ToArray())
             {
-                var m = CraftDB.Get(st.id); if (m == null) continue;
-                int price = CraftDB.SellPrice(m, _stock);                 // firewood: good price only at the general store and the inn
+                var m = CraftDB.Get(st.id); if (m == null || st.id == CraftDB.Seed) continue;      // the golden seed is not for sale
+                float market = WorldSim.PriceHere(st.id); int price = Mathf.Max(1, Mathf.RoundToInt(CraftDB.SellPrice(m, _stock) * market));                 // firewood: good price only at the general store and the inn
                 rows.Add(new Row
                 {
-                    icon = Mi(m), name = m.name + $" x{st.n}", right = "+" + price, title = m.name, sub = $"Llevas {st.n}", desc = m.desc,
+                    icon = Mi(m), name = m.name + $" x{st.n}", right = "+" + price, title = m.name, sub = $"Llevas {st.n}", body = WorldSim.LeftHere(st.id) < 0 ? "" : $"Aquí se paga {WorldSim.PriceWord(market)}.", desc = m.desc,
                     hint = "Enter vender uno · ←→ pestaña · Esc salir",
-                    act = () => { if (!s.Consume(st.id, 1, false)) return; s.coins += price; Sfx.Play("sell"); },
+                    act = () => { if (!s.Consume(st.id, 1, false)) return; s.coins += price; WorldSim.Sold(st.id, 1); Sfx.Play("sell"); },
                 });
             }
             return rows;
@@ -484,6 +503,8 @@ namespace WoodsGame
             _trade = MakeBook("Trade", false);
             _loot = MakeBook("Loot", false);
             _ach = MakeBook("Achievements", false);
+            _album = MakeBook("Album", false);
+            _news = MakeBook("News", false);
         }
 
         void ListsInput()
@@ -493,6 +514,8 @@ namespace WoodsGame
             else if (_trade.panel.gameObject.activeSelf) BookInput(_trade, _tradeModes.Length, RefreshTrade);
             else if (_loot.panel.gameObject.activeSelf) LootInput();
             else if (_ach.panel.gameObject.activeSelf) AchievementsInput();
+            else if (_album.panel.gameObject.activeSelf) AlbumInput();
+            else if (_news.panel.gameObject.activeSelf) NewsInput();
         }
 
         /// <summary>For tests: act on the selected row of the open list panel.</summary>

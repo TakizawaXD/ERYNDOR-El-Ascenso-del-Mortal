@@ -37,6 +37,8 @@ namespace WoodsGame
             new Def { id = "boss_F", group = "Jefes", name = "Corazón roto", desc = "Derriba al Coloso de Escarcha.", progress = s => F(s, "boss_F") },
             new Def { id = "hell", group = "Jefes", name = "Más allá de la puerta", desc = "Cruza al Infierno.", progress = s => F(s, Souls.HellEnteredFlag) },
             new Def { id = "boss_D", group = "Jefes", name = "El ascenso del mortal", desc = "Derrota al Diablo en su trono.", progress = s => F(s, Souls.DevilFlag) },
+            new Def { id = "void", group = "Jefes", name = "Donde todo deja de existir", desc = "Cruza el portal del Vacío.", progress = s => F(s, VoidDimension.EnteredFlag) },
+            new Def { id = "boss_V_N", group = "Jefes", name = "Nadie ha muerto", desc = "Vence a Nadie en el Núcleo del Vacío.", progress = s => F(s, VoidDimension.FinalFlag) },
             // aventura
             new Def { id = "regions", group = "Aventura", name = "Cartógrafo", desc = "Descubre las 10 regiones del mundo.", progress = s => s.flags.Count(f => f.StartsWith("region_")), goal = 10 },
             new Def { id = "chests", group = "Aventura", name = "Saqueador", desc = "Abre 25 cofres.", progress = s => s.chestsOpened, goal = 25 },
@@ -53,7 +55,7 @@ namespace WoodsGame
             new Def { id = "lv10", group = "Héroe", name = "Aprendiz", desc = "Llega al nivel 10.", progress = s => s.level, goal = 10 },
             new Def { id = "lv25", group = "Héroe", name = "Veterano", desc = "Llega al nivel 25.", progress = s => s.level, goal = 25 },
             new Def { id = "lv50", group = "Héroe", name = "Leyenda", desc = "Llega al nivel 50.", progress = s => s.level, goal = 50 },
-            new Def { id = "lv80", group = "Héroe", name = "Ascendido", desc = "Llega al nivel máximo (80).", progress = s => s.level, goal = PlayerState.MaxLevel },
+            new Def { id = "lv80", group = "Héroe", name = "Ascendido", desc = "Llega al nivel máximo (100).", progress = s => s.level, goal = PlayerState.MaxLevel },
             new Def { id = "skills10", group = "Héroe", name = "Maestría", desc = "Aprende 10 rangos de habilidad.", progress = s => s.skills.Count, goal = 10 },
         };
 
@@ -83,7 +85,7 @@ namespace WoodsGame
                 s.journal.Clear();
                 foreach (var q in Quests.All)
                 {
-                    if (q.Rewarded(s) || !q.visible(s)) continue;
+                    if (q.Rewarded(s) || !q.visible(s) || !q.Accepted(s)) continue;
                     int n = 0; try { n = q.progress(s); } catch { }
                     s.journal.Add(new JournalEntry { kind = q.main ? "main" : "side", title = Pretty(q.title), desc = Sentence(q.description), n = Mathf.Min(n, q.goal), goal = q.goal });
                 }

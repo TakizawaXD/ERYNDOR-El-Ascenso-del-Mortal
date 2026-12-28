@@ -158,7 +158,7 @@ namespace WoodsGame.Tests
             yield return WorldTests.Until(() => Sfx.CurrentTrack == "combat", 6f, "battle music when an orc chases you");
             Assert.IsTrue(Sfx.Director.InCombat);
             e.rank = EnemyRank.Elite;
-            e.health.Damage(new DamageInfo { amount = 9999, source = Team.Player });
+            e.health.Damage(new DamageInfo { sure = true, amount = 9999, source = Team.Player });
             yield return WorldTests.Until(() => Sfx.CurrentTrack == "region_a", 10f, "the zone theme returns after the fight");
 
             var champ = Object.FindObjectsByType<EnemyController>(FindObjectsSortMode.None).First(x => !x.isBoss && x != e && !x.health.IsDead);
@@ -167,7 +167,7 @@ namespace WoodsGame.Tests
             WorldTests.Teleport(champ, (Vector2)Player.transform.position + new Vector2(-2.5f, 0));
             champ.enabled = true;
             yield return WorldTests.Until(() => Sfx.CurrentTrack == "combat_elite", 6f, "the harder battle theme for a champion");
-            champ.health.Damage(new DamageInfo { amount = 99999, source = Team.Player });
+            champ.health.Damage(new DamageInfo { sure = true, amount = 99999, source = Team.Player });
         }
 
         [UnityTest, Timeout(150000)]
@@ -180,7 +180,7 @@ namespace WoodsGame.Tests
             yield return WorldTests.Until(() => a.Sealed, 10f, "arena seals");
             yield return WorldTests.Until(() => Sfx.CurrentTrack == "boss_K", 4f, "Gorgrak's war drums");
             Assert.IsTrue(Sfx.BossMusicPlaying);
-            a.boss.health.Damage(new DamageInfo { amount = 99999, source = Team.Player });
+            a.boss.health.Damage(new DamageInfo { sure = true, amount = 99999, source = Team.Player });
             yield return WorldTests.Until(() => !a.Sealed, 6f, "arena opens");
             yield return WorldTests.Until(() => Sfx.CurrentTrack != null && !Sfx.CurrentTrack.StartsWith("boss"), 10f, "boss theme ends");
         }

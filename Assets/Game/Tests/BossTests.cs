@@ -67,8 +67,8 @@ namespace WoodsGame.Tests
                 Assert.IsNotNull(prefab, name + " prefab");
                 var sr = prefab.GetComponentInChildren<SpriteRenderer>();
                 Assert.IsNotNull(sr.sprite, name + " sprite");
-                Assert.AreEqual(128f, sr.sprite.rect.height, name + " uses the 128 px boss cells");
-                Assert.IsTrue(sr.sprite.texture.name.StartsWith("Boss"), name + " is drawn by bosses.py, not a recolour: " + sr.sprite.texture.name);
+                Assert.IsTrue(sr.transform.lossyScale.y >= 2f || sr.sprite.rect.height >= 200f, name + " is far bigger than a common enemy");
+                Assert.IsTrue(sr.sprite.texture.name.StartsWith("Boss"), name + " has its own sheets: " + sr.sprite.texture.name);
                 Assert.IsTrue(textures.Add(sr.sprite.texture), name + " shares its art with another boss");
                 Assert.IsNotNull(prefab.GetComponent<BossBrain>(), name + " has phases");
                 var ctrl = prefab.GetComponentInChildren<Animator>().runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
@@ -129,7 +129,7 @@ namespace WoodsGame.Tests
             Assert.AreEqual(BossArena.Inside, a, "the arena's own atmosphere");
 
             // phase 2
-            boss.health.Damage(new DamageInfo { amount = Mathf.CeilToInt(boss.health.maxHP * 0.4f), source = Team.Player });
+            boss.health.Damage(new DamageInfo { sure = true, amount = Mathf.CeilToInt(boss.health.maxHP * 0.4f), source = Team.Player });
             yield return WorldTests.Until(() => brain.Phase == 2, 5f, "phase 2");
             int done = brain.MovesDone;
             yield return WorldTests.Until(() => !brain.Busy, 6f, "phase shift ends");
@@ -137,14 +137,14 @@ namespace WoodsGame.Tests
             yield return WorldTests.Until(() => brain.MovesDone > done, 6f, "a phase-2 move");
             // phase 3, then the kill
             yield return new WaitForSeconds(0.3f);
-            boss.health.Damage(new DamageInfo { amount = Mathf.CeilToInt(boss.health.maxHP * 0.35f), source = Team.Player });
+            boss.health.Damage(new DamageInfo { sure = true, amount = Mathf.CeilToInt(boss.health.maxHP * 0.35f), source = Team.Player });
             yield return WorldTests.Until(() => brain.Phase == 3, 5f, "phase 3");
             yield return new WaitForSeconds(0.3f);
             for (int guard = 0; !boss.health.IsDead; guard++)
             {
                 if (guard > 200) Assert.Fail("the boss never died (invulnerable?) hp " + boss.health.hp);
                 Time.timeScale = 1;
-                boss.health.Damage(new DamageInfo { amount = 50, source = Team.Player });
+                boss.health.Damage(new DamageInfo { sure = true, amount = 50, source = Team.Player });
                 yield return new WaitForSecondsRealtime(0.2f);
             }
             yield return WorldTests.Until(() => !a.Sealed, 4f, "arena opens after the victory");

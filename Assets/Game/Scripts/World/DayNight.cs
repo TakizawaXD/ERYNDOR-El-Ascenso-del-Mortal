@@ -71,7 +71,7 @@ namespace WoodsGame
             if (c != null && c._hour != Hour)
             {
                 int was = c._hour; c._hour = Hour;
-                bool outside = Interior.Current == null && !WorldInfo.PlayerUnderground && !HellDimension.PlayerInside;
+                bool outside = Interior.Current == null && !WorldInfo.PlayerUnderground && !Beyond.Inside;
                 if (was >= 0 && outside && Hour == 5) UIRoot.Toast("DESPUNTA EL ALBA", 2.4f);
                 if (was >= 0 && outside && Hour == 17) UIRoot.Toast("EL SOL EMPIEZA A PONERSE", 2.4f);
             }

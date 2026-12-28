@@ -17,9 +17,18 @@ namespace WoodsGame
         float[] _t;
         EnemyController _e;
 
-        void Start()
+        void Start() { _e = GetComponent<EnemyController>(); }
+
+        /// <summary>Its lights and motes are made when the hero first comes near: the map holds ~1,500 enemies (2026-12-25).</summary>
+        bool Near()
         {
-            _e = GetComponent<EnemyController>();
+            var p = PlayerController.Current; if (p == null) return false; float r = (EnemyController.ActiveRange + 4f) * Mathf.Max(1f, transform.lossyScale.y);
+            return ((Vector2)p.transform.position - (Vector2)transform.position).sqrMagnitude < r * r;
+        }
+        void OnDisable() { if (_m != null) foreach (var m in _m) if (m) m.enabled = false; }
+
+        void Build()
+        {
             LightGlow.Attach(transform, new Vector2(0, eyeHeight), 0.7f, color, 0.9f, true);
             LightGlow.Attach(transform, new Vector2(0, 0.1f), groundRadius, color, 0.45f, true);
             var a = GameAssets.I;
@@ -39,7 +48,7 @@ namespace WoodsGame
 
         void Update()
         {
-            if (_m == null) return;
+            if (_m == null) { if (!Near()) return; Build(); }
             bool show = _e == null || (!_e.health.IsDead && !_e.Asleep && !_e.Hidden);
             float s = Mathf.Max(0.01f, transform.lossyScale.x);
             for (int i = 0; i < _m.Length; i++)

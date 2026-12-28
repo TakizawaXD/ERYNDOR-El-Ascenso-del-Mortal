@@ -91,7 +91,8 @@ namespace WoodsGame
 
         void Update()
         {
-            if (_collectIn > 0 && --_collectIn == 0) Collect();
+            if (WorldPrep.Busy) return;                     // the land is still being finished
+            if (_collectIn > 0 && --_collectIn == 0) { var t = System.Diagnostics.Stopwatch.StartNew(); Collect(); Debug.Log($"[Carga] adornos lejanos: {t.ElapsedMilliseconds} ms"); }
             if (Buckets.Count == 0) return;
             var cam = Camera.main;
             if (cam == null) return;

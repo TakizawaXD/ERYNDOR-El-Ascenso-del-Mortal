@@ -14,9 +14,9 @@ namespace WoodsGame
         readonly List<Image> _invSlots = new List<Image>(), _invIcons = new List<Image>();
         readonly List<Text> _invMarks = new List<Text>();
         Image[] _eqIcons = new Image[3];
-        Image _detIcon, _durFill, _tabEquip, _tabBag;
+        Image _detIcon, _durFill, _tabEquip, _tabBag, _tabKeys;
         RectTransform _durTrack;
-        Text _detName, _detInfo, _detStats, _detDesc, _invHint, _durText, _tabEquipText, _tabBagText;
+        Text _detName, _detInfo, _detStats, _detDesc, _invHint, _durText, _tabEquipText, _tabBagText, _tabKeysText;
         int _invIndex, _invPage;          // page 0 equipment, 1 bag (materials and consumables)
         List<string> _invItems = new List<string>();
         readonly List<Text> _invCounts = new List<Text>();
@@ -57,17 +57,16 @@ namespace WoodsGame
             _tabEquipText = Label(_tabEquip.transform, "Equipo", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, Ink);
             _tabBag = Fill(box, "TabBag", new Vector2(64, -5), new Vector2(54, 13), Color.clear);
             _tabBagText = Label(_tabBag.transform, "Bolsa", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, Ink);
-            Label(box, "R cambiar", new Vector2(1, 1), new Vector2(-9, -6), TextAnchor.UpperRight, Soft);
+            _tabKeys = Fill(box, "TabKeys", new Vector2(120, -5), new Vector2(54, 13), Color.clear);
+            _tabKeysText = Label(_tabKeys.transform, "Clave", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, Ink);
             Fill(box, "Rule", new Vector2(8, -19), new Vector2(InvW - 16, 1), new Color(1f, 0.78f, 0.35f, 0.35f));
 
             // ---------------------------------------------------------- what you wear (labels under the slots)
-            string[] slotNames = { "Arma", "Arco", "Armadura" };
             for (int i = 0; i < 3; i++)
             {
                 float x = 12 + i * 46;
                 var s = SlotImg(box, new Vector2(x, -23), false);
                 _eqIcons[i] = Icon(s);
-                Label(box, slotNames[i], new Vector2(0, 1), new Vector2(x + 10, -44), TextAnchor.UpperCenter, Soft);
             }
 
             // ---------------------------------------------------------- the grid
@@ -107,11 +106,10 @@ namespace WoodsGame
 
         void SetTabs()
         {
-            bool eq = _invPage == 0;
-            _tabEquip.color = eq ? new Color(1f, 0.78f, 0.35f, 0.28f) : new Color(1f, 1f, 1f, 0.04f);
-            _tabBag.color = eq ? new Color(1f, 1f, 1f, 0.04f) : new Color(1f, 0.78f, 0.35f, 0.28f);
-            _tabEquipText.color = eq ? InvGold : Soft;
-            _tabBagText.color = eq ? Soft : InvGold;
+            var on = new Color(1f, 0.78f, 0.35f, 0.28f); var off = new Color(1f, 1f, 1f, 0.04f);
+            _tabEquip.color = _invPage == 0 ? on : off; _tabEquipText.color = _invPage == 0 ? InvGold : Soft;
+            _tabBag.color = _invPage == 1 ? on : off; _tabBagText.color = _invPage == 1 ? InvGold : Soft;
+            _tabKeys.color = _invPage == 2 ? on : off; _tabKeysText.color = _invPage == 2 ? InvGold : Soft;
         }
 
         /// <summary>Durability row: "Estado 62/80" and a bar that goes from red to green; hidden for bag items.</summary>
@@ -154,6 +152,7 @@ namespace WoodsGame
         void RefreshInventory()
         {
             if (_invPage == 1) { RefreshBag(); return; }
+            if (_invPage == 2) { RefreshKeys(); return; }
             SetTabs();
             foreach (var c in _invCounts) c.text = "";
             var s = GameManager.State; var a = GameAssets.I;
@@ -171,6 +170,7 @@ namespace WoodsGame
             {
                 var it = k < _invItems.Count ? ItemDB.Get(_invItems[k]) : null;
                 _invIcons[k].sprite = it != null && a ? a.ItemIcon(it.icon) : null;
+                _invIcons[k].rectTransform.sizeDelta = new Vector2(16, 16);
                 _invIcons[k].color = it != null ? Color.white : Color.clear;
                 _invSlots[k].sprite = a ? (k == _invIndex ? a.flatSlotSelected : a.flatSlot) : null;
                 _invSlots[k].color = it != null ? Color.Lerp(Color.white, it.RarityColor, it.rarity == Rarity.Common ? 0f : 0.55f) : new Color(1, 1, 1, 0.5f);
@@ -182,7 +182,7 @@ namespace WoodsGame
         void ShowDetails(ItemDef it, bool equipped)
         {
             var a = GameAssets.I;
-            if (it == null) { _detName.text = _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; SetDurability(0, 0, false); _invHint.text = "I cerrar"; return; }
+            if (it == null) { _detName.text = _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; SetDurability(0, 0, false); _invHint.text = ""; return; }
             _detIcon.sprite = a ? a.ItemIconLarge(it.icon) : null; _detIcon.color = Color.white;
             _detName.text = it.name; _detName.color = it.RarityColor;
             string type = it.slot == ItemSlot.Armor ? "Armadura" : it.Style.label;
@@ -194,8 +194,8 @@ namespace WoodsGame
             SetDurability(dur, max, st.Broken(it.id));
             float wf = st.WearFactor(it.id);
             if (wf < 1f) _detStats.text += "\nDesgaste: " + (it.slot == ItemSlot.Armor ? "defensa" : "daño") + $" al {Mathf.RoundToInt(wf * 100)}%";
-            _detDesc.text = it.desc;
-            _invHint.text = equipped ? "Equipado · flechas elegir · I cerrar" : "Enter equipar · flechas elegir · I cerrar";
+            _detDesc.text = "";                                                                  // 2026-12-07: less text
+            _invHint.text = equipped ? "Equipado" : "Enter equipar";
         }
 
         // ---------------------------------------------------------------- bag page (materials and consumables)
@@ -214,6 +214,7 @@ namespace WoodsGame
                 var st = k < _bagItems.Count ? _bagItems[k] : null;
                 var m = st != null ? CraftDB.Get(st.id) : null;
                 _invIcons[k].sprite = m != null && a ? a.MatIcon(m.icon) : null;
+                _invIcons[k].rectTransform.sizeDelta = new Vector2(16, 16);
                 _invIcons[k].color = m != null ? Color.white : Color.clear;
                 _invSlots[k].sprite = a ? (k == _invIndex ? a.flatSlotSelected : a.flatSlot) : null;
                 _invSlots[k].color = m != null ? (m.Consumable ? new Color(0.85f, 1f, 0.85f) : Color.white) : new Color(1, 1, 1, 0.5f);
@@ -223,13 +224,13 @@ namespace WoodsGame
             var cur = _invIndex < _bagItems.Count ? _bagItems[_invIndex] : null;
             var md = cur != null ? CraftDB.Get(cur.id) : null;
             SetDurability(0, 0, false);
-            if (md == null) { _detName.text = "Bolsa vacía"; _detName.color = Soft; _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = "I cerrar"; return; }
+            if (md == null) { _detName.text = "Bolsa vacía"; _detName.color = Soft; _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = ""; return; }
             _detIcon.sprite = a ? a.MatIcon(md.icon) : null; _detIcon.color = Color.white;
             _detName.text = md.name; _detName.color = UIRoot.Cream;
             _detInfo.text = md.Consumable ? "Consumible" : "Material";
-            _detStats.text = $"Llevas {cur.n}/{md.BagCap}\nEn el almacén: {s.InStash(md.id)}";
+            _detStats.text = $"{cur.n}/{md.BagCap}" + (s.InStash(md.id) > 0 ? $" · almacén {s.InStash(md.id)}" : "");
             _detDesc.text = CraftDB.Describe(md);
-            _invHint.text = md.Consumable ? "Enter usar · Q objeto rápido · I cerrar" : "Material de fabricación · I cerrar";
+            _invHint.text = $"Bolsa {s.bag.Count}/{PlayerState.BagSlots}" + (md.Consumable ? " · Enter usar · Q rápido" : "");
         }
 
         void BagInput()
@@ -261,6 +262,50 @@ namespace WoodsGame
             else return;
             i = Mathf.Clamp(i, 0, n - 1);
             if (i != _invIndex) { _invIndex = i; Sfx.Play("select", 0.5f); RefreshBag(); }
+        }
+
+        // ---------------------------------------------------------------- key items page (2026-12-06)
+        List<KeyItems.Entry> _keyItems = new List<KeyItems.Entry>();
+
+        void RefreshKeys()
+        {
+            var s = GameManager.State; var a = GameAssets.I;
+            SetTabs();
+            _keyItems = KeyItems.For(s);
+            var eq = new[] { s.Weapon, s.Bow, s.ArmorItem };
+            for (int i = 0; i < 3; i++) { _eqIcons[i].sprite = a ? a.ItemIcon(eq[i].icon) : null; _eqIcons[i].color = new Color(1, 1, 1, 0.35f); }
+            _invIndex = Mathf.Clamp(_invIndex, 0, Mathf.Max(0, Mathf.Min(_keyItems.Count, Cols * Rows) - 1));
+            for (int k = 0; k < _invSlots.Count; k++)
+            {
+                bool has = k < _keyItems.Count;
+                _invIcons[k].sprite = has ? SkillIcons.Make(_keyItems[k].icon) : null;
+                _invIcons[k].color = has ? _keyItems[k].color : Color.clear;
+                _invIcons[k].rectTransform.sizeDelta = has ? new Vector2(14, 14) : new Vector2(16, 16);
+                _invSlots[k].sprite = a ? (k == _invIndex ? a.flatSlotSelected : a.flatSlot) : null;
+                _invSlots[k].color = has ? Color.white : new Color(1, 1, 1, 0.5f);
+                _invMarks[k].text = ""; _invCounts[k].text = "";
+            }
+            SetDurability(0, 0, false);
+            if (_keyItems.Count == 0) { _detName.text = ""; _detInfo.text = _detStats.text = _detDesc.text = ""; _detIcon.color = Color.clear; _invHint.text = ""; return; }
+            var e = _keyItems[Mathf.Min(_invIndex, _keyItems.Count - 1)];
+            _detIcon.sprite = SkillIcons.Make(e.icon); _detIcon.color = e.color;
+            _detName.text = e.name; _detName.color = e.color;
+            _detInfo.text = "Objeto clave";
+            _detStats.text = e.desc;
+            _detDesc.text = "";
+            _invHint.text = "";
+        }
+
+        void KeysInput()
+        {
+            int n = Mathf.Min(_keyItems.Count, Cols * Rows);
+            if (n == 0) return;
+            int i = _invIndex;
+            if (GameInput.Left) i--; else if (GameInput.Right) i++;
+            else if (GameInput.Up) i -= Cols; else if (GameInput.Down) i += Cols;
+            else return;
+            i = Mathf.Clamp(i, 0, n - 1);
+            if (i != _invIndex) { _invIndex = i; Sfx.Play("select", 0.5f); RefreshKeys(); }
         }
 
         static ItemDef Current(ItemSlot slot)
@@ -299,8 +344,9 @@ namespace WoodsGame
 
         void InventoryInput()
         {
-            if (GameInput.Cycle) { _invPage = 1 - _invPage; _invIndex = 0; Sfx.Play("select", 0.6f); RefreshInventory(); return; }
+            if (GameInput.Cycle) { _invPage = (_invPage + 1) % 3; _invIndex = 0; Sfx.Play("select", 0.6f); RefreshInventory(); return; }
             if (_invPage == 1) { BagInput(); return; }
+            if (_invPage == 2) { KeysInput(); return; }
             int n = Mathf.Min(_invItems.Count, Cols * Rows);
             if (n == 0) return;
             int i = _invIndex;

@@ -45,8 +45,8 @@ Shader "WoodsGame/HeroPaletteUI"
             sampler2D _MainTex;
             fixed4 _Color;
             float4 _ClipRect;
-            float4 _Src[48];
-            float4 _Dst[48];
+            float4 _Src[64];
+            float4 _Dst[64];
             float _Count;
 
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
@@ -66,7 +66,7 @@ Shader "WoodsGame/HeroPaletteUI"
             {
                 float4 c = tex2D(_MainTex, i.uv);
                 int n = (int)_Count;
-                for (int k = 0; k < 48; k++)
+                for (int k = 0; k < 64; k++)
                 {
                     if (k >= n) break;
                     float3 d = c.rgb - _Src[k].rgb;

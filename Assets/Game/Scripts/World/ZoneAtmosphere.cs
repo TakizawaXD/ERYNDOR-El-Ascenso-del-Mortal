@@ -52,6 +52,33 @@ namespace WoodsGame
                 case 'b': p.tint = C(0.86f, 0.97f, 0.86f); p.fog = C(0.75f, 0.95f, 0.8f, 0.12f); p.motes = Motes.Leaves; p.moteColor = C(0.85f, 0.6f, 0.25f); p.moteCount = 22; break;
                 case 'c': p.tint = C(0.88f, 0.95f, 1f); p.fog = C(0.85f, 0.95f, 1f, 0.2f); p.motes = Motes.Motes; p.moteColor = C(0.7f, 0.9f, 1f); p.moteCount = 18; break;
                 case 'd': p.tint = C(0.9f, 0.74f, 0.8f); p.fog = C(0.75f, 0.3f, 0.45f, 0.28f); p.motes = Motes.Spores; p.moteColor = C(1f, 0.4f, 0.55f); p.moteCount = 30; p.gloom = 0.2f; break;
+                case 'V': p.tint = C(0.8f, 0.95f, 0.7f); p.fog = C(0.35f, 0.75f, 0.2f, 0.3f); p.motes = Motes.Spores; p.moteColor = C(0.6f, 1f, 0.3f); p.moteCount = 36; p.gloom = 0.25f; break;   // Pantano Venenoso
+                case 'W': p.tint = C(0.78f, 0.95f, 0.75f); p.fog = C(0.15f, 0.4f, 0.1f, 0.32f); p.motes = Motes.Spores; p.moteColor = C(0.55f, 1f, 0.3f); p.moteCount = 26; p.gloom = 0.55f; break;  // Ciénaga Hundida
+                // the Southern Lands (2026-12-07)
+                case 'P': p.tint = C(1f, 0.97f, 0.88f); p.motes = Motes.Fireflies; p.moteColor = C(1f, 0.92f, 0.5f); p.moteCount = 16; break;
+                case 'Y': p.tint = C(0.85f, 0.98f, 0.85f); p.fog = C(0.5f, 0.85f, 0.55f, 0.16f); p.motes = Motes.Leaves; p.moteColor = C(0.4f, 0.75f, 0.3f); p.moteCount = 26; break;
+                case 'M': p.tint = C(0.88f, 0.85f, 1f); p.fog = C(0.5f, 0.4f, 0.8f, 0.2f); p.motes = Motes.Spores; p.moteColor = C(0.5f, 0.85f, 1f); p.moteCount = 40; p.gloom = 0.3f; break;
+                case 'R': p.tint = C(1f, 0.86f, 0.76f); p.fog = C(0.9f, 0.5f, 0.3f, 0.12f); p.motes = Motes.Sand; p.moteColor = C(0.95f, 0.6f, 0.4f); p.moteCount = 36; break;
+                case 'T': p.tint = C(0.9f, 0.93f, 1f); p.fog = C(0.85f, 0.88f, 0.95f, 0.3f); p.motes = Motes.Snow; p.moteColor = Color.white; p.moteCount = 30; break;
+                case 'S': p.tint = C(1f, 1f, 0.95f); p.motes = Motes.Spray; p.moteColor = C(0.85f, 0.95f, 1f); p.moteCount = 18; break;
+                // the new biomes of the south (2026-12-07)
+                case '5': p.tint = C(0.86f, 0.93f, 1f); p.fog = C(0.8f, 0.9f, 1f, 0.22f); p.motes = Motes.Snow; p.moteColor = Color.white; p.moteCount = 24; break;                      // Fiordos de Escarcha
+                case '6': p.tint = C(0.9f, 0.95f, 1.05f); p.fog = C(0.92f, 0.97f, 1f, 0.3f); p.motes = Motes.Snow; p.moteColor = Color.white; p.moteCount = 60; break;                     // Glaciar
+                case '7': p.tint = C(0.88f, 0.88f, 0.9f); p.fog = C(0.6f, 0.6f, 0.65f, 0.2f); p.motes = Motes.Ash; p.moteColor = C(0.75f, 0.75f, 0.78f); p.moteCount = 18; p.gloom = 0.15f; break;   // Bosque Petrificado
+                case '8': p.tint = C(1.04f, 1.03f, 1f); p.fog = C(1f, 1f, 1f, 0.14f); p.motes = Motes.Sand; p.moteColor = C(1f, 1f, 0.97f); p.moteCount = 30; break;                       // Salinas Blancas
+                case '9': p.tint = C(1f, 0.94f, 0.97f); p.motes = Motes.Leaves; p.moteColor = C(1f, 0.72f, 0.85f); p.moteCount = 34; break;                                              // Valle de los Cerezos
+                case '0': p.tint = C(1f, 0.92f, 0.82f); p.fog = C(1f, 0.75f, 0.45f, 0.08f); p.motes = Motes.Leaves; p.moteColor = C(0.95f, 0.5f, 0.2f); p.moteCount = 34; break;          // Bosque Otoñal
+                case '!': p.tint = C(0.78f, 0.8f, 0.9f); p.fog = C(0.55f, 0.6f, 0.7f, 0.34f); p.motes = Motes.Wisps; p.moteColor = C(0.7f, 0.95f, 1f); p.moteCount = 22; p.gloom = 0.35f; break;   // Páramo Embrujado
+                case '$': p.tint = C(0.82f, 0.7f, 0.92f); p.fog = C(0.35f, 0.1f, 0.45f, 0.3f); p.motes = Motes.Spores; p.moteColor = C(0.8f, 0.4f, 1f); p.moteCount = 34; p.gloom = 0.35f; break;   // Tierra Corrupta
+                case '%': p.tint = C(0.95f, 1f, 1f); p.fog = C(0.6f, 1f, 0.9f, 0.1f); p.motes = Motes.Fireflies; p.moteColor = C(0.75f, 1f, 0.95f); p.moteCount = 44; break;               // Claro Feérico
+                case '&': p.tint = C(0.94f, 0.96f, 1.05f); p.fog = C(0.7f, 0.8f, 1f, 0.12f); p.motes = Motes.Motes; p.moteColor = C(0.7f, 0.85f, 1f); p.moteCount = 30; break;              // Llanuras de Cristal
+                case '@': p.tint = C(1f, 0.99f, 0.95f); p.fog = C(0.95f, 0.95f, 1f, 0.2f); p.motes = Motes.Motes; p.moteColor = C(1f, 0.95f, 0.8f); p.moteCount = 20; break;               // Ruinas Celestes
+                case '+': p.tint = C(0.84f, 0.92f, 0.84f); p.fog = C(0.4f, 0.6f, 0.45f, 0.24f); p.motes = Motes.Spores; p.moteColor = C(0.7f, 0.9f, 0.5f); p.moteCount = 24; p.gloom = 0.2f; break;   // Manglar Hundido
+                case '^': p.tint = C(0.95f, 1f, 0.98f); p.fog = C(0.7f, 0.85f, 0.9f, 0.12f); p.motes = Motes.Spray; p.moteColor = C(0.8f, 0.92f, 1f); p.moteCount = 16; break;             // Delta de las Crecidas
+                case '*': p.tint = C(1.04f, 0.97f, 0.86f); p.fog = C(1f, 0.85f, 0.5f, 0.08f); p.motes = Motes.Sand; p.moteColor = C(1f, 0.85f, 0.55f); p.moteCount = 20; break;             // Sabana
+                case '>': p.tint = C(0.98f, 0.76f, 0.68f); p.fog = C(0.45f, 0.15f, 0.08f, 0.3f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.5f, 0.15f); p.moteCount = 50; p.gloom = 0.3f; break;  // Tierras Volcánicas
+                case '<': p.tint = C(1f, 1.02f, 0.98f); p.motes = Motes.Spray; p.moteColor = Color.white; p.moteCount = 24; break;                                                       // Archipiélago
+                case ')': p.tint = C(1.04f, 0.94f, 0.8f); p.fog = C(1f, 0.85f, 0.6f, 0.16f); p.motes = Motes.Sand; p.moteColor = C(0.95f, 0.8f, 0.55f); p.moteCount = 50; break;          // Dunas del Oasis
                 case 'e': p.tint = C(0.86f, 0.92f, 1f); p.fog = C(0.95f, 0.97f, 1f, 0.26f); p.motes = Motes.Snow; p.moteColor = Color.white; p.moteCount = 55; break;
                 case 'f': p.tint = C(1f, 0.88f, 0.74f); p.fog = C(1f, 0.8f, 0.55f, 0.16f); p.motes = Motes.Sand; p.moteColor = C(0.95f, 0.75f, 0.5f); p.moteCount = 45; break;
                 case 'g': p.tint = C(0.95f, 0.7f, 0.6f); p.fog = C(0.5f, 0.2f, 0.15f, 0.3f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.55f, 0.15f); p.moteCount = 45; p.gloom = 0.3f; break;
@@ -59,15 +86,18 @@ namespace WoodsGame
                 case 'i': p.tint = C(0.97f, 0.96f, 1f); p.motes = Motes.Motes; p.moteColor = C(1f, 0.95f, 0.8f); p.moteCount = 12; break;
                 case 'j': p.tint = C(0.94f, 0.98f, 1f); p.fog = C(0.9f, 0.97f, 1f, 0.12f); p.motes = Motes.Spray; p.moteColor = Color.white; p.moteCount = 20; break;
                 // the underground (one map: the caves lie right of the overworld): dust in the torchlight, each cave its colour
-                case 'k': case 'm': case 's': case 'x': case 'z': p.tint = C(0.92f, 0.9f, 1f); p.fog = C(0.3f, 0.3f, 0.4f, 0.22f); p.motes = Motes.Motes; p.moteColor = C(0.85f, 0.85f, 0.75f); p.moteCount = 20; p.gloom = 0.5f; break;
-                case 'l': case 'q': case 'u': case 'v': case 'B': p.tint = C(1f, 0.9f, 0.78f); p.fog = C(0.45f, 0.32f, 0.2f, 0.22f); p.motes = Motes.Motes; p.moteColor = C(0.9f, 0.75f, 0.5f); p.moteCount = 22; p.gloom = 0.5f; break;
-                case 'n': case 'o': case 'w': p.tint = C(0.86f, 0.9f, 1f); p.fog = C(0.25f, 0.3f, 0.45f, 0.25f); p.motes = Motes.Wisps; p.moteColor = C(0.6f, 0.75f, 1f); p.moteCount = 16; p.gloom = 0.5f; break;
-                case 'p': case 't': case 'A': p.tint = C(1f, 0.78f, 0.8f); p.fog = C(0.5f, 0.12f, 0.18f, 0.26f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.35f, 0.3f); p.moteCount = 22; p.gloom = 0.5f; break;
-                // the ten castles (2026-12-05, Tools/GameGen/castles.py): dark ones - bruised light, a red or violet haze, ash and wisps
-                case 'C': case 'D': case 'E': case 'I': case 'K': p.tint = C(0.86f, 0.7f, 0.74f); p.fog = C(0.4f, 0.04f, 0.08f, 0.3f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.28f, 0.2f); p.moteCount = 18; p.gloom = 0.6f; break;
-                case 'F': case 'H': case 'J': p.tint = C(0.74f, 0.64f, 0.86f); p.fog = C(0.25f, 0.06f, 0.36f, 0.32f); p.motes = Motes.Wisps; p.moteColor = C(0.7f, 0.35f, 1f); p.moteCount = 20; p.gloom = 0.6f; break;
-                case 'G': case 'L': p.tint = C(0.68f, 0.76f, 0.9f); p.fog = C(0.12f, 0.2f, 0.32f, 0.32f); p.motes = Motes.Wisps; p.moteColor = C(0.55f, 0.85f, 1f); p.moteCount = 20; p.gloom = 0.6f; break;
-                case 'r': case 'y': p.tint = C(0.8f, 0.9f, 1.05f); p.fog = C(0.7f, 0.85f, 1f, 0.25f); p.motes = Motes.Snow; p.moteColor = C(0.85f, 0.95f, 1f); p.moteCount = 26; p.gloom = 0.5f; break;
+// every dungeon and castle breathes like its lord (LairLook.Themes, 2026-12-25)
+                case 'k': case 'l': case 'm': case 'n': case 'o': case 'p': case 'x': case 'K': p.tint = C(0.84f, 0.96f, 0.86f); p.fog = C(0.2f, 0.45f, 0.28f, 0.26f); p.motes = Motes.Wisps; p.moteColor = C(0.5f, 1f, 0.55f); p.moteCount = 22; p.gloom = 0.6f; break;   // reyes
+                case 'q': case 'C': p.tint = C(1f, 0.86f, 0.74f); p.fog = C(0.45f, 0.22f, 0.12f, 0.24f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.55f, 0.2f); p.moteCount = 20; p.gloom = 0.6f; break;   // guerra
+                case 'r': case 'y': p.tint = C(0.8f, 0.9f, 1.05f); p.fog = C(0.7f, 0.85f, 1f, 0.27f); p.motes = Motes.Snow; p.moteColor = C(0.88f, 0.96f, 1f); p.moteCount = 34; p.gloom = 0.5f; break;   // hielo
+                case 's': case 'G': case 'J': p.tint = C(0.8f, 0.7f, 1f); p.fog = C(0.35f, 0.12f, 0.6f, 0.3f); p.motes = Motes.Wisps; p.moteColor = C(0.78f, 0.45f, 1f); p.moteCount = 30; p.gloom = 0.6f; break;   // almas
+                case 't': case 'F': p.tint = C(1f, 0.72f, 0.74f); p.fog = C(0.55f, 0.03f, 0.1f, 0.34f); p.motes = Motes.Spores; p.moteColor = C(1f, 0.16f, 0.24f); p.moteCount = 42; p.gloom = 0.6f; break;   // sangre
+                case 'u': case 'D': p.tint = C(0.9f, 0.96f, 0.78f); p.fog = C(0.3f, 0.4f, 0.15f, 0.24f); p.motes = Motes.Leaves; p.moteColor = C(0.6f, 0.7f, 0.25f); p.moteCount = 16; p.gloom = 0.6f; break;   // lobos
+                case 'v': p.tint = C(1f, 0.92f, 0.78f); p.fog = C(0.4f, 0.32f, 0.2f, 0.22f); p.motes = Motes.Motes; p.moteColor = C(1f, 0.8f, 0.4f); p.moteCount = 24; p.gloom = 0.5f; break;   // minas
+                case 'w': case 'E': p.tint = C(0.78f, 0.98f, 0.98f); p.fog = C(0.15f, 0.5f, 0.5f, 0.26f); p.motes = Motes.Fireflies; p.moteColor = C(0.5f, 1f, 0.9f); p.moteCount = 34; p.gloom = 0.6f; break;   // lago
+                case 'z': case 'H': p.tint = C(1.04f, 0.94f, 0.76f); p.fog = C(0.9f, 0.7f, 0.35f, 0.18f); p.motes = Motes.Sand; p.moteColor = C(1f, 0.85f, 0.5f); p.moteCount = 26; p.gloom = 0.6f; break;   // arena
+                case 'A': case 'I': p.tint = C(1f, 0.76f, 0.64f); p.fog = C(0.6f, 0.15f, 0.05f, 0.28f); p.motes = Motes.Embers; p.moteColor = C(1f, 0.5f, 0.12f); p.moteCount = 44; p.gloom = 0.6f; break;   // magma
+                case 'B': case 'L': p.tint = C(0.82f, 0.94f, 1f); p.fog = C(0.15f, 0.35f, 0.42f, 0.28f); p.motes = Motes.Spray; p.moteColor = C(0.75f, 0.95f, 1f); p.moteCount = 22; p.gloom = 0.6f; break;   // marea
             }
             return p;
         }
@@ -153,7 +183,7 @@ namespace WoodsGame
 
         void UpdateFog(float w, float h)
         {
-            bool on = _fog.a > 0.01f && Interior.Current == null;
+            bool on = _fog.a > 0.01f && Interior.Current == null && GfxSettings.Fog;
             for (int i = 0; i < _fogs.Count; i++)
             {
                 var sr = _fogs[i];
@@ -170,7 +200,7 @@ namespace WoodsGame
 
         void UpdateMotes(float w, float h)
         {
-            int want = Interior.Current != null ? 0 : Mathf.Min(MaxMotes, Mathf.RoundToInt(_target.moteCount * _blend));
+            int want = Interior.Current != null ? 0 : Mathf.Min(MaxMotes, Mathf.RoundToInt(_target.moteCount * _blend * GfxSettings.ParticleMul));
             var kind = _target.motes;
             bool glow = kind == Motes.Embers || kind == Motes.Wisps || kind == Motes.Spores || kind == Motes.Fireflies || kind == Motes.Motes;
             Vector2 cam = transform.position;

@@ -17,6 +17,7 @@ namespace WoodsGame
         protected Rigidbody2D rb;
         protected Animator anim;
         protected SpriteRenderer sr;
+        public SpriteRenderer BodySprite => sr;
         protected Vector2 moveVel;
         protected Vector2 knockVel;
         protected float lockUntil;
@@ -88,12 +89,23 @@ namespace WoodsGame
         protected void Trigger(string name) { if (anim) anim.SetTrigger(name); }
 
         public Vector2 Body => (Vector2)transform.position + Vector2.up * bodyHeight * Scale;
+        /// <summary>Which side the drawing looks to: 1 right, -1 left.</summary>
+        public int Side => _side < 0f ? -1 : 1;
+        /// <summary>Where its blows start from. A giant's chest is far over your head: its blows are measured from the ground you both stand on.</summary>
+        public virtual Vector2 StrikeFrom => Body;
         public Vector2 AttackPoint(float reach) => Body + facing * reach * Scale;
+
+        Vector2 _drag;
+        /// <summary>Something pulls at it this instant (a breath that sucks in): it can still walk against it.</summary>
+        public void Drag(Vector2 v) => _drag = v;
+        public void PlaceAt(Vector2 at) { rb.position = at; transform.position = at; }
+        /// <summary>A shove: a tail, a hook, a claw that lets go.</summary>
+        public void Push(Vector2 v) => knockVel = v;
 
         protected virtual void FixedUpdate()
         {
             if (!rb.simulated) return;
-            rb.linearVelocity = moveVel + knockVel;
+            rb.linearVelocity = moveVel + knockVel + _drag; _drag = Vector2.zero;
             knockVel = Vector2.MoveTowards(knockVel, Vector2.zero, 35f * Time.fixedDeltaTime);
         }
 

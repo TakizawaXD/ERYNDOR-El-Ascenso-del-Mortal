@@ -21,6 +21,8 @@ namespace WoodsGame
 
         public int Index => _index;
         public int Count => _items.Count;
+        /// <summary>Takes the option with this text (tests).</summary>
+        public bool Choose(string say) { int i = _labels.IndexOf(UIRoot.Pretty(say)); if (i < 0) return false; _actions[i]?.Invoke(); return true; }
         /// <summary>Called with the new index whenever the selection moves (cards and previews follow it).</summary>
         public Action<int> Changed;
         /// <summary>The label of an item (cards are built inside it so the mouse still hits the item).</summary>
@@ -89,6 +91,7 @@ namespace WoodsGame
         {
             // another sheet is on top (e.g. controls): only the menus inside that sheet keep listening
             if (Overlay != null && Overlay.activeInHierarchy && !transform.IsChildOf(Overlay.transform)) return;
+            if (StudioSplash.Showing || LoadingScreen.Visible) return;   // the logo or a loading screen is on top
             if (GameInput.Up) Select(_index - 1);
             else if (GameInput.Down) Select(_index + 1);
             else if (GameInput.Confirm) Confirm();

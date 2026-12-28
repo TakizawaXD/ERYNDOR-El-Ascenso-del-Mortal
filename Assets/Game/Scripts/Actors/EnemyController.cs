@@ -62,6 +62,7 @@ namespace WoodsGame
         public string bossFlag = "";
 
         [HideInInspector] public EnemyRank rank = EnemyRank.Normal;
+        [System.NonSerialized] public bool young;       // born in front of you (BroodEgg): small, and its elders look after it
         [HideInInspector] public bool spawned;          // created by the SpawnDirector (not a map resident)
         [Header("Allies (the Summoner's curse) and summoned minions")]
         [HideInInspector] public bool ally;             // raised by the player: fights for them
@@ -72,6 +73,13 @@ namespace WoodsGame
         float _stunUntil;
         Coroutine _stunFx;
 
+        /// <summary>Not null = the reflection of a creature that another player moves (co-op, LiveCoop.Foes).</summary>
+        [System.NonSerialized] public NetPuppet net;
+        public void BeReflection()
+        {
+            CancelAction(); ReleaseToken(); health.SetInvulnerable(false); moveVel = Vector2.zero; lockUntil = 0f; _asleep = false; _hidden = false; _wasChasing = false;
+            if (anim) anim.enabled = true; rb.simulated = true; rb.interpolation = RigidbodyInterpolation2D.None; ApplyLook();
+        }
         public bool Stunned => Time.time < _stunUntil && !health.IsDead;
         public bool Asleep => _asleep;
         /// <summary>Asleep far from the hero and not an ally: CreatureSleep may switch the whole script off.</summary>
@@ -97,8 +105,9 @@ namespace WoodsGame
 
         protected override void Awake()
         {
-            base.Awake();
+            base.Awake(); BornXp = xpReward;
             _col = GetComponent<Collider2D>();
+            if (BeastDB.Is(typeId)) { float k = BeastDB.SizeOf(typeId); transform.localScale *= k; attackRange = Mathf.Max(attackRange, 0.85f / k); }     // small, but it still reaches you
             health.team = Team.Enemy;
             health.invulnerableAfterHit = isBoss ? 0.15f : 0.25f;
             health.Init(maxHP);
@@ -123,25 +132,42 @@ namespace WoodsGame
             if (isBoss && !string.IsNullOrEmpty(bossFlag) && GameManager.State.Has(bossFlag)) { gameObject.SetActive(false); return; }
             GameManager.RegisterEnemy(this);
             CreatureSleep.Add(this);
-            ScaleToHero();
+            if (!ally && BeastDB.Is(typeId) && !TryGetComponent<BeastMind>(out _)) gameObject.AddComponent<BeastMind>();
+            _shape = EnemyBody.Attach(this);             // the body that is hit is the one that is drawn (2026-12-26)
+            if (!isBoss && !ally) _habits = Habits.On(this);     // what it does when nobody bothers it (2026-12-26)
+            _skill = EnemySkill.Attach(this);            // its signature ability and its particles (2026-12-25)
+            SkeletonRevive.Attach(this);                 // skeletons fall to bones and rise again (2026-12-07)
+            GrowUp();
             ApplyLook();
         }
+
+        EnemyBody _shape; Habits _habits;
+        public override Vector2 StrikeFrom => (Vector2)transform.position + Vector2.up * Mathf.Min(bodyHeight * Scale, 0.7f);
+        /// <summary>From how far it strikes: a wide one starts from the edge of its body, not from its middle.</summary>
+        public float StrikeRange => _shape ? Mathf.Clamp(Mathf.Max(attackRange * Scale, _shape.Half + 0.5f), 0f, Mathf.Max(_shape.Reach, 0.85f)) : attackRange * Scale;
+        float Girth => _shape ? Mathf.Max(0f, _shape.Half - 0.6f) : 0f;
 
         bool _heroScaled;
 
         /// <summary>How much more life a boss has than its base (on top of the scaling with the hero's level).</summary>
-        public const float BossLifeMul = 3f;
+        public const float BossLifeMul = 4.5f;       // v2.0: harder bosses (it was 3)
 
-        /// <summary>Enemies are always a step above the knight (2026-11-28, no more easy farming): more life and harder blows
-        /// as the hero levels up, and a little quicker. Bosses grow more gently. Raised allies never.</summary>
-        void ScaleToHero()
+        /// <summary>Its strength (Nature): it follows the hero and never passes him. Balance reads it.</summary>
+        public int Level { get; private set; } = 1;
+
+        /// <summary>What its kind is worth, before ranks and mutations.</summary>
+        public int BornXp { get; private set; }
+
+        /// <summary>Its life and its blows (2026-12-26): it grows with the hero, whatever the land, and is never harder than him.</summary>
+        void GrowUp()
         {
             if (_heroScaled || ally || fixedStats) return;
             _heroScaled = true;
-            int lvl = Mathf.Max(1, GameManager.State.level);
+            int lvl = Nature.Of(this);
+            Level = lvl; int born = maxHP;
             if (lvl > 30) lvl = 30 + (lvl - 30) / 2;          // level cap 80: past 30 the enemies grow at half the pace
             float hpMul = isBoss ? 1.1f + 0.07f * (lvl - 1) : 1.2f + 0.08f * (lvl - 1);
-            int dmgAdd = isBoss ? lvl / 5 : lvl / 4;
+            int dmgAdd = isBoss ? 2 + lvl / 4 : lvl / 4;
             maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * hpMul));
             damage += dmgAdd; rangedDamage += dmgAdd;
             if (!isBoss) attackCooldown *= 0.9f;
@@ -151,36 +177,43 @@ namespace WoodsGame
                 // and they swing a little faster
                 maxHP = Mathf.RoundToInt(maxHP * BossLifeMul);
                 knockbackResist = Mathf.Max(knockbackResist, 0.95f);
-                attackCooldown *= 0.85f;
+                attackCooldown *= 0.75f; chaseSpeed *= 1.08f;
             }
             xpReward = Mathf.RoundToInt(xpReward * 1.15f * (1f + 0.06f * (lvl - 1)));      // tougher foes, more experience
+            maxHP = Mathf.RoundToInt(maxHP * WorldEvents.FoeLife(isBoss)); xpReward = Mathf.RoundToInt(xpReward * WorldEvents.FoeXp(isBoss));
+            maxHP = Mathf.RoundToInt(maxHP * Ascension.Life); damage += Ascension.Blow; rangedDamage += Ascension.Blow; xpReward = Mathf.RoundToInt(xpReward * Ascension.Xp);   // new game +
+            if (Seasons.Current == Season.Winter && Survival.ColdRegion(WorldInfo.Current != null ? WorldInfo.Current.RegionAt(transform.position) : '\0')) maxHP = Mathf.RoundToInt(maxHP * 1.15f);   // the snow lands in winter
+            int floor = Balance.LifeFloor(Level, isBoss, rank, born);                 // never at a couple of blows
+            if (floor > maxHP) { xpReward = Mathf.RoundToInt(xpReward * Mathf.Min(1.6f, Mathf.Sqrt(floor / (float)maxHP))); maxHP = floor; }
+            maxHP = Mathf.Max(1, Mathf.RoundToInt(maxHP * (isBoss ? Balance.BossLife : Balance.FoeLife)));
+            Veteran.Maybe(this, Level);
+            maxHP = Mathf.Min(maxHP, Mathf.RoundToInt(Balance.LifeCap(isBoss, rank) * Ascension.Life)); int most = Balance.BlowCap(isBoss, rank) + Ascension.Blow; damage = Mathf.Min(damage, most); rangedDamage = Mathf.Min(rangedDamage, most);     // the ceiling
             health.Init(maxHP);
         }
 
         // ------------------------------------------------------------ rank + scaling
-        /// <summary>Called by the SpawnDirector: threat level (1..10) makes everything tougher; elites and champions far more.</summary>
+        /// <summary>Called by the SpawnDirector: elites and champions are far tougher.</summary>
         public void Setup(EnemyRank r, int threat, bool night)
         {
             rank = r;
-            float hpMul = 1f + 0.12f * (threat - 1);
-            int dmgAdd = (threat - 1) / 3;
+            float hpMul = 1f; int dmgAdd = 0;            // the threat brings more of them and more elites, not stronger ones (2026-12-26)
             _speedMul = night ? 1.1f : 1f;
             switch (r)
             {
                 case EnemyRank.Elite:
                     hpMul *= 2.5f; dmgAdd += 1 + damage / 2; xpReward *= 3; coins = coins * 3 + 3; potionChance = Mathf.Max(potionChance, 0.5f);
-                    displayName = displayName + " PODEROSO"; transform.localScale *= 1.25f; knockbackResist = Mathf.Max(knockbackResist, 0.5f);
+                    displayName = displayName + " PODEROSO"; transform.localScale *= BeastDB.Is(typeId) ? 1.12f : 1.25f; knockbackResist = Mathf.Max(knockbackResist, 0.5f);
                     break;
                 case EnemyRank.Champion:
                     hpMul *= 5f; dmgAdd += 2 + damage / 2; xpReward *= 8; coins = coins * 6 + 10; potionChance = 1f;
-                    displayName = "CAMPEÓN: " + displayName; transform.localScale *= 1.5f; knockbackResist = 0.8f;
+                    displayName = "CAMPEÓN: " + displayName; transform.localScale *= BeastDB.Is(typeId) ? 1.25f : 1.5f; knockbackResist = 0.8f;
                     aggroRange *= 1.3f; attackCooldown *= 0.8f;
                     break;
             }
             maxHP = Mathf.RoundToInt(maxHP * hpMul);
             damage += dmgAdd; rangedDamage += dmgAdd;
-            xpReward = Mathf.RoundToInt(xpReward * (1f + 0.1f * (threat - 1)));
             health.Init(maxHP);
+            if (r != EnemyRank.Normal && WorldInfo.Current != null) { Mutation.Maybe(this, WorldInfo.Current.RegionAt(transform.position), r == EnemyRank.Champion); if (r == EnemyRank.Elite) Mutation.Armour(this); }
             ApplyLook();
         }
 
@@ -191,7 +224,7 @@ namespace WoodsGame
             if (rank == EnemyRank.Elite) c = new Color(1f, 0.82f, 0.7f);
             if (rank == EnemyRank.Champion) c = new Color(1f, 0.7f, 0.55f);
             if (ally) c = new Color(0.78f, 0.62f, 1f);
-            if (ai == AIProfile.Wraith) c.a = 0.72f;
+            if (ai == AIProfile.Wraith) c.a = 0.85f;
             if (_hidden) c.a = 0.18f;
             if (tint != Color.white) c = new Color(tint.r, tint.g, tint.b, tint.a * c.a);    // the hero's soul: pale blue, see-through
             sr.color = c;
@@ -200,6 +233,35 @@ namespace WoodsGame
             if (rank != EnemyRank.Normal && GetComponentInChildren<LightGlow>() == null)
                 LightGlow.Attach(transform, new Vector2(0, 0.5f), rank == EnemyRank.Champion ? 2.2f : 1.4f,
                                  rank == EnemyRank.Champion ? new Color(1f, 0.3f, 0.2f) : new Color(1f, 0.75f, 0.3f), 0.7f, true);
+            // the ghosts (2026-12-07): at night, in fog or on snow their pale bodies vanished and the hero was hit by
+            // something he could not see; now each carries its own ghost-light and an outline drawn under it
+            if (!ally && Ghostly && GetComponentInChildren<LightGlow>() == null)
+            {
+                LightGlow.Attach(transform, new Vector2(0, 0.6f), 1.8f, typeId == "WispWraith" || typeId == EspectroFx.TypeId ? new Color(0.45f, 1f, 0.5f) : new Color(0.7f, 0.8f, 1f), 0.85f, true);
+                GhostOutline();
+            }
+        }
+
+        bool Ghostly
+        {
+            get
+            {
+                string id = typeId ?? "";
+                return ai == AIProfile.Wraith || id.Contains("Wraith") || id.Contains("Wisp") || id.Contains("Shade") || id.StartsWith("Reaper") || id.Contains("Ghost") || id.Contains("Spirit");
+            }
+        }
+
+        /// <summary>A dark copy of the body one pixel bigger, drawn just behind it: the ghost's edge always reads.</summary>
+        void GhostOutline()
+        {
+            if (!sr || transform.Find("GhostEdge") != null) return;
+            var go = new GameObject("GhostEdge");
+            go.transform.SetParent(sr.transform, false);
+            go.transform.localScale = new Vector3(1.08f, 1.08f, 1);
+            var e = go.AddComponent<SpriteRenderer>();
+            e.sortingLayerID = sr.sortingLayerID; e.sortingOrder = sr.sortingOrder - 1;
+            e.color = new Color(0.05f, 0.02f, 0.1f, 0.55f);
+            go.AddComponent<GhostEdge>().src = sr;
         }
 
         // ------------------------------------------------------------ main loop
@@ -212,7 +274,7 @@ namespace WoodsGame
             if (Time.time >= _nextCull)
             {
                 _nextCull = Time.time + 0.4f + Random.value * 0.2f;
-                bool far = p == null || Vector2.Distance(p.transform.position, transform.position) > ActiveRange * Scale;
+                bool far = p == null || Vector2.Distance(p.transform.position, transform.position) > ActiveRange * Mathf.Max(1f, Scale);
                 if (far != _asleep)
                 {
                     _asleep = far;
@@ -227,13 +289,14 @@ namespace WoodsGame
                 bool near = Vector2.Distance(p.transform.position, transform.position) < aggroRange * 1.6f;
                 if (near != _bossBarShown) { _bossBarShown = near; if (near) UIRoot.ShowBoss(this); else UIRoot.HideBoss(); }
             }
+            if (net != null) { moveVel = Vector2.zero; return; }
             if (Locked) { if (action == null) moveVel = Vector2.zero; SetLocomotion(0); return; }
             if (ally) { AllyThink(p); Unpile(); Prints(); return; }
 
             Actor tgt = ChooseTarget(p);
             _curTarget = tgt;
             bool playerAlive = tgt != null;
-            float dist = playerAlive ? Vector2.Distance(Body, tgt.Body) : 999f;
+            float dist = playerAlive ? Vector2.Distance(StrikeFrom, tgt.Body) : 999f;
             float leash = aggroRange * (ShowsBar ? 3f : 1.8f);
             // a boss in its sealed room hunts you anywhere in it, however big the room is (2026-11-30)
             if (isBoss && BossArena.Fighting != null && BossArena.Fighting.boss == this) { leash = 999f; _wasChasing = true; }
@@ -244,11 +307,12 @@ namespace WoodsGame
                 moveVel = Vector2.zero; SetLocomotion(0); return;
             }
 
-            if (playerAlive && (dist < aggroRange || (dist < leash && _wasChasing)))
+            if (playerAlive && (dist < aggroRange * Mount.Stealth || (dist < leash && _wasChasing)))
             {
                 if (!_wasChasing && !ally && !isBoss) { Sfx.Voice(this, "alert", 0.55f); EnemyBarks.Say(this, EnemyBarks.Moment.Spot, 0.7f); }
+                if (_habits != null && _habits.Now != Habits.Doing.Nothing) _habits.Leave();
                 _wasChasing = true;
-                Vector2 to = tgt.Body - Body;
+                Vector2 to = tgt.Body - StrikeFrom;
                 Face(to);
                 if (UsesTokens) TacticsTick(tgt, dist);
                 if (Decide(tgt, dist)) return;
@@ -274,22 +338,30 @@ namespace WoodsGame
         {
             if (Time.time < _fleeUntil) return false;
             bool keepsAway = ai == AIProfile.Kiter || ai == AIProfile.Bomber;
-            if (ranged && dist >= rangedMin && dist <= rangedMax && Time.time >= _nextRanged) { Run(Ranged(p)); return true; }
+            if (Wits(p, dist)) return true;
+            if (_skill != null && _skill.Wants(p, dist)) { Run(Skill(p)); return true; }
+            if (ranged && dist >= rangedMin && dist <= rangedMax && Time.time >= _nextRanged && EnemyWits.Sees(Body, p.Body)) { Run(Ranged(p)); return true; }
             if (ai == AIProfile.Caster && Time.time >= _nextSpecial && dist > 1.4f && dist < aggroRange * 1.5f) { Run(Blink(p)); return true; }
             if (ai == AIProfile.Charger && Time.time >= _nextSpecial && dist > 2.2f && dist < 6.5f && HasTurn(dist)) { Run(Charge(p)); return true; }
             if (ai == AIProfile.Duelist && p is PlayerController && Time.time >= _nextSpecial && dist < 2.2f && Time.time - PlayerController.LastSwing < 0.2f && Random.value < 0.5f)
             { Run(Sidestep(p)); return true; }
-            if (dist <= attackRange * Scale && Time.time >= _nextAttack && (!keepsAway || _stuckTimer > 0.3f || dist < 0.8f) && HasTurn(dist))
-            { Run(Melee()); return true; }
+            float early = Clever && EnemyWits.OpenTo(p, Body) ? 0.35f : 0f;                     // spent, or busy with another: now
+            if (dist <= StrikeRange && Time.time >= _nextAttack - early && (!keepsAway || _stuckTimer > 0.3f || dist < 0.8f) && HasTurn(dist))
+            {
+                // the guard is up: go around it for a moment instead of hitting the shield; after that, the heavy blow that breaks it
+                if (Clever && _patience < 2 && EnemyWits.GuardUp(p, Body)) { _patience++; _nextAttack = Time.time + 0.45f; _aroundUntil = Time.time + 0.45f; return false; }
+                Run(Melee()); return true;
+            }
             return false;
         }
 
         void Chase(Actor p, float dist, Vector2 to)
         {
             Vector2 dir = to.normalized;
-            float sp = (_enraged ? 1.35f : 1f) * chaseSpeed * _speedMul * (Time.time < _slowUntil ? 0.5f : 1f);
+            float sp = (_enraged ? 1.35f : 1f) * (Frenzied ? 1.3f : 1f) * chaseSpeed * _speedMul * (Time.time < _slowUntil ? 0.5f : 1f);
             if (Time.time < _fleeUntil) { Move(-dir, sp * 1.1f); return; }
             if (UsesTokens && !_hasToken && p is PlayerController) { WaitTurn(p, dist, dir, sp); return; }
+            if (Time.time < _aroundUntil) { Move(Strafe(dir, 0.15f), sp * 1.1f); return; }
             switch (ai)
             {
                 case AIProfile.Pack:
@@ -310,7 +382,7 @@ namespace WoodsGame
                 case AIProfile.Bomber:
                 case AIProfile.Caster:
                     if (dist < rangedMin * 0.85f && _stuckTimer < 0.3f) Move(-dir, sp);
-                    else if (dist <= rangedMax)
+                    else if (dist <= rangedMax && !(ranged && !EnemyWits.Sees(Body, p.Body)))
                     {
                         // spread out around the player so the shots come from different sides
                         Vector2 spot = EnemyTactics.RingPoint(this, p, (rangedMin + rangedMax) * 0.5f);
@@ -383,9 +455,9 @@ namespace WoodsGame
             {
                 if (_floats < 0)
                 {
-                    string id = typeId ?? "";
-                    _floats = ai == AIProfile.Wraith || id == HeroSoul.TypeId || id.Contains("Bat") || id.Contains("Eye") || id == "FlameSkull" ||
-                              id == "DemonWraith" || id == "WispWraith" || id == "CryptShade" || id == "HellBloodFlyer" ? 1 : 0;
+                    string id = CaveForms.Base(typeId) ?? "";
+                    _floats = ai == AIProfile.Wraith || id == HeroSoul.TypeId || id.Contains("Bat") || id == "FlameSkull" ||
+                              id == "DemonWraith" || id == "WispWraith" || id == EspectroFx.TypeId || id == "CryptShade" || id == "HellBloodFlyer" ? 1 : 0;
                 }
                 return _floats == 1;
             }
@@ -420,11 +492,55 @@ namespace WoodsGame
             else _stuckTimer = 0;
             _lastPos = transform.position;
             if (_stuckTimer > 0.35f) return (dir + Vector2.Perpendicular(dir) * _sideSign).normalized;
+            return Around(dir);
+        }
+
+        /// <summary>A wall, water or a cliff ahead: takes the nearest open way instead of walking into it.</summary>
+        Vector2 Around(Vector2 dir)
+        {
+            var w = WorldInfo.Current; if (w == null || !w.IsWorld || dir.sqrMagnitude < 0.01f) return dir;
+            Vector2 at = transform.position; float look = 0.75f + 0.2f * Scale; if (w.Walkable(at + dir * look) || !w.Walkable(at)) return dir;
+            for (int i = 1; i <= 3; i++)
+                for (int s = 0; s < 2; s++)
+                {
+                    float side = s == 0 ? _sideSign : -_sideSign; Vector2 d = Quaternion.Euler(0, 0, side * i * 38f) * dir;
+                    if (w.Walkable(at + d * look)) { _sideSign = side; return d; }
+                }
             return dir;
+        }
+
+        // ------------------------------------------------------------ wits (2026-12-25)
+        int _patience, _dull = -1; float _aroundUntil, _nextWit, _nextDodge;
+        /// <summary>Thinks while it fights. Slimes, slugs and tentacles do not; bosses have a mind of their own.</summary>
+        public bool Clever { get { if (_dull < 0) { string id = typeId ?? ""; _dull = isBoss || id.StartsWith("Slime") || id.StartsWith("Tentacle") || id.StartsWith("FireSlug") || id == "LavaSlime" ? 1 : 0; } return _dull == 0; } }
+        public int Dodges { get; private set; }
+
+        /// <summary>Steps out of the way of an arrow or of a swing it sees coming.</summary>
+        bool Wits(Actor p, float dist)
+        {
+            if (!Clever || Time.time < _nextWit) return false; _nextWit = Time.time + 0.1f; if (Time.time < _nextDodge) return false;
+            float quick = ai == AIProfile.Brute || ai == AIProfile.Charger ? 0.25f : 0.6f; if (CaveForms.Is(typeId)) quick += 0.15f;
+            if (EnemyWits.Incoming(Body, 0.6f * Scale, out var side)) { _nextDodge = Time.time + Random.Range(1.2f, 2.4f); if (Random.value < quick) { Run(Dodge(side)); return true; } }
+            else if (ai != AIProfile.Duelist && p is PlayerController h && dist < 1.9f * Scale && Time.time - PlayerController.LastSwing < 0.12f && Vector2.Dot(h.facing, (Body - h.Body).normalized) > 0.3f)
+            { _nextDodge = Time.time + Random.Range(2f, 3.5f); if (Random.value < quick * 0.6f) { Vector2 back = (Body - h.Body).normalized; Run(Dodge((back + Vector2.Perpendicular(back) * _sideSign * 0.7f).normalized)); return true; } }
+            return false;
+        }
+        IEnumerator Dodge(Vector2 dir)
+        {
+            var w = WorldInfo.Current; if (w != null && w.IsWorld && !w.Walkable((Vector2)transform.position + dir * 1.2f)) dir = -dir;
+            Dodges++; Lock(0.32f); SetLocomotion(1f); Fx.Spawn(FxKind.Dust, transform.position, -1);
+            for (float t = 0; t < 0.22f; t += Time.deltaTime) { moveVel = dir * 6f; yield return null; }
+            moveVel = Vector2.zero; action = null;
         }
 
         void Wander()
         {
+            if (_habits != null && _habits.Tick(out var go, out float pace))
+            {
+                if (go == Vector2.zero) { moveVel = Vector2.zero; SetLocomotion(0); }
+                else { moveVel = (ai == AIProfile.Wraith ? go : Steer(go)) * walkSpeed * pace; Face(go); SetLocomotion(pace > 1f ? 1f : 0.5f); }
+                return;
+            }
             if (Time.time > _nextWander)
             {
                 _nextWander = Time.time + Random.Range(1.5f, 3.5f);
@@ -439,6 +555,9 @@ namespace WoodsGame
             }
             else { moveVel = Vector2.zero; SetLocomotion(0); }
         }
+
+        /// <summary>Lets the prey go and walks home (the beasts with a territory).</summary>
+        public void GiveUp(Vector2 home) { ReleaseToken(); _wasChasing = false; _alerted = false; _wanderTarget = home; _nextWander = Time.time + 6f; }
 
         /// <summary>Joins the fight at once (a legion of Hell called it).</summary>
         public void Alert()
@@ -474,7 +593,7 @@ namespace WoodsGame
         public bool HasToken => _hasToken;
 
         /// <summary>May strike now: has a turn, or is pressed right against the target, or is fighting someone else (an ally).</summary>
-        bool HasTurn(float dist) => !UsesTokens || _hasToken || dist < 0.55f || !(_curTarget is PlayerController);
+        bool HasTurn(float dist) => !UsesTokens || _hasToken || dist < 0.55f + Girth || !(_curTarget is PlayerController);
         Actor _curTarget;
 
         void ReleaseToken() { if (_hasToken) { _hasToken = false; EnemyTactics.Release(this); } }
@@ -524,7 +643,7 @@ namespace WoodsGame
         /// <summary>No turn yet: circle on the ring around the player (behind first), feint, and back off when they swing.</summary>
         void WaitTurn(Actor p, float dist, Vector2 dir, float sp)
         {
-            float r = (2.6f + (TacticId & 3) * 0.25f) * Scale;
+            float r = (2.6f + (TacticId & 3) * 0.25f) * Scale + Girth * 0.6f;
             if (Time.time - PlayerController.LastSwing < 0.35f && dist < r * 0.95f) { Move(-dir, sp); Face(dir); return; }   // dodge the swing
             Vector2 spot = EnemyTactics.RingPoint(this, p, r);
             Vector2 go = spot - Body;
@@ -584,10 +703,10 @@ namespace WoodsGame
         /// weapon hitbox is open only between the HitOn and HitOff events of the strike frames.</summary>
         IEnumerator Melee()
         {
-            bool heavy = Random.value < (_enraged ? heavyChance + 0.3f : heavyChance);
+            bool heavy = Random.value < (_enraged ? heavyChance + 0.3f : heavyChance) + (_patience >= 2 ? 0.6f : 0f); _patience = 0;
             moveVel = Vector2.zero;
             SetLocomotion(0);
-            float windup = (heavy ? 0.42f : 0.3f) * (_enraged ? 0.8f : 1f);
+            float windup = (heavy ? 0.42f : 0.3f) * (_enraged ? 0.8f : 1f) * (Clever ? Random.Range(0.9f, 1.3f) : 1f);      // never the same beat twice
             _nextAttack = Time.time + attackCooldown * (_enraged ? 0.7f : 1f);
             string move = heavy ? "HeavyAttack" : "Attack";
             LastMove = move;
@@ -603,8 +722,9 @@ namespace WoodsGame
                 telegraph = () => { if (sr && !ally) sr.color = heavy ? new Color(1f, 0.55f, 0.45f) : new Color(1f, 0.95f, 0.75f); },
                 hitOn = () =>
                 {
-                    ApplyLook();
+                    ApplyLook(); if (_skill != null) _skill.Swing(heavy); if (TryGetComponent<JefeLook>(out var jefe)) jefe.Cut(heavy);
                     float reach = Mathf.Max(d.reach, defReach * 0.8f), radius = Mathf.Max(d.radius, defRadius * 0.8f);
+                    if (_shape) { reach = Mathf.Max(StrikeRange, _shape.Reach) / Scale * (facing.x == 0f ? 0.8f : 1f); radius = Mathf.Max(0.45f / Scale, reach * (heavy ? 0.55f : 0.45f)); }     // as far as the drawn weapon goes
                     Hitbox.Open(d, new DamageInfo { amount = heavy ? damage + 1 : damage, knockback = heavy ? 8f : 5f, source = health.team, heavy = heavy },
                                 reach, radius, null, false);
                 },
@@ -622,6 +742,18 @@ namespace WoodsGame
             if (UsesTokens) { ReleaseToken(); _tokenRetryAt = Time.time + Random.Range(0.7f, 1.5f) * (rank == EnemyRank.Normal ? 1f : 0.6f); }
             action = null;
         }
+
+        EnemySkill _skill; float _frenzyUntil;
+        IEnumerator Skill(Actor p)
+        {
+            yield return _skill.Use(p);
+            moveVel = Vector2.zero; _nextAttack = Mathf.Max(_nextAttack, Time.time + 0.5f); action = null;
+        }
+        /// <summary>For EnemySkill: moves it while its ability lasts, keeps it from thinking, makes it furious for a while.</summary>
+        public void Glide(Vector2 v) { moveVel = v; }
+        public void Freeze(float seconds) { SetLocomotion(0); Lock(seconds); }
+        public void Frenzy(float seconds) { _frenzyUntil = Time.time + seconds; }
+        public bool Frenzied => Time.time < _frenzyUntil;
 
         IEnumerator Ranged(Actor p)
         {
@@ -643,11 +775,17 @@ namespace WoodsGame
         void FireRanged(Actor p)
         {
             if (p == null || health.IsDead) return;
-            Vector2 dir = (p.Body - Body).normalized;
+            Vector2 dir = EnemyWits.Lead(Body, p, 6.5f);
             if (typeId == "LichPlague")                                          // its own plague skull, not a fireball
             {
                 Sfx.PlayAt("magic", transform.position, 0.7f);
                 LichFx.Shoot(LichFx.Kind.Plague, Body + dir * 0.8f, dir, 6.5f, rangedDamage, health.team, transform);
+                return;
+            }
+            if (typeId == EspectroFx.TypeId)                                    // the comets of his own drawing, three at once when enraged
+            {
+                Sfx.PlayAt("magic", transform.position, 0.7f); int n = _enraged ? 3 : 1;
+                for (int i = 0; i < n; i++) EspectroFx.Comet(Body + dir * 1.2f, Quaternion.Euler(0, 0, (i - (n - 1) / 2f) * 16f) * dir, 6f, rangedDamage, transform);
                 return;
             }
             if (typeId == "WispWraith")                                          // its green ghost-fire, one ball (three when enraged)
@@ -658,7 +796,7 @@ namespace WoodsGame
                     LichFx.Shoot(LichFx.Kind.Wisp, Body + dir * 0.6f, Quaternion.Euler(0, 0, (i - (n - 1) / 2f) * 16f) * dir, 6f, rangedDamage, health.team, transform);
                 return;
             }
-            bool bolt = typeId == "ImpCrossbow" || typeId == "SkeletonAxe" || shootsArrows;     // crossbow imps (and an archer's soul) shoot bolts, not fire
+            bool bolt = typeId == "ImpCrossbow" || CaveForms.Base(typeId) == "SkeletonAxe" || shootsArrows;     // crossbow imps (and an archer's soul) shoot bolts, not fire
             var prefab = bolt ? GameAssets.I.arrowPrefab : kind == EnemyKind.Demon ? GameAssets.I.fireballPrefab : GameAssets.I.spitPrefab;
             Sfx.PlayAt(bolt ? "crossbow_shot" : kind == EnemyKind.Demon ? "fireball" : "spit", transform.position);
             int shots = _enraged || rank == EnemyRank.Champion ? 3 : (typeId == "DemonAsh" ? 2 : 1);
@@ -667,6 +805,7 @@ namespace WoodsGame
                 float ang = (i - (shots - 1) / 2f) * 18f;
                 Vector2 d = Quaternion.Euler(0, 0, ang) * dir;
                 var pr = Projectile.Fire(prefab, Body + d * 0.5f * Scale, d, kind == EnemyKind.Demon ? 6f : 7f, rangedDamage, health.team, transform);
+                if (_skill != null) _skill.Dress(pr);
                 if (pr && (ally || typeId == "Summoner")) pr.GetComponentInChildren<SpriteRenderer>().color = new Color(0.8f, 0.5f, 1f);
             }
         }
@@ -676,6 +815,7 @@ namespace WoodsGame
             _nextSpecial = Time.time + Random.Range(4.5f, 7f);
             Lock(0.6f); moveVel = Vector2.zero;
             Trigger("CastSpell");
+            if (TryGetComponent<SummonerPose>(out var smoke)) smoke.Play("teleport", 15f);      // he comes apart into smoke
             Fx.Spawn(FxKind.Poof, Body);
             Sfx.PlayAt("blink", transform.position, 0.8f);
             yield return new WaitForSeconds(0.2f);
@@ -696,7 +836,7 @@ namespace WoodsGame
         {
             _nextSpecial = Time.time + Random.Range(4f, 6f);
             moveVel = Vector2.zero; SetLocomotion(0);
-            Vector2 dir = ((Vector2)p.Body - Body).normalized;
+            Vector2 dir = ((Vector2)p.Body - StrikeFrom).normalized;
             Face(dir);
             Lock(1.4f);
             Trigger("HeavyAttack");
@@ -712,7 +852,7 @@ namespace WoodsGame
             {
                 moveVel = dir * 11f;
                 SetLocomotion(1f);
-                if (!hit && p != null && Vector2.Distance(p.Body, Body) < 0.8f * Scale)
+                if (!hit && p != null && Vector2.Distance(p.Body, StrikeFrom) < (_shape ? Mathf.Max(0.7f, _shape.Half * 0.85f) : 0.8f * Scale))
                 {
                     hit = p.health.Damage(new DamageInfo { amount = damage + 2, knockback = 11f, direction = dir, source = health.team, heavy = true, attacker = transform });
                     if (hit) CameraFollow.Shake(0.2f, 0.12f);
@@ -741,7 +881,7 @@ namespace WoodsGame
             for (float t = 0; t < 0.28f; t += Time.deltaTime)
             {
                 moveVel = dir * 8.5f;
-                if (!hit && p != null && Vector2.Distance(p.Body, Body) < 0.8f)
+                if (!hit && p != null && Vector2.Distance(p.Body, StrikeFrom) < (_shape ? Mathf.Max(0.7f, _shape.Half * 0.9f) : 0.8f))
                     hit = p.health.Damage(new DamageInfo { amount = damage + 1, knockback = 6f, direction = dir, source = health.team, attacker = transform });
                 yield return null;
             }
@@ -794,6 +934,7 @@ namespace WoodsGame
             if (ai == AIProfile.Duelist && !Locked && Vector2.Dot(d.direction, facing) < -0.3f && Random.value < (rank == EnemyRank.Normal ? 0.3f : 0.45f))
                 d.amount = 0;
             if (knockbackResist > 0) d.knockback *= 1f - knockbackResist;
+            if (isBoss && d.amount > 0 && !d.sure && TryGetComponent<BossBrain>(out var giant) && giant.IsGiant) d.amount = Mathf.Max(1, Mathf.RoundToInt(d.amount * giant.Taken));   // open, armoured or by his banner
             if (d.element == Element.Holy && kind == EnemyKind.Demon) d.amount = Mathf.CeilToInt(d.amount * 1.5f);
             if (d.source == Team.Player && d.amount > 0 && (isBoss || rank == EnemyRank.Champion) && GameManager.State.Skill("bosshunter"))
                 d.amount = Mathf.CeilToInt(d.amount * 1.2f);                                // skill: Cazador de jefes
@@ -832,7 +973,7 @@ namespace WoodsGame
             if (ShowsBar && !_enraged && health.hp <= health.maxHP / 2)
             {
                 _enraged = true;
-                Sfx.Play("boss_roar");
+                MonsterVoices.Roar(this);
                 Fx.Spawn(FxKind.Summon, transform.position, -1, 10f);
                 CameraFollow.Shake(0.4f, 0.15f);
                 UIRoot.Toast("¡" + displayName + " SE ENFURECE!");
@@ -862,6 +1003,8 @@ namespace WoodsGame
         // ------------------------------------------------------------ elements (weapon effects)
         Coroutine _dot;
         float _slowUntil;
+        /// <summary>Its feet are caught (webs, ice).</summary>
+        public void Bog(float seconds) => _slowUntil = Mathf.Max(_slowUntil, Time.time + seconds);
 
         void ApplyElement(Element e)
         {
@@ -919,7 +1062,7 @@ namespace WoodsGame
             }
             if (coins > 0) Add(PickupKind.Coin, "", GameManager.State != null ? Mathf.RoundToInt(coins * GameManager.State.LootLuck) : coins);   // Suerte
             if (Random.value < potionChance) Add(PickupKind.Material, Random.value < 0.25f ? "venda" : "hierba", 1);
-            if (HellDimension.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
+            if (Beyond.Contains(transform.position) && Random.value < (rank == EnemyRank.Normal ? 0.25f : 0.7f))
                 Add(PickupKind.Material, "brasa", 1);                                // Hell's embers
             foreach (var (id, chance) in CraftDB.Drops(typeId, kind))
                 if (Random.value < chance * (rank == EnemyRank.Normal ? 1f : 1.6f)) Add(PickupKind.Material, id, rank == EnemyRank.Champion ? 2 : 1);
@@ -1026,6 +1169,7 @@ namespace WoodsGame
 
         public void Stun(float seconds)
         {
+            LiveCoop.Stunned(this, seconds);
             CancelAction();
             health.SetInvulnerable(false);
             moveVel = Vector2.zero;
@@ -1035,6 +1179,15 @@ namespace WoodsGame
             UIRoot.Popup(Body + Vector2.up * 0.6f * Scale, "ATURDIDO", UIRoot.Gold);
             if (_stunFx != null) StopCoroutine(_stunFx);
             _stunFx = StartCoroutine(StunFx());
+        }
+
+        /// <summary>A combo breaks its guard: it reels for a moment, without being open to a riposte. Bosses only lose the shield.</summary>
+        public void Stagger(float seconds)
+        {
+            if (health.IsDead || shielded || net != null) return;
+            if (isBoss) { if (!Locked) Lock(0.12f); return; }
+            if (rank == EnemyRank.Champion) seconds *= 0.6f;
+            CancelAction(); moveVel = Vector2.zero; Lock(seconds); Trigger("Knockback");
         }
 
         public void EndStun()
@@ -1057,11 +1210,22 @@ namespace WoodsGame
         }
 
         // ------------------------------------------------------------ targets: the player, or the player's raised allies
+        static readonly List<EnemyController> _allies = new List<EnemyController>(); static int _alliesFrame = -1;
+        /// <summary>The hero's summoned ones, gathered once a frame for everybody.</summary>
+        static List<EnemyController> Allies()
+        {
+            if (_alliesFrame == Time.frameCount) return _allies; _alliesFrame = Time.frameCount; _allies.Clear(); foreach (var e in Active) if (e != null && e.ally) _allies.Add(e); return _allies;
+        }
         Actor ChooseTarget(PlayerController p)
         {
             Actor best = null; float bd = 999f;
             if (p != null && !p.health.IsDead && Interior.Current == null) { best = p; bd = Vector2.Distance(Body, p.Body); }
-            foreach (var e in Active)
+            foreach (var h in RemoteHero.All)                              // co-op: the other heroes too
+            {
+                if (h == null || h.health.IsDead) continue;
+                float d = Vector2.Distance(Body, h.Body); if (d < bd) { bd = d; best = h; }
+            }
+            foreach (var e in Allies())
             {
                 if (e == null || !e.ally || e.health.IsDead) continue;
                 float d = Vector2.Distance(Body, e.Body) * 1.25f;          // prefers the player at equal distance

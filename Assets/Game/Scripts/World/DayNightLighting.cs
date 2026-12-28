@@ -79,10 +79,13 @@ namespace WoodsGame
             float h = _cam.orthographicSize * 2f + 2f;
             _overlay.transform.localScale = new Vector3(h * _cam.aspect + 2f, h, 1);
             bool inside = Interior.Current != null;
-            bool hell = !inside && HellDimension.PlayerInside;           // Hell: a red sky that breathes like a furnace
+            bool nada = !inside && VoidDimension.PlayerInside;           // the Void: each region its darkness, bent by its sky (VoidDimension.Live)
+            bool hell = !inside && Beyond.Inside;           // Hell: a red sky that breathes like a furnace
             bool cave = !inside && !hell && WorldInfo.PlayerUnderground; // underground: always deep dark, torches and your lantern
+            bool castle = !inside && !hell && DungeonAtmosphere.Inside;  // 2026-12-06: the castles are lit, in a cold, sickly light
+            float flick = 0.96f + 0.04f * Mathf.PerlinNoise(Time.time * 1.7f, 2.3f);
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 0.9f);
-            Color amb = inside ? new Color(1f, 0.93f, 0.84f) : hell ? HellDimension.Tint * (0.94f + 0.12f * pulse)          // each region of Hell has its own sky
+            Color amb = inside ? new Color(1f, 0.93f, 0.84f) : castle ? new Color(0.62f, 0.6f, 0.7f) * flick : nada ? VoidDimension.Tint * (0.97f + 0.05f * pulse) : hell ? HellDimension.Tint * (0.94f + 0.12f * pulse)          // each region of Hell has its own sky
                       : cave ? new Color(0.36f, 0.34f, 0.44f) * ZoneAtmosphere.Tint
                       : DayNight.Ambient(DayNight.Clock) * ZoneAtmosphere.Tint;
             amb.a = 1f;
@@ -103,7 +106,7 @@ namespace WoodsGame
                     _sunGlow.color = new Color(col.r * glow * 0.32f, col.g * glow * 0.32f, col.b * glow * 0.32f, 1f);
                 }
             }
-            float dark = inside ? 0.35f : hell ? 0.62f : cave ? 0.75f : Mathf.Max(DayNight.Darkness(DayNight.Clock), ZoneAtmosphere.Gloom);   // caves: was 0.95, glows washed out
+            float dark = inside ? 0.35f : castle ? 0.9f : nada ? 0.8f : hell ? 0.62f : cave ? 0.75f : Mathf.Max(DayNight.Darkness(DayNight.Clock), ZoneAtmosphere.Gloom);   // caves: was 0.95, glows washed out
             LightGlow.SetIntensity(dark);
             if (_lantern) _lantern.extra = inside ? 0f : 1f;
         }

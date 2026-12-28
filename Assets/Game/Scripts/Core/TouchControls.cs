@@ -8,16 +8,17 @@ using UnityEngine.UI;
 namespace WoodsGame
 {
     /// <summary>Touch controls for phones (2026-11-30). An input source like the keyboard (IInputSource), drawn on its own canvas:
-    ///  playing   a joystick that appears where the left thumb lands (left half of the screen; pushed to the edge = run),
-    ///            the action buttons on the right (attack, heavy - hold to charge -, bow / magic, roll, block - hold -, parry,
-    ///            use, quick item, change item), the three active skills (1 2 3) and a top bar (pause, map, journal, bag,
-    ///            sheet, skill tree, build, summon)
+    ///  playing   a joystick that appears where the move thumb lands (pushed to the edge = run), the fighting buttons on
+    ///            two arcs around a big attack button (heavy - hold to charge -, bow / magic, roll, block - hold -, parry, use,
+    ///            quick item, change item, the three active skills with their own icons), a small pause in the top corner and
+    ///            the drawers along the top (TouchDrawers: bag, tree, sheet, map, journal, quick bar, build, summon). v1.1.0: icons only, no words; size, opacity and left/right hand come from the graphics settings.
     ///  menus     a d-pad, OK and BACK (and 1 2 3 on the skill tree, R in the bag), because every menu of the game is driven
     ///            by those keys; the menus can also be tapped directly.
     /// It is on by itself on Android / iOS. On a PC, F10 turns it on and off to try it with the mouse (the keyboard keeps
     /// working: every input is "touch OR keyboard").
     /// A press is seen by the game during exactly one frame (the frame after the touch), so a tap never opens and closes a
     /// panel in the same press.</summary>
+    [DefaultExecutionOrder(-900)]                  // right after the EventSystem: a touch is played in the very frame it arrives
     public class TouchControls : MonoBehaviour, IInputSource
     {
         const string PrefKey = "eryndor_touch";
@@ -61,13 +62,13 @@ namespace WoodsGame
         // ================================================================ input source
         readonly KeyboardInput _kb = new KeyboardInput { useMouse = false };
         Btn _attack, _heavy, _special, _roll, _block, _parry, _use, _potion, _cycle;
-        Btn _pause, _map, _journal, _bag, _sheet, _tree, _build, _summon;
+        Btn _pause, _map, _journal, _bag, _sheet, _tree, _build, _summon, _loadout;
         Btn _up, _down, _left, _right, _ok, _back, _menuCycle;
         readonly Btn[] _skill = new Btn[3], _menuSkill = new Btn[3];
         Stick _stick;
 
         public Vector2 Move { get { var v = _stick != null ? _stick.Value : Vector2.zero; return v.sqrMagnitude > 0.0001f ? v : _kb.Move; } }
-        public bool Run => (_stick != null && _stick.Value.magnitude > 0.92f) || _kb.Run;
+        public bool Run => (_stick != null && _stick.Value.magnitude > 0.85f) || _kb.Run;
         public bool Attack => P(_attack) || _kb.Attack;
         public bool Heavy => P(_heavy) || _kb.Heavy;
         public bool Special => P(_special) || _kb.Special;
@@ -91,8 +92,16 @@ namespace WoodsGame
 
         // the inputs outside the interface (GameInput reads these)
         public bool HeavyHeld => _heavy != null && _heavy.Held;
+        /// <summary>The attack button kept down: the chain goes on alone.</summary>
+        public bool AttackHeld => _attack != null && _attack.HeldFor > 0.28f;
+        public Vector2 StickDir => _stick != null ? _stick.Value : Vector2.zero;
+        public TouchDrawers Drawers => _drawers;
+        /// <summary>Uses the quick item now (from the bag drawer).</summary>
+        public static void UseNow() { if (Instance != null && Instance._potion != null) Instance._potion.Fire(); }
+        public bool SpecialHeld => _special != null && _special.Held;
         public bool Skills => P(_tree);
         public bool Build => P(_build);
+        public bool Loadout => P(_loadout);
         /// <summary>OK / BACK of the touch pad only (the hero's name box uses them; Enter and Esc arrive as typed keys).</summary>
         public bool UiConfirm => P(_ok);
         public bool UiBack => P(_back);
@@ -107,18 +116,22 @@ namespace WoodsGame
 
         static bool P(Btn b) => b != null && b.Pressed;
 
-        // ================================================================ layout
-        RectTransform _root, _play, _top, _menu, _menuSkills;
-        Text _specialLabel;
-        readonly Text[] _skillLabel = new Text[3];
+        // ================================================================ layout (v1.1.0: icons only, everything within thumb reach)
+        RectTransform _root, _play, _tray, _menu, _menuSkills;
+        readonly Image[] _skillIcon = new Image[3];
         readonly Image[] _skillShade = new Image[3];
+        readonly string[] _skillShown = new string[3];
+        Image _specialIcon;
         static Sprite _circle;
-        Font _font;
-        int _fontSize = 24;
         IInputSource _previous;
 
-        static readonly Color BtnCol = new Color(0.12f, 0.08f, 0.22f, 0.55f), BtnEdge = new Color(1f, 0.85f, 0.55f, 0.55f),
-                              BtnDown = new Color(1f, 0.78f, 0.35f, 0.75f), Ink = new Color(1f, 0.96f, 0.9f, 0.95f);
+        // the look, from the phone settings (size %, opacity %, left-handed)
+        float _k = 1f, _alpha = 0.7f;
+        bool _lefty;
+        Color BtnCol => new Color(0.1f, 0.07f, 0.2f, 0.62f * _alpha);
+        Color BtnEdge => new Color(1f, 0.85f, 0.55f, 0.75f * _alpha);
+        Color BtnDown => new Color(1f, 0.78f, 0.35f, Mathf.Max(0.55f, 0.85f * _alpha));
+        Color IconCol => new Color(1f, 0.97f, 0.9f, Mathf.Clamp01(0.45f + _alpha * 0.6f));
 
         void Awake()
         {
@@ -126,9 +139,6 @@ namespace WoodsGame
             _previous = GameInput.Source;
             GameInput.Source = this;
             UIRoot.EnsureEventSystem();
-            var a = GameAssets.I;
-            if (a && a.font) { _font = a.font; _fontSize = Mathf.Max(8, a.font.fontSize) * 3; }
-            else _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -139,10 +149,29 @@ namespace WoodsGame
             scaler.matchWidthOrHeight = 1f;
             gameObject.AddComponent<GraphicRaycaster>();
             _root = (RectTransform)transform;
+            BuildAll();
+        }
 
+        void BuildAll()
+        {
+            _k = GfxSettings.TouchSize / 100f;
+            _alpha = GfxSettings.TouchAlpha / 100f;
+            _lefty = GfxSettings.LeftHanded;
+            for (int i = 0; i < 3; i++) _skillShown[i] = null;
             BuildPlay();
-            BuildTop();
             BuildMenu();
+        }
+
+        /// <summary>Rebuild the buttons after the size, opacity or hand changed in the graphics settings.</summary>
+        public static void Relayout()
+        {
+            var t = Instance;
+            if (t == null) return;
+            foreach (var g in new[] { t._play, t._menu })
+                if (g != null) { g.gameObject.SetActive(false); Destroy(g.gameObject); }
+            t._all.Clear();
+            if (t._stick != null) t._stick.Release();
+            t.BuildAll();
         }
 
         void OnDestroy()
@@ -151,93 +180,102 @@ namespace WoodsGame
             if (GameInput.Source == (IInputSource)this) GameInput.Source = _previous is TouchControls || _previous == null ? new KeyboardInput() : _previous;
         }
 
-        RectTransform Group(string name)
+        RectTransform Group(RectTransform parent, string name)
         {
             var g = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            g.SetParent(_root, false);
+            g.SetParent(parent, false);
             g.anchorMin = Vector2.zero; g.anchorMax = Vector2.one; g.offsetMin = g.offsetMax = Vector2.zero;
             return g;
         }
 
+        // positions are written for a right-handed player from the bottom-right corner; a left-handed one gets the mirror
+        Vector2 Corner(bool right) => new Vector2(right != _lefty ? 1 : 0, 0);
+        Vector2 At(bool right, float x, float y) => new Vector2((right != _lefty ? -x : x) * _k, y * _k);
+
         void BuildPlay()
         {
-            _play = Group("Play");
-            // the joystick lives on the left half of the screen
+            _play = Group(_root, "Play");
+            // the joystick appears wherever the move thumb lands, on its own side of the screen
             var area = new GameObject("StickArea", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             area.SetParent(_play, false);
-            area.anchorMin = new Vector2(0, 0); area.anchorMax = new Vector2(0.45f, 0.82f); area.offsetMin = area.offsetMax = Vector2.zero;
+            area.anchorMin = new Vector2(_lefty ? 0.54f : 0f, 0f); area.anchorMax = new Vector2(_lefty ? 1f : 0.46f, 0.84f);
+            area.offsetMin = area.offsetMax = Vector2.zero;
             area.GetComponent<Image>().color = new Color(0, 0, 0, 0);
             _stick = area.gameObject.AddComponent<Stick>();
-            _stick.Init(Dot(area, "Base", 190, new Color(0.1f, 0.07f, 0.2f, 0.35f)), Dot(area, "Knob", 90, new Color(1f, 0.85f, 0.55f, 0.55f)));
+            _stick.Init(Dot(area, "Base", 190 * _k, new Color(0.1f, 0.07f, 0.2f, 0.4f * _alpha + 0.1f)), Dot(area, "Knob", 90 * _k, new Color(1f, 0.85f, 0.55f, 0.45f * _alpha + 0.2f)), 72f * _k);
 
-            Vector2 br = new Vector2(1, 0);
-            _attack = MakeBtn(_play, "ATACAR", br, new Vector2(-140, 150), 160);
-            _heavy = MakeBtn(_play, "FUERTE", br, new Vector2(-310, 105), 110);
-            _roll = MakeBtn(_play, "RODAR", br, new Vector2(-305, 245), 100);
-            _special = MakeBtn(_play, "MAGIA", br, new Vector2(-165, 320), 105);
-            _specialLabel = _special.Label;
-            _block = MakeBtn(_play, "BLOQ.", br, new Vector2(-450, 90), 95);
-            _parry = MakeBtn(_play, "PARRY", br, new Vector2(-445, 205), 85);
-            _use = MakeBtn(_play, "USAR", br, new Vector2(-440, 320), 90);
-            _potion = MakeBtn(_play, "OBJETO", br, new Vector2(-55, 300), 85);
-            _cycle = MakeBtn(_play, "R", br, new Vector2(-55, 395), 64);
+            // the fighting thumb: attack big in the corner, everything else on two arcs around it
+            var br = Corner(true);
+            _attack = MakeBtn(_play, "attack", br, At(true, 150, 150), 178);
+            _heavy = MakeBtn(_play, "heavy", br, At(true, 335, 100), 112);
+            _roll = MakeBtn(_play, "roll", br, At(true, 300, 262), 112);
+            _special = MakeBtn(_play, "magic", br, At(true, 148, 335), 104);
+            _specialIcon = _special.Icon;
+            _block = MakeBtn(_play, "block", br, At(true, 490, 88), 96);
+            _parry = MakeBtn(_play, "parry", br, At(true, 470, 212), 86);
+            _use = MakeBtn(_play, "use", br, At(true, 620, 88), 92);
+            _potion = MakeBtn(_play, "potion", br, At(true, 615, 215), 88, new Color(1f, 0.55f, 0.55f));
+            _cycle = MakeBtn(_play, "cycle", br, At(true, 665, 298), 56);
+            Vector2[] arc = { new Vector2(475, 345), new Vector2(360, 428), new Vector2(225, 470) };
             for (int i = 0; i < 3; i++)
             {
-                _skill[i] = MakeBtn(_play, (i + 1).ToString(), br, new Vector2(-395 + i * 115, 450), 95);
-                _skillLabel[i] = _skill[i].Label;
+                _skill[i] = MakeBtn(_play, "one", br, At(true, arc[i].x, arc[i].y), 86);
+                _skillIcon[i] = _skill[i].Icon;
                 var shade = new GameObject("Cooldown", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
                 shade.transform.SetParent(_skill[i].transform, false);
                 shade.sprite = Circle(); shade.type = Image.Type.Filled; shade.fillMethod = Image.FillMethod.Radial360; shade.fillClockwise = false;
-                shade.color = new Color(0, 0, 0, 0.55f); shade.raycastTarget = false;
+                shade.color = new Color(0, 0, 0, 0.6f); shade.raycastTarget = false;
                 var r = shade.rectTransform; r.anchorMin = Vector2.zero; r.anchorMax = Vector2.one; r.offsetMin = r.offsetMax = Vector2.zero;
-                shade.transform.SetSiblingIndex(1);
                 _skillShade[i] = shade;
             }
-        }
 
-        void BuildTop()
-        {
-            _top = Group("TopBar");
-            string[] names = { "PAUSA", "MAPA", "DIARIO", "BOLSA", "FICHA", "ÁRBOL", "OBRAR", "INVOCAR" };
-            var btns = new Btn[names.Length];
-            float w = 92, gap = 8, total = names.Length * w + (names.Length - 1) * gap;
-            for (int i = 0; i < names.Length; i++)
-                btns[i] = MakeBtn(_top, names[i], new Vector2(0.5f, 1), new Vector2(-total / 2 + w / 2 + i * (w + gap), -32), w, 46, false);
-            _pause = btns[0]; _map = btns[1]; _journal = btns[2]; _bag = btns[3]; _sheet = btns[4]; _tree = btns[5]; _build = btns[6]; _summon = btns[7];
+            foreach (var b in new[] { _attack, _heavy, _roll, _special, _parry }) b.Slides = true;        // the thumb can slide from one to the next
+
+            // pause: small, in the top corner over the fighting hand
+            _pause = MakeBtn(_play, "pause", new Vector2(_lefty ? 0 : 1, 1), new Vector2((_lefty ? 52 : -52) * _k, -52 * _k), 66);
+
+            // everything else lives in the drawers along the top (TouchDrawers)
+            _tray = Group(_play, "Drawers"); _drawers = _tray.gameObject.AddComponent<TouchDrawers>(); _drawers.Build(_tray, _k, (parent, icon, anchor, pos, size) => MakeBtn(parent, icon, anchor, pos, size / _k));
+            _bag = _drawers.Button("bag"); _map = _drawers.Button("map"); _journal = _drawers.Button("journal"); _sheet = _drawers.Button("sheet"); _tree = _drawers.Button("tree"); _loadout = _drawers.Button("loadout"); _build = _drawers.Button("build"); _summon = _drawers.Button("summon");
+            foreach (var (id, _) in TouchDrawers.All) { string which = id; _drawers.Button(id).Gate = () => _drawers.Tapped(which); }
         }
 
         void BuildMenu()
         {
-            _menu = Group("MenuPad");
-            Vector2 bl = new Vector2(0, 0), br = new Vector2(1, 0);
-            _up = MakeBtn(_menu, "▲", bl, new Vector2(175, 265), 95);
-            _down = MakeBtn(_menu, "▼", bl, new Vector2(175, 85), 95);
-            _left = MakeBtn(_menu, "◄", bl, new Vector2(85, 175), 95);
-            _right = MakeBtn(_menu, "►", bl, new Vector2(265, 175), 95);
-            foreach (var b in new[] { _up, _down, _left, _right }) if (_font != null && !_font.HasCharacter('▲')) b.Label.text = b == _up ? "^" : b == _down ? "v" : b == _left ? "<" : ">";
-            _ok = MakeBtn(_menu, "OK", br, new Vector2(-145, 150), 140);
-            _back = MakeBtn(_menu, "ATRÁS", br, new Vector2(-320, 105), 105);
-            _menuCycle = MakeBtn(_menu, "R", br, new Vector2(-320, 240), 80);
-            _menuSkills = new GameObject("TreeKeys", typeof(RectTransform)).GetComponent<RectTransform>();
-            _menuSkills.SetParent(_menu, false);
-            _menuSkills.anchorMin = Vector2.zero; _menuSkills.anchorMax = Vector2.one; _menuSkills.offsetMin = _menuSkills.offsetMax = Vector2.zero;
-            for (int i = 0; i < 3; i++) _menuSkill[i] = MakeBtn(_menuSkills, (i + 1).ToString(), br, new Vector2(-380 + i * 110, 345), 85);
+            _menu = Group(_root, "MenuPad");
+            // the d-pad under the move thumb, OK / back under the other one
+            var bl = Corner(false); var br = Corner(true);
+            _up = MakeBtn(_menu, "up", bl, At(false, 180, 272), 96);
+            _down = MakeBtn(_menu, "down", bl, At(false, 180, 88), 96);
+            _left = MakeBtn(_menu, "left", bl, At(false, 88, 180), 96);
+            _right = MakeBtn(_menu, "right", bl, At(false, 272, 180), 96);
+            _ok = MakeBtn(_menu, "ok", br, At(true, 150, 150), 145, new Color(0.7f, 1f, 0.7f));
+            _back = MakeBtn(_menu, "back", br, At(true, 330, 100), 104, new Color(1f, 0.75f, 0.7f));
+            _menuCycle = MakeBtn(_menu, "cycle", br, At(true, 320, 245), 80);
+            _menuSkills = Group(_menu, "TreeKeys");
+            string[] pips = { "one", "two", "three" };
+            for (int i = 0; i < 3; i++) _menuSkill[i] = MakeBtn(_menuSkills, pips[i], br, At(true, 400 - i * 120, 360), 84);
         }
 
         // ================================================================ every frame
         float _nextLabels;
 
+        /// <summary>The button that would finish a combo glows while there is time for it.</summary>
+        void Hints(PlayerController p) { _heavy.Glow = p.HeavyReady ? new Color(1f, 0.55f, 0.2f, 1f) : Color.clear; _attack.Glow = p.LightReady ? new Color(0.5f, 0.9f, 1f, 1f) : Color.clear; }
+
+        static int _ran = -1; TouchDrawers _drawers;
         void Update()
         {
-            var p = PlayerController.Current;
+            _ran = Time.frameCount; var p = PlayerController.Current;
             bool inGame = p != null && LevelInfo.Current != null && !GameManager.Ended && !p.health.IsDead;
             bool menu = !inGame || WorldUI.PanelOpen || UIRoot.DialogOpen || GameManager.Paused;
             bool playing = inGame && !menu && !GameManager.InputBlocked;
             Show(_play, playing);
-            Show(_top, playing);
-            Show(_menu, menu && !GameManager.Transitioning);
+            Show(_menu, menu && !GameManager.Transitioning && !TitleScreen.TapOnly);      // on the title you tap the words themselves
             Show(_menuSkills, WorldUI.SkillsOpen);
-            if (!playing && _stick != null) _stick.Release();
+            if (!playing) { if (_stick != null) _stick.Release(); }
+
+            if (playing) Hints(p);
 
             if (playing && Time.unscaledTime >= _nextLabels)
             {
@@ -245,15 +283,21 @@ namespace WoodsGame
                 var s = GameManager.State;
                 if (s != null)
                 {
-                    _special.gameObject.SetActive(s.Class.UsesBow || s.Class.UsesMagic);
-                    _specialLabel.text = s.Class.UsesBow ? "ARCO" : "MAGIA";
-                    _summon.gameObject.SetActive(s.Has(Summoning.CurseFlag));
+                    _special.gameObject.SetActive(s.Class.GoodBow || s.Class.HasBook);
+                    _specialIcon.sprite = s.Class.HasBook && Spellbook.Current(s).key != "s_arco" ? SkillIcons.For(Spellbook.Current(s).skill) : TouchIcons.Get("bow"); _specialIcon.preserveAspect = true;
                     for (int i = 0; i < 3; i++)
                     {
                         var d = i < s.abilitySlots.Count ? SkillDB.Get(s.abilitySlots[i]) : null;
                         bool on = d != null && d.kind == SkillKind.Active && s.SkillRank(d.id) > 0;
                         _skill[i].gameObject.SetActive(on);
-                        if (on) _skillLabel[i].text = (i + 1) + "\n" + Short(d.name);
+                        if (on && _skillShown[i] != d.id)
+                        {
+                            _skillShown[i] = d.id;
+                            var sp = SkillIcons.For(d);
+                            _skillIcon[i].sprite = sp != null ? sp : TouchIcons.Get(i == 0 ? "one" : i == 1 ? "two" : "three");
+                            _skillIcon[i].color = sp != null ? new Color(1, 1, 1, IconCol.a) : IconCol;
+                            _skillIcon[i].preserveAspect = true;
+                        }
                     }
                 }
             }
@@ -267,45 +311,56 @@ namespace WoodsGame
                 }
         }
 
+        // ---- a short buzz under the thumb (Opciones > Gráficos > Vibración)
+        public static bool Buzz { get => PlayerPrefs.GetInt("eryndor_buzz", 1) == 1; set => PlayerPrefs.SetInt("eryndor_buzz", value ? 1 : 0); }
+#if UNITY_ANDROID && !UNITY_EDITOR
+        static AndroidJavaObject _motor; static bool _noMotor;
+#endif
+        public static void Vibrate(int ms)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!Buzz || _noMotor || Instance == null) return;
+            try
+            {
+                if (_motor == null) using (var up = new AndroidJavaClass("com.unity3d.player.UnityPlayer")) using (var act = up.GetStatic<AndroidJavaObject>("currentActivity")) _motor = act.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                using (var v = new AndroidJavaClass("android.os.VibrationEffect")) using (var e = v.CallStatic<AndroidJavaObject>("createOneShot", (long)ms, 90)) _motor.Call("vibrate", e);
+            }
+            catch (Exception) { _noMotor = true; }
+            if (ms < 0) Handheld.Vibrate();                 // never runs: it makes Unity ask for the permission
+#endif
+        }
+
         /// <summary>Taps become visible to the game for exactly one frame: the one after the touch.</summary>
         void LateUpdate() { foreach (var b in _all) b.Promote(); }
 
         static void Show(RectTransform g, bool on) { if (g != null && g.gameObject.activeSelf != on) g.gameObject.SetActive(on); }
 
-        static string Short(string name)
-        {
-            var w = name.Split(' ');
-            string first = w[0].ToUpperInvariant();
-            return first.Length > 7 ? first.Substring(0, 7) : first;
-        }
-
         // ================================================================ widgets
         readonly List<Btn> _all = new List<Btn>();
 
-        Btn MakeBtn(RectTransform parent, string label, Vector2 anchor, Vector2 pos, float size, float height = -1, bool round = true)
+        /// <summary>A round button with one icon (no words). Size in reference pixels, scaled by the button-size setting.</summary>
+        Btn MakeBtn(RectTransform parent, string icon, Vector2 anchor, Vector2 pos, float size, Color? tint = null)
         {
-            var go = new GameObject("Btn_" + label, typeof(RectTransform), typeof(Image));
+            size *= _k;
+            var go = new GameObject("Btn_" + icon, typeof(RectTransform), typeof(Image));
             var r = go.GetComponent<RectTransform>();
             r.SetParent(parent, false);
             r.anchorMin = r.anchorMax = anchor; r.pivot = new Vector2(0.5f, 0.5f);
-            r.anchoredPosition = pos; r.sizeDelta = new Vector2(size, height > 0 ? height : size);
+            r.anchoredPosition = pos; r.sizeDelta = new Vector2(size, size);
             var img = go.GetComponent<Image>();
-            img.sprite = round ? Circle() : null; img.color = BtnCol;
+            img.sprite = Circle(); img.color = BtnCol;
             var edge = new GameObject("Edge", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             edge.transform.SetParent(r, false);
             var er = edge.rectTransform; er.anchorMin = Vector2.zero; er.anchorMax = Vector2.one; er.offsetMin = er.offsetMax = Vector2.zero;
-            edge.sprite = round ? Ring() : null; edge.color = BtnEdge; edge.raycastTarget = false;
-            if (!round) { edge.color = new Color(0, 0, 0, 0); go.AddComponent<Outline>().effectColor = BtnEdge; }
-            var t = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            t.transform.SetParent(r, false);
-            var tr = t.rectTransform; tr.anchorMin = Vector2.zero; tr.anchorMax = Vector2.one; tr.offsetMin = tr.offsetMax = Vector2.zero;
-            t.font = _font; t.fontSize = round && size < 90 ? Mathf.RoundToInt(_fontSize * 0.75f) : _fontSize;
-            if (!round) t.fontSize = Mathf.RoundToInt(_fontSize * 0.7f);
-            t.alignment = TextAnchor.MiddleCenter; t.color = Ink; t.text = label; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            t.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.8f);
+            edge.sprite = Ring(); edge.color = BtnEdge; edge.raycastTarget = false;
+            var ic = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            ic.transform.SetParent(r, false);
+            var ir = ic.rectTransform; ir.anchorMin = new Vector2(0.2f, 0.2f); ir.anchorMax = new Vector2(0.8f, 0.8f); ir.offsetMin = ir.offsetMax = Vector2.zero;
+            ic.sprite = TouchIcons.Get(icon); ic.raycastTarget = false; ic.preserveAspect = true;
+            var c = IconCol; if (tint.HasValue) c = new Color(tint.Value.r, tint.Value.g, tint.Value.b, c.a);
+            ic.color = c;
             var b = go.AddComponent<Btn>();
-            b.Init(img, t);
+            b.Init(img, ic, BtnCol, BtnDown);
             _all.Add(b);
             return b;
         }
@@ -334,7 +389,7 @@ namespace WoodsGame
                 {
                     float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f));
                     float a = Mathf.Clamp01(n / 2f - d);
-                    if (ring) a *= Mathf.Clamp01(d - (n / 2f - 4f));
+                    if (ring) a *= Mathf.Clamp01(d - (n / 2f - 3f));
                     px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
@@ -342,19 +397,40 @@ namespace WoodsGame
         }
 
         /// <summary>One button: held while a finger is on it; a press is reported once.</summary>
-        public class Btn : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+        public class Btn : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
         {
-            Image _img; public Text Label { get; private set; }
+            Image _img; Color _up, _downCol;
+            public Image Icon { get; private set; }
             bool _pending; int _activeFrame = -1;
             public bool Held { get; private set; }
             public bool Pressed => Time.frameCount == _activeFrame;
+            /// <summary>Seconds the finger has been on it.</summary>
+            public float HeldFor => Held ? Time.unscaledTime - _since : 0f;
+            float _since, _pop; public bool Slides; public Color Glow; Image _edge; Color _edgeCol; static readonly HashSet<int> _sliding = new HashSet<int>();
+            /// <summary>Pressed by the game itself.</summary>
+            public void Fire() { if (_ran < Time.frameCount) _activeFrame = Time.frameCount; else _pending = true; }
+            public void Bounce() => _pop = 1f;
 
-            public void Init(Image img, Text label) { _img = img; Label = label; }
+            /// <summary>Asked on a tap: false = the tap does something else (it pulls the drawer) and the game does not see it.</summary>
+            public Func<bool> Gate;
+            void Press() { Held = true; _since = Time.unscaledTime; if (Gate == null || Gate()) Fire(); _img.color = _downCol; _pop = 1f; if (Slides) Vibrate(9); }
+            void LetGo() { Held = false; _img.color = _up; }
+            /// <summary>Springs back after a press; glows when its key would finish a combo.</summary>
+            void Update()
+            {
+                _pop = Mathf.MoveTowards(_pop, 0f, Time.unscaledDeltaTime / 0.18f); float s = (Held ? 0.93f : 1f) + Mathf.Sin(_pop * Mathf.PI) * 0.1f; transform.localScale = new Vector3(s, s, 1f);
+                if (_edge == null) { _edge = transform.Find("Edge")?.GetComponent<Image>(); if (_edge) _edgeCol = _edge.color; }
+                if (_edge) _edge.color = Glow.a > 0f ? Color.Lerp(_edgeCol, Glow, 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 18f)) : _edgeCol;
+            }
+            /// <summary>The thumb came sliding from another fighting button: it counts as a press.</summary>
+            public void OnPointerEnter(PointerEventData e) { if (Slides && !Held && _sliding.Contains(e.pointerId)) Press(); }
 
-            public void OnPointerDown(PointerEventData e) { Held = true; _pending = true; _img.color = BtnDown; }
-            public void OnPointerUp(PointerEventData e) { Held = false; _img.color = BtnCol; }
-            public void OnPointerExit(PointerEventData e) { if (!e.eligibleForClick) return; Held = false; _img.color = BtnCol; }
-            void OnDisable() { Held = false; _pending = false; if (_img) _img.color = BtnCol; }
+            public void Init(Image img, Image icon, Color up, Color down) { _img = img; Icon = icon; _up = up; _downCol = down; }
+
+            public void OnPointerDown(PointerEventData e) { if (Slides) _sliding.Add(e.pointerId); Press(); }
+            public void OnPointerUp(PointerEventData e) { _sliding.Remove(e.pointerId); LetGo(); }
+            public void OnPointerExit(PointerEventData e) { if (Slides || e.eligibleForClick) LetGo(); }
+            void OnDisable() { Held = false; _pending = false; if (_img) _img.color = _up; transform.localScale = Vector3.one; }
 
             public void Promote()
             {
@@ -367,14 +443,14 @@ namespace WoodsGame
         /// <summary>A floating joystick: it appears under the thumb and follows it.</summary>
         public class Stick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
         {
-            const float Radius = 85f;
+            float Radius = 85f;
             Image _base, _knob;
             RectTransform _area;
             Vector2 _origin;
             int _pointer = int.MinValue;
             public Vector2 Value { get; private set; }
 
-            public void Init(Image b, Image k) { _base = b; _knob = k; _area = (RectTransform)transform; }
+            public void Init(Image b, Image k, float radius) { _base = b; _knob = k; Radius = radius; _area = (RectTransform)transform; }
 
             Vector2 Local(PointerEventData e)
             {
@@ -395,10 +471,10 @@ namespace WoodsGame
             public void OnDrag(PointerEventData e)
             {
                 if (e.pointerId != _pointer) return;
-                Vector2 d = Vector2.ClampMagnitude(Local(e) - _origin, Radius);
+                Vector2 at = Local(e), d = at - _origin;
+                if (d.magnitude > Radius) { _origin = at - d.normalized * Radius; d = at - _origin; _base.rectTransform.anchoredPosition = _origin; }      // the base follows the thumb: turning round is immediate
                 _knob.rectTransform.anchoredPosition = _origin + d;
-                Vector2 v = d / Radius;
-                Value = v.magnitude < 0.18f ? Vector2.zero : v;
+                float m = d.magnitude / Radius; const float Dead = 0.12f; Value = m < Dead ? Vector2.zero : d.normalized * Mathf.Min(1f, Mathf.Lerp(0.35f, 1f, (m - Dead) / (0.8f - Dead)));     // soon at full pace
             }
 
             public void OnPointerUp(PointerEventData e) { if (e.pointerId == _pointer) Release(); }

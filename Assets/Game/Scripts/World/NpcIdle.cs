@@ -6,7 +6,7 @@ namespace WoodsGame
     public class NpcIdle : MonoBehaviour
     {
         Animator _anim;
-        void Start() { _anim = GetComponentInChildren<Animator>(); Look(Vector2.down); }
+        void Start() { _anim = GetComponentInChildren<Animator>(); Look(Vector2.down); if (CastleGuard.IsGuard(gameObject)) CastleGuard.Attach(gameObject, this); }
 
         void Update()
         {

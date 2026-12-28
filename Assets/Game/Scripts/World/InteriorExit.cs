@@ -9,6 +9,7 @@ namespace WoodsGame
     /// (through the doorway, a gap in a wall) takes you out too (see Interior.Update).</summary>
     public class InteriorExit : Interactable
     {
+        protected override bool Cullable => true;
         public Interior interior;
         public override bool CanInteract => Interior.Current == interior;
         public override void Interact(PlayerController p) { GameManager.ExitInterior(); }

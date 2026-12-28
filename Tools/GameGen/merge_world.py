@@ -184,21 +184,21 @@ CAVE_W, CAVE_H = 100, 76
 # caves only to explore (no boss): one per biome, treasure and a strong guardian at the bottom.
 # id: (title, region letter, paint zone, enemies, guardian, props, tint, biome of the entrance, entrance kind)
 EXPLORE = {
-    'Cave_Lobos':     ('GUARIDA DE LOS LOBOS', 'u', 'l', ['Werewolf', 'WolfWarrior', 'Werewolf', 'Bat'], 'WolfWarrior',
+    'Cave_Lobos':     ('GUARIDA DE LOS LOBOS', 'u', 'l', ['Werewolf', 'WolfWarrior', 'Werewolf', 'Bat'], 'JefeFenrak',
                        ['rock', 'rubble', 'post_broken', 'barrel_broken'], (0.95, 1.0, 0.85), 'b', 'cave'),
-    'Cave_Minas':     ('MINAS ABANDONADAS', 'v', 'l', ['GoblinAxe', 'Orc', 'GoblinShaman', 'Bat'], 'OrcBerserker',
+    'Cave_Minas':     ('MINAS ABANDONADAS', 'v', 'l', ['GoblinAxe', 'Orc', 'GoblinShaman', 'Bat'], 'JefeGrommash',
                        ['crate_stack', 'barrel', 'barrel_broken', 'post_plain', 'rock', 'chain'], (1.05, 0.97, 0.88), 'a', 'cave'),
-    'Cave_Gruta':     ('GRUTA DEL LAGO SAGRADO', 'w', 'm', ['SlimeGreen', 'EyeWatcher', 'SlimeGreen', 'Skeleton'], 'ShieldBrute',
+    'Cave_Gruta':     ('GRUTA DEL LAGO SAGRADO', 'w', 'm', ['SlimeGreen', 'EyeWatcher', 'SlimeGreen', 'Skeleton'], 'JefeCentinela',
                        ['pillar_b', 'urn_green', 'pedestal', 'rock', 'column_broken'], (0.85, 1.0, 1.1), 'c', 'cave'),
-    'Crypt_Real':     ('CRIPTA REAL DE VALTHERION', 'x', 'k', ['Skeleton', 'SkeletonWarrior', 'SkeletonSpear', 'Reaper'], 'KnightFallen',
+    'Crypt_Real':     ('CRIPTA REAL DE VALTHERION', 'x', 'k', ['Skeleton', 'SkeletonWarrior', 'SkeletonSpear', 'Reaper'], 'JefeSenescal',
                        ['sarcophagus', 'sarcophagus_cracked', 'coffin', 'pillar_a', 'urn_red', 'post_stone'], (0.98, 0.95, 1.05), 'i', 'crypt'),
-    'Cave_Helada':    ('CAVERNA DE HIELO ETERNO', 'y', 'm', ['OrcFrost', 'WolfWarrior', 'OrcFrost'], 'Minotaur',
+    'Cave_Helada':    ('CAVERNA DE HIELO ETERNO', 'y', 'm', ['OrcFrost', 'WolfWarrior', 'OrcFrost'], 'JefeMinoEscarcha',
                        ['rock', 'pillar_d', 'column_broken', 'urn_green_s'], (0.75, 0.9, 1.2), 'e', 'cave'),
-    'Crypt_Arena':    ('TUMBAS BAJO LA ARENA', 'z', 'n', ['Skeleton', 'SkeletonAxe', 'ImpTrident', 'Skeleton'], 'Minotaur',
+    'Crypt_Arena':    ('TUMBAS BAJO LA ARENA', 'z', 'n', ['Skeleton', 'SkeletonAxe', 'ImpTrident', 'Skeleton'], 'JefeAsterionTumbas',
                        ['sarcophagus_broken', 'urn_red_s', 'pillar_c', 'pedestal_b', 'rubble'], (1.12, 0.98, 0.78), 'f', 'crypt'),
-    'Cave_Magma':     ('GRIETA DE MAGMA', 'A', 'p', ['FireSlug', 'FlameSkull', 'Hellhound', 'ImpBlade'], 'LavaGolem',
+    'Cave_Magma':     ('GRIETA DE MAGMA', 'A', 'p', ['FireSlug', 'FlameSkull', 'Hellhound', 'ImpBlade'], 'JefeCorazonMagma',
                        ['rock', 'rubble', 'brazier_hanging', 'post_skull'], (1.15, 0.82, 0.7), 'g', 'cave'),
-    'Cave_Corsarios': ('CUEVA DE LOS CORSARIOS', 'B', 'l', ['OrcCorsair', 'GoblinViking', 'ImpCrossbow', 'OrcCorsair'], 'OrcCorsair',
+    'Cave_Corsarios': ('CUEVA DE LOS CORSARIOS', 'B', 'l', ['OrcCorsair', 'GoblinViking', 'ImpCrossbow', 'OrcCorsair'], 'JefeMorgra',
                        ['barrel', 'crate_stack', 'barrel_s', 'chains', 'post_chain'], (0.9, 1.0, 1.08), 'j', 'cave'),
 }
 

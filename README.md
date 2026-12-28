@@ -1552,8 +1552,8 @@ Release, así que publicar una versión del juego no requiere tocar la web. Para
   campamento de selección, los avisos y la magia del Mago, la Maga, el Samurái y el Caballero.
 - **Pendiente de confirmar:** la tanda final de combos, técnicas, reinos y textos, con los dos últimos arreglos (el mapa y los muelles), y
   cuánto tarda la carga en una versión compilada.
-- **Código:** este repositorio guarda el código del juego hasta la 1.0.6. De las versiones posteriores están aquí la web, las notas y este
-  documento, así que algunas rutas que se citan todavía no aparecen.
+- **Repositorio:** aquí está el código de la 1.2.2 (juego, pruebas, editor y herramientas). El arte y el sonido posteriores a la 1.0.6 no
+  están incluidos, así que un clon no basta para compilar esta versión.
 
 **Estado de la 1.2.0 (26 de diciembre de 2026).** El código compila contra Unity 6000.6.4f1. Las pruebas automáticas recorren las
 seis capitales, los caminos, las rutas en barco, el trono y el juego en línea con un segundo jugador simulado y un servidor

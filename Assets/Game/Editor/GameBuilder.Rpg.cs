@@ -119,6 +119,9 @@ namespace WoodsGame.EditorTools
             });
             list.Add(SummonerPrefab());                                   // El Invocador (GameBuilder.Camps.cs)
             list.AddRange(RosterEnemyPrefabs());                          // new roster monsters (GameBuilder.Roster.cs)
+            list.AddRange(VoidLordPrefabs());                             // the lords of the Void (VoidLords)
+            list.AddRange(BeastPrefabs());                                // the bestiary of the Earth (BeastDB)
+            list.AddRange(CaveFormPrefabs(list));                         // what they become under the ground (CaveForms)
             var inferno = LichInfernoPrefab();                            // the infernal lich, placed in Hell at runtime
             if (inferno != null) list.Add(inferno);
             a.enemyPrefabs = list.ToArray();
@@ -187,6 +190,11 @@ namespace WoodsGame.EditorTools
             { new Vector2Int(172, 31), "herreria" }, { new Vector2Int(159, 30), "casa" },
         };
 
+        static readonly Dictionary<string, string> FrontOf = new Dictionary<string, string>
+        {
+            { "herreria", "smithy" }, { "capilla", "chapel" }, { "cuartel", "royal" }, { "biblioteca", "library" }, { "posada", "inn" },
+        };
+
         static readonly Dictionary<string, string> RoomTitles = new Dictionary<string, string>
         {
             { "casa", "CASA" }, { "cabana", "CABAÑA" }, { "posada", "POSADA DEL JABALÍ" }, { "herreria", "HERRERÍA" },
@@ -233,6 +241,15 @@ namespace WoodsGame.EditorTools
                            : h.c == '8' ? "cabana" : h.c == 'J' ? "molino" : h.c == 'j' ? "faro" : h.c == '0' ? "torre" : "casa";
                 // mills, the lighthouse and the watchtowers borrow a layout but keep their own name (townsfolk homes never land in them)
                 string layout = key == "molino" || key == "faro" ? "cabana" : key == "torre" ? "cuartel" : key;
+                // the front tells what is inside (2026-12-07, Tools/ArtGen2/house_kinds.py): the smithy, chapel, royal house,
+                // library and inn no longer share the log cabin of the homes; FitWorldColliders traces the new outline
+                if (FrontOf.TryGetValue(key, out var front) && "678".IndexOf(h.c) >= 0)
+                {
+                    var fs = WOne($"Structures/house_{front}.png");
+                    var hsr = h.house.GetComponent<SpriteRenderer>();
+                    if (fs != null && hsr != null) { hsr.sprite = fs; h.house.name = "house_" + front; }
+                }
+                if (key == "capilla" && "678".IndexOf(h.c) >= 0 && h.house.GetComponent<ChurchBell>() == null) h.house.AddComponent<ChurchBell>();   // noon bells (the south's ring from SouthLands)
                 if (!rooms.TryGetValue(layout, out var t)) { Debug.LogWarning("[GameBuilder] no interior template " + layout); continue; }
                 float X0 = baseX + (i % 4) * 34, Y0 = 20 + (i / 4) * 26;
                 i++;
@@ -291,6 +308,27 @@ namespace WoodsGame.EditorTools
                 }
             }
             return built;
+        }
+
+        /// <summary>The rooms of the houses of the Southern Lands (2026-12-07). The houses themselves are drawn when the
+        /// map loads (SouthLands), so here each gets an empty marker at its foot that carries the door; the rooms are laid
+        /// out past the old world's own, with the same templates and working furniture.</summary>
+        static void BuildSouthInteriors(Transform world, float baseX)
+        {
+            var list = SouthLands.HouseRooms();
+            if (list.Count == 0) { Debug.LogWarning("[GameBuilder] no south houses (Resources/South/south.txt)"); return; }
+            var anchors = new GameObject("SouthDoors").transform; anchors.SetParent(world);
+            var houses = new List<(GameObject house, char c, int x, int row, Vector3 foot)>();
+            var keys = new Dictionary<Vector2Int, string>();
+            foreach (var h in list)
+            {
+                var a = new GameObject($"door_{h.town}_{h.kind}"); a.transform.SetParent(anchors, false);
+                Vector3 foot = h.Foot; a.transform.position = foot;
+                houses.Add((a, 'S', h.x, h.r, foot));
+                keys[new Vector2Int(h.x, h.r)] = h.room;
+            }
+            var rooms = BuildInteriors(houses, world, keys, baseX);
+            Debug.Log($"[GameBuilder] south houses with a room: {rooms.Count}");
         }
 
         static Sprite DayNightLighting_White()
@@ -358,6 +396,20 @@ namespace WoodsGame.EditorTools
                     go.AddComponent<Altar>().promptHeight = hU + 0.2f; break;
                 case "dummy":
                     go.AddComponent<Sign>().text = "MUÑECO DE PRÁCTICAS: J ESPADA, PULSA DOS VECES PARA EL COMBO. K GOLPE FUERTE. ESPACIO PARA RODAR."; break;
+                // working rooms (2026-12-07, HomeFurniture): every piece is of use, and the busy ones sound
+                case "fireplace": case "stove": case "cauldron": case "forge": case "weapon_rack": case "wardrobe": case "armor_stand":
+                case "barrel": case "kegs": case "pew": case "cupboard": case "crate": case "sacks": case "painting":
+                {
+                    var hf = go.AddComponent<HomeFurniture>(); hf.kind = n; hf.promptHeight = it.wall ? 0.6f : hU + 0.2f;
+                    if (n == "painting") hf.text = Lore[lore++ % Lore.Length];
+                    break;
+                }
+            }
+            switch (n)
+            {
+                case "fireplace": case "stove": go.AddComponent<RoomSound>().sound = "crackle"; break;
+                case "cauldron": { var rs = go.AddComponent<RoomSound>(); rs.sound = "bubble"; rs.every = 1.6f; rs.volume = 0.4f; break; }
+                case "forge": { var rs = go.AddComponent<RoomSound>(); rs.sound = "anvil"; rs.every = 3.2f; rs.volume = 0.35f; break; }
             }
         }
 

@@ -8,6 +8,7 @@ namespace WoodsGame
         {
             var a = GameAssets.I;
             if (a == null) return null;
+            if (kind == FxKind.Blood && !GfxSettings.Blood) return null;   // Opciones > Gráficos: no blood
             var frames = a.Frames(kind);
             if (frames == null || frames.Length == 0) return null;
             var go = new GameObject("fx_" + kind);

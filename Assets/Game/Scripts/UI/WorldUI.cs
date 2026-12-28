@@ -12,7 +12,7 @@ namespace WoodsGame
         static WorldUI _i;
         RectTransform _root, _miniBox, _map, _journal, _sheet;
         readonly List<RectTransform> _panels = new List<RectTransform>();
-        Image _sheetPortrait;
+        Image _sheetPortrait; Text _sheetLevel;
         Text _sheetHelp;
         float _sheetAnim;
         RectTransform _miniTab;
@@ -76,9 +76,9 @@ namespace WoodsGame
             BuildMapTexts();
 
             // journal
-            _journal = Panel("Journal", new Vector2(250, 170));
+            _journal = Panel("Journal", new Vector2(304, 174));
             _journalText = Label(_journal.Find("Box"), "", new Vector2(0, 1), new Vector2(12, -10), TextAnchor.UpperLeft, Ink2);
-            _journalText.rectTransform.sizeDelta = new Vector2(230, 150);
+            _journalText.rectTransform.sizeDelta = new Vector2(280, 154);
 
             BuildSheet();
             BuildInventory();
@@ -110,7 +110,7 @@ namespace WoodsGame
             var p = PlayerController.Current;
             bool inWorld = wi != null && p != null && LevelInfo.Current != null && !GameManager.Ended;
             _miniBox.gameObject.SetActive(inWorld && !PanelOpen && Interior.Current == null
-                                          && (!wi.Underground(p.transform.position) || WorldInfo.PlayerCave != null));   // caves have their minimap too
+                                          && (!wi.Underground(p.transform.position) || WorldInfo.PlayerCave != null || RealmCity.PlayerInside));   // caves have their minimap too
             _miniOn = _miniBox.gameObject.activeSelf;
             if (inWorld && _sheet.gameObject.activeSelf) AnimateSheet();
             if (inWorld && _inv.gameObject.activeSelf) InventoryInput();
@@ -121,13 +121,14 @@ namespace WoodsGame
             if (!inWorld) return;
             _blink += Time.unscaledDeltaTime;
             if (_miniOn) UpdateMinimap(wi, p);
-            UpdateGuide(p);                                            // the arrow to your destination
+            UpdateGuide(p);                                            // have you reached your pin?
             if (_miniOn && FramePacing.Every(15))
             {
                 _miniRegion.text = PlaceName(wi, p.transform.position);
                 _miniTab.gameObject.SetActive(_miniRegion.text.Length > 0);
                 _miniTab.sizeDelta = new Vector2(Mathf.Max(MiniW + 12, Mathf.Ceil(_miniRegion.preferredWidth) + 12), 12);   // grows to the left
             }
+            if (_journal.gameObject.activeSelf && GameInput.Confirm) { QuestGuide.OpenList(); return; }
             if (_map.gameObject.activeSelf) { MapInput(); UpdateMapView(wi, p); }
         }
 
@@ -169,26 +170,21 @@ namespace WoodsGame
         {
             if (I._journal.gameObject.activeSelf) { CloseAll(); return; }
             var s = GameManager.State;
-            var lines = new List<string>
+            var t = I._journalText; t.horizontalOverflow = HorizontalWrapMode.Wrap; var open = Quests.Visible(s).Where(q => !q.Rewarded(s)).OrderByDescending(q => q.main).ToList();      // the finished ones leave the page
+            var npcJobs = Dialogue.JournalLines().Concat(Bounties.JournalLines()).ToList(); var next = QuestGuide.Tracked(s); var a = WorldEvents.Signs[WorldEvents.SignA]; var b = WorldEvents.Signs[WorldEvents.SignB];
+            // the page holds what it holds: first fewer quests, then fewer errands, then the signs without their explanation
+            for (int less = 0; less < 12; less++)
             {
-                $"DIARIO      NIVEL {s.level}   XP {s.xp}/{s.XpToNext}   ESPADA {s.SwordDamage}",
-                ""
-            };
-            foreach (var q in Quests.Visible(s))
-            {
-                string mark = q.Rewarded(s) ? "[X]" : "[ ]";
-                string prog = q.goal > 1 ? $" {Mathf.Min(q.progress(s), q.goal)}/{q.goal}" : "";
-                lines.Add($"{mark} {(q.main ? "* " : "")}{q.title}{prog}");
+                int most = Mathf.Max(3, 8 - less), jobs = Mathf.Max(1, 4 - Mathf.Max(0, less - 4)); bool brief = less > 6;
+                var lines = new List<string> { $"DIARIO      NIVEL {s.level}   XP {s.xp}/{s.XpToNext}   ESPADA {s.SwordDamage}" };
+                foreach (var q in open.Take(most)) lines.Add($"{(q.main ? "* " : "- ")}{q.title}{(q.goal > 1 ? $" {Mathf.Min(q.progress(s), q.goal)}/{q.goal}" : "")}");
+                if (open.Count > most) lines.Add($"Y {open.Count - most} MISIONES MÁS");
+                if (npcJobs.Count > 0) { lines.Add("ENCARGOS"); lines.AddRange(npcJobs.Take(jobs)); if (npcJobs.Count > jobs) lines.Add($"Y {npcJobs.Count - jobs} ENCARGOS MÁS"); }
+                lines.Add(brief ? $"SIGNOS DE ESTE MUNDO: {a.name} Y {b.name}" : $"SIGNOS: {a.name} ({a.text.ToUpperInvariant()}) Y {b.name} ({b.text.ToUpperInvariant()})");
+                lines.Add(next == null ? Quests.OnBoard(s).Count > 0 ? "SIN MISIONES. HAY " + Quests.OnBoard(s).Count + " EN EL TABLERO DE CUALQUIER PUEBLO." : "HAS COMPLETADO LA HISTORIA. EL MUNDO SIGUE ABIERTO." : less > 8 ? "SIGUES: " + next.title : next.title + ": " + next.description);
+                lines.Add($"ENEMIGOS {s.kills} · COFRES {s.chestsOpened} · REGIONES {s.flags.Count(f => f.StartsWith("region_"))} · LOGROS {Achievements.Count(s)}/{Achievements.All.Count}");
+                lines.Add("ENTER: LEER Y SEGUIR MISIONES"); t.text = string.Join("\n", lines.Select(UIRoot.Pretty)); if (t.preferredHeight <= 154f) break;
             }
-            var npcJobs = Dialogue.JournalLines().Concat(Bounties.JournalLines()).ToList();
-            if (npcJobs.Count > 0) { lines.Add(""); lines.Add("ENCARGOS"); lines.AddRange(npcJobs); }
-            var next = Quests.Visible(s).FirstOrDefault(q => q.main && !q.Rewarded(s));
-            lines.Add("");
-            lines.Add(next != null ? next.description : "HAS COMPLETADO LA HISTORIA. EL MUNDO SIGUE ABIERTO.");
-            lines.Add("");
-            lines.Add($"ENEMIGOS {s.kills}   COFRES {s.chestsOpened}   REGIONES {s.flags.Count(f => f.StartsWith("region_"))}/10   AMENAZA {s.Threat}   LOGROS {Achievements.Count(s)}/{Achievements.All.Count}");
-            I._journalText.text = UIRoot.Pretty(string.Join("\n", lines));
-            I._journalText.horizontalOverflow = HorizontalWrapMode.Wrap;
             Open(I._journal);
         }
 

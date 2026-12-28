@@ -79,6 +79,7 @@ namespace WoodsGame
         public Sprite hellDeadTree, hellRuin, hellSkullPost, hellRock, hellStairs, hellWaystone;
         public Sprite[] hellChest;
         public Sprite[] hellVolcano;
+        public GameObject summonerPrefab;      // the Summoner: Hell has an older one of his kind (HellDimension.SpawnFirst)
         public GameObject hellBossPrefab;      // the Devil (placeholder: the Demon Lord until the Hell sprites arrive)
 
         [Header("Building (B)")]
@@ -88,10 +89,12 @@ namespace WoodsGame
         public Sprite[] matIcons;             // ui_materials_16x16 (MatDef.icon)
         public Sprite[] gatherFrames;         // gather_anim_16x16: kind*2 = ready, kind*2+1 = picked
         public Sprite[] summonFx;             // purple summoning circle (Invocador / player summons)
-        public Sprite MatIcon(int i) => matIcons != null && i >= 0 && i < matIcons.Length ? matIcons[i] : null;
+        public Sprite MatIcon(int i) => HomeArt.Icon(CraftDB.IdOfIcon(i)) is Sprite v2 && v2 != null ? v2 : i >= 100 ? StatusArt.Mat(i) : matIcons != null && i >= 0 && i < matIcons.Length ? matIcons[i] : null;
 
-        public Sprite ItemIconLarge(int i) => itemIconsLarge != null && i >= 0 && i < itemIconsLarge.Length ? itemIconsLarge[i] : ItemIcon(i);
-        public Sprite ItemIcon(int i) => itemIcons != null && i >= 0 && i < itemIcons.Length ? itemIcons[i] : null;
+        static readonly string[] InfernalIcons = { "inf_espada", "inf_hacha", "inf_lanza", "inf_baston", "inf_daga", "inf_arco", "inf_armadura", "vac_arco", "vac_daga", "vac_hacha", "vac_lanza", "vac_baston", "vac_espada" };
+        static Sprite Infernal(int i) => i >= 500 && i < 500 + InfernalIcons.Length ? HomeArt.Icon(InfernalIcons[i - 500]) : null;
+        public Sprite ItemIconLarge(int i) => i >= 500 ? Infernal(i) : itemIconsLarge != null && i >= 0 && i < itemIconsLarge.Length ? itemIconsLarge[i] : ItemIcon(i);
+        public Sprite ItemIcon(int i) => i >= 500 ? Infernal(i) : itemIcons != null && i >= 0 && i < itemIcons.Length ? itemIcons[i] : null;
 
         public Sprite[] WeaponFxFrames(string name)
         {
@@ -102,10 +105,12 @@ namespace WoodsGame
 
         [Serializable] public class FrameSet { public Sprite[] frames; }
 
+        [System.NonSerialized] System.Collections.Generic.Dictionary<string, GameObject> _byName; [System.NonSerialized] GameObject[] _byNameOf;
         public GameObject EnemyPrefab(string type)
         {
-            if (enemyPrefabs != null) foreach (var p in enemyPrefabs) if (p != null && p.name == type) return p;
-            return null;
+            if (enemyPrefabs == null || type == null) return null;
+            if (_byName == null || _byNameOf != enemyPrefabs) { _byNameOf = enemyPrefabs; _byName = new System.Collections.Generic.Dictionary<string, GameObject>(); foreach (var p in enemyPrefabs) if (p != null) _byName.TryAdd(p.name, p); }
+            return _byName.TryGetValue(type, out var found) ? found : null;
         }
 
         public RuntimeAnimatorController ClassController(string id)
@@ -117,7 +122,7 @@ namespace WoodsGame
         public Sprite[] ClassIdle(string id)
         {
             int i = KnightClass.IndexOf(id);
-            return classIdle != null && i < classIdle.Length && classIdle[i] != null ? classIdle[i].frames : Array.Empty<Sprite>();
+            return classIdle != null && i < classIdle.Length && classIdle[i] != null ? HeroSkin.Of(id, classIdle[i].frames) : Array.Empty<Sprite>();
         }
 
         public Sprite Icon(int i) => rpgIcons != null && i < rpgIcons.Length ? rpgIcons[i] : null;

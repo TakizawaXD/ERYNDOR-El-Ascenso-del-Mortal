@@ -28,13 +28,12 @@ namespace WoodsGame
         void Start()
         {
             GameManager.Ensure();
-            Account.Init();                                             // restores the saved session and syncs the cloud saves
+            if (!BuildCheck.On) Account.Init();                                             // restores the saved session and syncs the cloud saves
             UIRoot.EnsureEventSystem();                                 // the mouse works on the title from the first frame
             UIRoot.HideAll();
             Sfx.Music(true);
-            var a = GameAssets.I;
             bool cont = GameManager.CanContinue;
-            _title = TitleScreen.Create(transform, a ? a.titleScreen : null,
+            _title = TitleScreen.Create(transform,
                 new Action[] { ContinueGame, Play, OpenCoop, ShowOptions, ShowCredits, AskQuit }, cont);
             _title.blocked = () => (MenuList.Overlay != null && MenuList.Overlay.activeInHierarchy);
 
@@ -62,8 +61,8 @@ namespace WoodsGame
         // ---------------------------------------------------------------- account (2026-12-04)
         Text BuildAccountBadge(RectTransform root)
         {
-            var rt = UIRoot.Rect(root, "AccountBadge", new Vector2(0, 1), new Vector2(0, 1), new Vector2(4, -4), new Vector2(150, 12));
-            rt.pivot = new Vector2(0, 1);
+            var rt = UIRoot.Rect(root, "AccountBadge", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-4, -4), new Vector2(150, 12));
+            rt.pivot = new Vector2(1, 1);                                 // top right: the logo has the other corner
             var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0.35f);
             var t = UIRoot.Label(rt, "", new Vector2(0, 0.5f), new Vector2(4, -1), TextAnchor.MiddleLeft, Soft);
             var b = rt.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = hit;
@@ -165,12 +164,12 @@ namespace WoodsGame
                     c.portrait.color = Color.clear;
                     continue;
                 }
-                var k = KnightClass.Get(s.classId);
+                var k = KnightClass.Get(s.Look);
                 string cls = k != null ? k.name : "Héroe";
                 c.name.text = UIRoot.Pretty(string.IsNullOrWhiteSpace(s.heroName) ? cls : s.heroName.Trim());
                 c.name.color = UIRoot.Cream;
                 c.info.text = UIRoot.Pretty($"{cls} · Nv {s.level} · Día {s.day} · {s.coins} monedas");
-                var frames = a ? a.ClassIdle(s.classId) : null;
+                var frames = a ? a.ClassIdle(s.Look) : null;
                 c.portrait.color = Color.white;
                 if (frames != null && frames.Length > 0) UIRoot.ShowCharacter(c.portrait, frames[0], new Vector2(0, -12));
                 else c.portrait.color = Color.clear;
@@ -312,7 +311,7 @@ namespace WoodsGame
         // ---------------------------------------------------------------- options: volumes, resolution, full screen
         GameObject BuildOptions(RectTransform root)
         {
-            var dim = Dialog(root, "Options", new Vector2(230, 146), "Opciones");
+            var dim = Dialog(root, "Options", new Vector2(230, 158), "Opciones");
             _resolutions = Screen.resolutions.GroupBy(r => (r.width, r.height)).Select(g => g.Last()).Where(r => r.width >= 640).ToArray();
             if (_resolutions.Length == 0) _resolutions = new[] { new Resolution { width = 1280, height = 720 } };
             _resIndex = Array.FindIndex(_resolutions, r => r.width == Screen.width && r.height == Screen.height);
@@ -334,6 +333,7 @@ namespace WoodsGame
                 $"Resolución  < {r.width}x{r.height} >",
                 $"Pantalla completa  < {(Screen.fullScreen ? "Sí" : "No")} >",
                 $"FPS máx  < {FramePacing.Label} >",
+                "Gráficos",
                 "Controles",
                 Account.SignedIn ? $"Cuenta: {Account.DisplayName}" : "Cuenta: iniciar sesión",
                 "Volver",
@@ -351,6 +351,7 @@ namespace WoodsGame
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
                     () => { Change(1); RefreshOptions(dim); }, () => { Change(1); RefreshOptions(dim); },
                     () => { Change(1); RefreshOptions(dim); },
+                    () => GraphicsPanel.Show((RectTransform)dim.parent, () => RefreshOptions(dim)),
                     () => Open(_controls),
                     () => { Close(dim.gameObject); _account.Open(); },
                     () => Close(dim.gameObject),

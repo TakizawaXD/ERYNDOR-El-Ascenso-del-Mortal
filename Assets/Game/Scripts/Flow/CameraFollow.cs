@@ -12,9 +12,11 @@ namespace WoodsGame
         public float smooth = 8f;
 
         static CameraFollow _i;
+        /// <summary>Looks a little aside of the hero (aboard a ship); Carry: what it stands on has moved.</summary>
+        public static Vector2 Extra; public static void Carry(Vector2 d) { if (_i) _i._pos += (Vector3)d; }
         static float _shakeUntil, _shakeAmp;
         Camera _cam;
-        Vector3 _pos;
+        Vector3 _pos; Vector2 _lean;
 
         void Awake()
         {
@@ -27,6 +29,8 @@ namespace WoodsGame
 
         public static void Shake(float seconds, float amplitude)
         {
+            amplitude *= GfxSettings.ShakeMul;                   // Opciones > Gráficos: off, soft or normal
+            if (amplitude <= 0f) return;
             _shakeUntil = Time.time + seconds;
             _shakeAmp = amplitude;
         }
@@ -36,7 +40,8 @@ namespace WoodsGame
             var p = PlayerController.Current;
             if (p != null)
             {
-                Vector3 target = (Vector2)p.transform.position + Vector2.up * 0.5f;
+                _lean = Vector2.Lerp(_lean, Interior.Current != null ? Vector2.zero : MouseAim.Lean, 1f - Mathf.Exp(-3.5f * Time.unscaledDeltaTime));     // with the mouse, a little towards the pointer
+                Vector3 target = (Vector2)p.transform.position + Vector2.up * 0.5f + _lean + Extra;
                 _pos = Vector3.Lerp(_pos, target, 1f - Mathf.Exp(-smooth * Time.unscaledDeltaTime));
             }
             var lv = LevelInfo.Current;

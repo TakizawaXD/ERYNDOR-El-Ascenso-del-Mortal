@@ -32,7 +32,7 @@ namespace WoodsGame
 
     public static class Coop
     {
-        public const int MaxPlayers = 5;
+        public const int MaxPlayers = 8;
         /// <summary>Set by the network adapter at start-up; null while the live connection is not installed.</summary>
         public static ICoopBackend Backend;
         public static bool InRoom;
@@ -41,16 +41,19 @@ namespace WoodsGame
         public static bool Online => InRoom || Account.WorldOpen;
     }
 
-    /// <summary>"Cooperativo" (redesign 2026-12-05): two tabs.
-    /// · Invitar a tu mundo: your friend code in a big box, open / close your world, copy the code.
-    /// · Unirse a un amigo: type a friend's code, enter their world; your last 3 friends with whether they are playing.
+    /// <summary>"Cooperativo" (redesign 2026-12-07): three tabs.
+    /// · Salas abiertas: the public worlds alive right now; pick one and you are in (up to 8 per world).
+    /// · Mi mundo: your friend code, public / only-with-code, open or close your world, copy the code.
+    /// · Unirse con código: type a friend's code; your last 3 friends with whether they are playing.
     /// ← → switch tabs, ↑ ↓ move, Enter acts, Esc goes back. Requires an account (MainMenu asks to sign in first).</summary>
     public class CoopPanel : MonoBehaviour
     {
         static readonly Color Soft = new Color32(0xa9, 0xa3, 0xb8, 0xff), Accent = new Color32(0xd9, 0xa8, 0xff, 0xff),
                               Gold = new Color32(0xff, 0xc8, 0x5a, 0xff), Good = new Color32(0x8b, 0xe0, 0x8f, 0xff), Bad = new Color32(0xff, 0x8a, 0x97, 0xff),
                               Ink = new Color32(0x04, 0x03, 0x1f, 0xff), Dim = new Color(0.66f, 0.64f, 0.72f, 0.45f);
-        const float W = 296, H = 174;
+        const float W = 296, H = 196;
+        const int RoomsShown = 7;
+        const float RoomsEvery = 12f;
 
         class Row { public RectTransform rt; public Text label; public Action act; public bool enabled = true, field; public Color idle = Soft; }
 
@@ -58,11 +61,15 @@ namespace WoodsGame
         public Action onPlay;
 
         RectTransform _box, _page;
-        Text _who, _status, _tabInvite, _tabJoin;
-        Image _lineInvite, _lineJoin;
+        Text _who, _status;
+        readonly Text[] _tabText = new Text[3];
+        readonly Image[] _tabLine = new Image[3];
         readonly List<Row> _rows = new List<Row>();
         int _index, _tab;
-        float _openedAt, _blink;
+        float _openedAt, _blink, _nextRooms;
+        Row _openRow, _visRow;
+        Text _roomsHead;
+        bool _loadingRooms;
         bool _working;
         string _code = "";
         Text _codeText, _worldText;
@@ -81,8 +88,8 @@ namespace WoodsGame
             p._who = UIRoot.Label(box, "", new Vector2(0.5f, 1), new Vector2(0, -18), TextAnchor.UpperCenter, Soft);
 
             // the two tabs, each with a line under it when selected (clickable too)
-            p._tabInvite = p.Tab(box, "Invitar a tu mundo", -W / 4, 0, out p._lineInvite);
-            p._tabJoin = p.Tab(box, "Unirse a un amigo", W / 4, 1, out p._lineJoin);
+            string[] names = { "Salas abiertas", "Mi mundo", "Unirse con código" };
+            for (int i = 0; i < 3; i++) p._tabText[i] = p.Tab(box, names[i], (i - 1) * W / 3, i, out p._tabLine[i]);
             var rule = UIRoot.Img(box, null, false); rule.color = new Color(1f, 1f, 1f, 0.08f);
             var rr = rule.rectTransform; rr.anchorMin = rr.anchorMax = new Vector2(0.5f, 1); rr.anchoredPosition = new Vector2(0, -42); rr.sizeDelta = new Vector2(W - 24, 1);
 
@@ -96,15 +103,15 @@ namespace WoodsGame
         }
 
         void OnDestroy() { Account.Changed -= OnAccountChanged; }
-        void OnAccountChanged() { if (gameObject.activeInHierarchy && _tab == 0) PaintWorld(); }
+        void OnAccountChanged() { if (gameObject.activeInHierarchy && _tab == 1) PaintWorld(); }
 
         Text Tab(RectTransform box, string text, float x, int tab, out Image line)
         {
-            var rt = UIRoot.Rect(box, "Tab" + tab, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -30), new Vector2(W / 2 - 16, 13));
+            var rt = UIRoot.Rect(box, "Tab" + tab, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -30), new Vector2(W / 3 - 8, 13));
             var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0);
             var t = UIRoot.Label(rt, text, new Vector2(0.5f, 0.5f), new Vector2(0, 0), TextAnchor.MiddleCenter, Soft);
             line = UIRoot.Img(rt, null, false);
-            var lr = line.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0); lr.anchoredPosition = new Vector2(0, -5); lr.sizeDelta = new Vector2(W / 2 - 30, 2);
+            var lr = line.rectTransform; lr.anchorMin = lr.anchorMax = new Vector2(0.5f, 0); lr.anchoredPosition = new Vector2(0, -5); lr.sizeDelta = new Vector2(W / 3 - 20, 2);
             var trig = rt.gameObject.AddComponent<EventTrigger>();
             var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
             click.callback.AddListener(_ => { if (!_working && _tab != tab) { Sfx.Play("select", 0.5f); ShowTab(tab); } });
@@ -121,8 +128,8 @@ namespace WoodsGame
             _openedAt = Time.unscaledTime;
             _who.text = $"Jugando como {Account.DisplayName} · hasta {Coop.MaxPlayers} aventureros por mundo";
             _code = "";
-            ShowTab(0);
-            Account.LoadFriendCode(c => { if (this && gameObject.activeInHierarchy && _tab == 0) PaintWorld(); });
+            ShowTab(Account.WorldOpen ? 1 : 0);
+            Account.LoadFriendCode(c => { if (this && gameObject.activeInHierarchy && _tab == 1) PaintWorld(); });
         }
 
         public void Close()
@@ -137,25 +144,100 @@ namespace WoodsGame
             _tab = tab;
             foreach (Transform c in _page) Destroy(c.gameObject);
             _rows.Clear();
-            _codeText = _worldText = null;
-            _tabInvite.color = tab == 0 ? Gold : Soft; _lineInvite.color = tab == 0 ? Gold : Color.clear;
-            _tabJoin.color = tab == 1 ? Gold : Soft; _lineJoin.color = tab == 1 ? Gold : Color.clear;
+            _codeText = _worldText = _roomsHead = null;
+            _openRow = _visRow = null;
+            for (int i = 0; i < 3; i++) { _tabText[i].color = tab == i ? Gold : Soft; _tabLine[i].color = tab == i ? Gold : Color.clear; }
             SetStatus("", Soft);
-            if (tab == 0) BuildInvite(); else BuildJoin();
+            if (tab == 0) BuildRooms(); else if (tab == 1) BuildInvite(); else BuildJoin();
             _index = FirstEnabled();
             Paint();
         }
 
-        // ---------------------------------------------------------------- tab 1: invitar a tu mundo
+        // ---------------------------------------------------------------- tab 1: salas abiertas
+        List<Account.PublicWorld> _rooms;
+
+        void BuildRooms()
+        {
+            _roomsHead = Line("", -50, Soft);
+            float y = -63;
+            if (_rooms != null)
+                for (int i = 0; i < _rooms.Count && i < RoomsShown; i++)
+                {
+                    var w = _rooms[i];
+                    bool full = w.players >= w.max_players;
+                    Button(RoomText(w), ref y, () => Join(w.code), TextAnchor.MiddleLeft);
+                    var row = _rows[_rows.Count - 1];
+                    row.enabled = !full;
+                    row.idle = w.players > 1 ? Good : UIRoot.Cream;
+                }
+            y = -151;
+            Button("Actualizar la lista", ref y, () => LoadRooms(true));
+            Button("Volver", ref y, Close);
+            PaintRooms();
+            if (_rooms == null || Time.unscaledTime >= _nextRooms) LoadRooms(false);
+        }
+
+        static string RoomText(Account.PublicWorld w)
+        {
+            string who = string.IsNullOrEmpty(w.hero) || w.hero == w.host_name ? Trim(w.host_name, 14) : Trim(w.host_name, 12) + " · " + Trim(w.hero, 10);
+            string full = w.players >= w.max_players ? "  lleno" : "";
+            return $"{who}   Nv {Mathf.Max(1, w.level)}   {Mathf.Max(1, w.players)}/{w.max_players}{full}";
+        }
+
+        void PaintRooms()
+        {
+            if (_roomsHead == null) return;
+            if (_loadingRooms && _rooms == null) { _roomsHead.text = "Buscando salas abiertas…"; _roomsHead.color = Soft; return; }
+            if (_rooms == null) { _roomsHead.text = "Salas públicas: entra en la que quieras."; _roomsHead.color = Soft; return; }
+            if (_rooms.Count == 0)
+            {
+                _roomsHead.text = "No hay salas abiertas ahora. ¡Abre la tuya en «Mi mundo»!";
+                _roomsHead.color = Gold;
+                return;
+            }
+            int more = _rooms.Count - RoomsShown;
+            _roomsHead.text = (_rooms.Count == 1 ? "1 sala abierta" : $"{_rooms.Count} salas abiertas") + (more > 0 ? $" · se muestran {RoomsShown}" : "") + " · elige una y entra";
+            _roomsHead.color = Good;
+        }
+
+        void LoadRooms(bool byHand)
+        {
+            if (_loadingRooms) return;
+            _loadingRooms = true;
+            _nextRooms = Time.unscaledTime + RoomsEvery;
+            if (byHand) SetStatus("Buscando salas abiertas…", Soft);
+            PaintRooms();
+            Account.ListPublicWorlds((list, err) =>
+            {
+                _loadingRooms = false;
+                if (!this || !gameObject.activeInHierarchy) return;
+                if (list == null) { if (_tab == 0) SetStatus(err, Bad); return; }
+                _rooms = list;
+                if (_tab != 0 || _working) return;
+                // rebuild the list keeping the cursor on the same row when possible
+                int keep = _index;
+                ShowTab(0);
+                _index = Mathf.Clamp(keep, 0, Mathf.Max(0, _rows.Count - 1));
+                if (!_rows[_index].enabled) _index = FirstEnabled();
+                Paint();
+                if (byHand) SetStatus(list.Count == 0 ? "Nadie tiene su mundo abierto al público ahora mismo." : "Lista al día.", list.Count == 0 ? Soft : Good);
+            });
+        }
+
+        // ---------------------------------------------------------------- tab 2: mi mundo
         void BuildInvite()
         {
             Line("Tu código de amigo", -50, Soft);
             var card = CodeBox(-62, 128, 22, Gold);
             _codeText = UIRoot.Label(card, "", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, Gold);
             _worldText = Line("", -90, Soft);
-            Line("Tus amigos lo escriben en «Unirse a un amigo».", -101, Dim);
-            float y = -116;
-            Button(Account.WorldOpen ? "Cerrar mi mundo" : "Abrir mi mundo y jugar", ref y, ToggleWorld);
+            float y = -106;
+            Button("", ref y, () => { Account.WorldPublic = !Account.WorldPublic; PaintWorld(); });
+            _visRow = _rows[_rows.Count - 1];
+            Line("", -118, Dim).name = "VisHelp";
+            y = -136;
+            Button("", ref y, ToggleWorld);
+            _openRow = _rows[_rows.Count - 1];
             Button("Copiar código", ref y, CopyCode);
             Button("Volver", ref y, Close);
             PaintWorld();
@@ -166,9 +248,15 @@ namespace WoodsGame
             if (_codeText == null) return;
             string c = Account.FriendCode;
             _codeText.text = string.IsNullOrEmpty(c) ? "· · · ·" : string.Join(" ", c.ToCharArray());   // spaced: easy to read aloud
-            _worldText.text = Account.WorldOpen ? $"Tu mundo está abierto · {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers} aventureros" : "Tu mundo está cerrado";
+            bool pub = Account.WorldPublic;
+            _worldText.text = Account.WorldOpen
+                ? $"Tu mundo está abierto {(pub ? "a todos" : "a tus amigos")} · {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers} aventureros"
+                : "Tu mundo está cerrado";
             _worldText.color = Account.WorldOpen ? Good : Soft;
-            if (_rows.Count > 0) _rows[0].label.text = Account.WorldOpen ? "Cerrar mi mundo" : "Abrir mi mundo y jugar";
+            if (_visRow != null) _visRow.label.text = pub ? "Sala: Pública" : "Sala: Solo con código";
+            var help = _page.Find("VisHelp");
+            if (help) help.GetComponent<Text>().text = pub ? $"Sale en «Salas abiertas»: cualquiera puede entrar (máx. {Coop.MaxPlayers})." : "Solo entra quien escriba tu código.";
+            if (_openRow != null) _openRow.label.text = Account.WorldOpen ? "Cerrar mi mundo" : "Abrir mi mundo y jugar";
             if (string.IsNullOrEmpty(c) && string.IsNullOrEmpty(_status.text) && !string.IsNullOrEmpty(Account.Status)) SetStatus(Account.Status, Bad);
         }
 
@@ -185,8 +273,8 @@ namespace WoodsGame
                 if (!ok) { SetStatus(err, Bad); return; }
                 if (!open) { SetStatus("Tu mundo está cerrado: nadie más puede entrar.", Soft); return; }
                 var b = Coop.Backend;
-                if (b != null && b.Ready) b.CreateRoom(Account.FriendCode, true, (k, m) => { });
-                SetStatus("¡Mundo abierto! Entrando en tu partida…", Good);
+                if (b != null && b.Ready) b.CreateRoom(Account.FriendCode, !Account.WorldPublic, (k, m) => { if (!k) { Account.SetWorldOpen(false); UIRoot.Toast(m.ToUpper(), 5f); } });
+                SetStatus(Account.WorldPublic ? "¡Sala pública abierta! Entrando en tu partida…" : "¡Mundo abierto! Entrando en tu partida…", Good);
                 if (onPlay != null) { Close(); onPlay(); }
             });
         }
@@ -198,7 +286,7 @@ namespace WoodsGame
             SetStatus($"Copiado: {Account.FriendCode}. Pégaselo a tus amigos.", Good);
         }
 
-        // ---------------------------------------------------------------- tab 2: unirse a un amigo
+        // ---------------------------------------------------------------- tab 3: unirse con código
         void BuildJoin()
         {
             Line("Código de tu amigo", -50, Soft);
@@ -217,7 +305,7 @@ namespace WoodsGame
                 Button(RecentText(k), ref y, () => Join(k.code), TextAnchor.MiddleLeft);
                 Refresh(k);
             }
-            y = Mathf.Min(y, -141);
+            y = Mathf.Min(y, -162);
             Button("Volver", ref y, Close);
             PaintField();
         }
@@ -233,7 +321,7 @@ namespace WoodsGame
             Account.FindWorld(r.code, (w, err) =>
             {
                 _recentState[r.code] = w;
-                if (!this || !gameObject.activeInHierarchy || _tab != 1) return;
+                if (!this || !gameObject.activeInHierarchy || _tab != 2) return;
                 foreach (var row in _rows) if (row.act != null && row.label.text.Contains(r.code)) { row.label.text = RecentText(r); row.idle = w != null && w.online ? Good : Soft; }
                 Paint();
             });
@@ -260,12 +348,12 @@ namespace WoodsGame
                 _working = false;
                 if (!this || !gameObject.activeInHierarchy) return;
                 if (w == null) { SetStatus(err, Bad); return; }
-                if (!w.online) { SetStatus($"{w.host_name} tiene su mundo cerrado. Pídele que lo abra.", Gold); return; }
+                if (!w.online) { SetStatus($"{w.host_name} tiene su mundo cerrado. Pídele que lo abra.", Gold); if (_tab == 0) LoadRooms(false); return; }
                 if (w.players >= w.max_players) { SetStatus($"El mundo de {w.host_name} está lleno ({w.players}/{w.max_players}).", Gold); return; }
                 var b = Coop.Backend;
                 if (b == null) { SetStatus($"Mundo de {w.host_name} encontrado ({w.players}/{w.max_players}). La conexión en vivo llega pronto.", Gold); return; }
                 _working = true; SetStatus($"Entrando en el mundo de {w.host_name}…", Soft);
-                b.JoinRoom(Account.Pretty(code), (ok, msg) => { _working = false; SetStatus(ok ? "¡Dentro! Cargando el mundo de tu amigo…" : msg, ok ? Good : Bad); });
+                b.JoinRoom(Account.Pretty(code), (ok, msg) => { _working = false; if (!this) return; SetStatus(ok ? "¡Dentro! Cargando el mundo de tu amigo…" : msg, ok ? Good : Bad); if (ok && onPlay != null) { Close(); onPlay(); } });
             });
         }
 
@@ -377,11 +465,14 @@ namespace WoodsGame
                     }
                 if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.Tab)) Move(1);
                 else if (Input.GetKeyDown(KeyCode.UpArrow)) Move(-1);
-                else if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)) { Sfx.Play("select", 0.5f); ShowTab(1 - _tab); }
+                else if (Input.GetKeyDown(KeyCode.LeftArrow)) { Sfx.Play("select", 0.5f); ShowTab((_tab + 2) % 3); }
+                else if (Input.GetKeyDown(KeyCode.RightArrow)) { Sfx.Play("select", 0.5f); ShowTab((_tab + 1) % 3); }
                 PaintField();
                 return;
             }
-            if (GameInput.Left || GameInput.Right) { Sfx.Play("select", 0.5f); ShowTab(1 - _tab); }
+            if (_tab == 0 && !_loadingRooms && Time.unscaledTime >= _nextRooms) LoadRooms(false);   // the list stays fresh by itself
+            if (GameInput.Left) { Sfx.Play("select", 0.5f); ShowTab((_tab + 2) % 3); }
+            else if (GameInput.Right) { Sfx.Play("select", 0.5f); ShowTab((_tab + 1) % 3); }
             else if (GameInput.Up) Move(-1);
             else if (GameInput.Down) Move(1);
             else if (GameInput.Confirm) Activate();

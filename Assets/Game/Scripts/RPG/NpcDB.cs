@@ -317,10 +317,10 @@ namespace WoodsGame
                 personality = "Noble, cansado, carga con la culpa de los caballeros que cayeron.",
                 bio = "Aurelio, capitán de la guardia del Rey. Lo que queda de ella. La mitad de mis hombres patrulla de noche... sin estar vivos.",
                 first = L("Caballero. Se agradece una espada más. Soy el capitán Aurelio. Bienvenido a la Ciudadela, o a lo que queda."),
-                again = L("El Rey no sale de la torre. Alguien debe mandar aquí abajo.", "¿Noticias del frente?", "Descansa en el cuartel si lo necesitas."),
+                again = L("Su Majestad ha bajado a la plaza. Mis mejores hombres no se separan de él.", "¿Noticias del frente?", "Descansa en el cuartel si lo necesitas."),
                 friend = L("Ojalá tuviera diez como tú. Con diez, recuperábamos el reino en un mes."),
                 night = L("De noche patrullan los caballeros caídos. Eran mis hombres. No dudes al golpearlos: ya no son ellos."),
-                barks = L("¡Firmes!", "Atentos a la muralla.", "Por el Rey."),
+                barks = L("¡Firmes!", "Atentos a la muralla.", "Por el Rey.", "¡Larga vida al Rey Aldric!"),
                 topics = new[] { ("¿Qué son los caballeros caídos?", "Guardias muertos que la niebla levantó. Aún bloquean como les enseñé y esquivan tus golpes. Rodéalos, y si los paras con el escudo en el momento justo, quedan abiertos."),
                                  ("¿Y el Invocador?", "Un hechicero en las ruinas del Bosque Corrupto. Mientras sus siervos estén en pie, nada le hiere. Mátalos primero. Y luego a él, rápido, antes de que los levante otra vez.") },
                 choice = new NpcChoice
@@ -448,13 +448,13 @@ namespace WoodsGame
             {
                 id = "ines", name = "Doña Inés", job = "Dama de la corte", sprite = "NpcInes", town = "City_Ciudadela",
                 personality = "Elegante, aburrida, sarcástica, adora las joyas y los rumores.",
-                bio = "Inés de Valdemora. Dama de la corte de un rey que ya no recibe a nadie. Así que paseo. Mucho.",
+                bio = "Inés de Valdemora. Dama de la corte del Rey Aldric. Ahora que Su Majestad pasea por la plaza, yo paseo detrás. Mucho.",
                 first = L("Vaya, vaya. Barro en las botas, sangre en la capa... qué rústico. Inés de Valdemora. Encantada, supongo."),
                 again = L("La corte está tan aburrida que hasta tú resultas interesante.", "¿Has visto el estado de esta plaza? Una vergüenza.", "Dicen que el pueblo tiene una herrera muy fuerte. Qué vulgaridad. Cuéntame más."),
                 friend = L("¡Querido! Por fin alguien con quien hablar. Siéntate, cuéntame tus horrores."),
                 night = L("No son horas, caballero. Ni para una dama ni para un héroe."),
                 barks = L("Qué aburrimiento...", "¡Uf!", "Hmm, interesante."),
-                topics = new[] { ("¿Qué pasa en la corte?", "Nada. El Rey se encierra en la torre desde que despertó el Señor Demonio. Los nobles fingimos que todo va bien. Se nos da de maravilla."),
+                topics = new[] { ("¿Qué pasa en la corte?", "Su Majestad pasó meses encerrado en la torre desde que despertó el Señor Demonio. Ahora baja a la plaza a ver a su pueblo, y los nobles fingimos que fue idea nuestra."),
                                  ("¿Tienes pretendiente?", "¿Quién te ha contado eso? ¿Lucía? Esa mujer sabría el color de la ropa interior del Rey. ...No, no tengo. Todavía.") },
                 choice = new NpcChoice
                 {
@@ -761,7 +761,7 @@ namespace WoodsGame
         static Dictionary<string, NpcDef> _byId;
         public static NpcDef Get(string id)
         {
-            if (_byId == null) _byId = All.ToDictionary(n => n.id);
+            if (_byId == null) _byId = All.Concat(SouthFolk.All).ToDictionary(n => n.id);
             return id != null && _byId.TryGetValue(id, out var d) ? d : null;
         }
     }

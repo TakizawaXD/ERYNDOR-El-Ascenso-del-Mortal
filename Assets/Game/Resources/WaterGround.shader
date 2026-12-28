@@ -31,6 +31,8 @@ Shader "Woods/WaterGround"
             sampler2D _WaterMask;
             float4 _WaterMaskSize;      // cells (w, h)
             float _WaterOn;
+            float4 _WaterMaskOrigin;    // world y of the lowest row of the mask (the south lies below zero)
+            float4 _SeaState;           // swell 0..1, wind x, foam 0..1, storm 0..1 (set by SeaLife)
 
             struct v2w
             {
@@ -63,7 +65,7 @@ Shader "Woods/WaterGround"
                 if (_WaterOn > 0.5 && c.a > 0.5)
                 {
                     float2 px = floor(i.world * 16.0);                              // the art pixel
-                    float m = tex2D(_WaterMask, (px + 0.5) / 16.0 / _WaterMaskSize.xy).a;
+                    float4 mk = tex2D(_WaterMask, ((px + 0.5) / 16.0 - _WaterMaskOrigin.xy) / _WaterMaskSize.xy); float m = mk.a, deep = mk.r;   // deep: 0 at the shore, 1 eight cells out; mk.g: open sea
                     float blue = rgb.b - max(rgb.r, rgb.g * 0.85);                  // painted water is blue; banks, docks, boats are not
                     if (m > 0.5 && blue > 0.02)
                     {
@@ -80,11 +82,21 @@ Shader "Woods/WaterGround"
                         float h = hash(floor(px / 5.0));
                         float ph = frac(_Time.y * 0.3 + h * 7.0);
                         if (h > 0.88 && ph < 0.1 && hash(px) > 0.65) rgb = lerp(rgb, float3(0.88, 0.96, 1.0), 0.75);
-                        // foam lapping the shore: the smooth mask drops below 1 near land
-                        if (m < 0.85)
+                        // the open sea: darker with depth, long swells that march to the coast, white caps with the wind
+                        if (mk.g > 0.5)
                         {
-                            float f = sin(m * 20.0 - t * 2.6 + hash(floor(px / 3.0)) * 1.2);
-                            if (f > 0.5) rgb = lerp(rgb, float3(0.82, 0.92, 0.96), 0.45);
+                            float sw = _SeaState.x, st = _SeaState.w; rgb = lerp(rgb * float3(1.06, 1.12, 1.08), rgb * float3(0.7, 0.78, 0.9), deep); rgb = lerp(rgb, rgb * float3(0.72, 0.8, 0.86), st * 0.6);
+                            float wob = sin(px.x * 0.031 + t * 0.35) * 9.0 + sin(px.x * 0.011 - t * 0.2) * 17.0 + sin(px.y * 0.043 - t * 0.3) * 11.0 + sin((px.x - px.y) * 0.09 + t * 0.5) * 4.0 + floor(hash(floor(px / float2(7.0, 3.0))) * 3.0); float big = frac((deep * 128.0 * (deep < 0.98 ? 1.0 : 0.0) + (deep < 0.98 ? 0.0 : px.y * 0.8 + px.x * 0.35) + wob + t * (7.0 + 9.0 * sw)) / (74.0 - 22.0 * sw));
+                            float len = hash(floor(float2(px.x / 23.0 + wob * 0.05, px.y / 90.0))); float thick = (0.02 + 0.045 * sw) * (deep < 0.98 ? 1.3 : 1.0);
+                            if (big < thick && len > 0.3 - 0.2 * sw) rgb = lerp(rgb, float3(0.86, 0.95, 1.0), 0.4 + 0.45 * sw); else if (big < thick * 2.6 && len > 0.3 - 0.2 * sw) rgb = lerp(rgb, rgb * 1.22 + 0.03, 0.7); else if (big > 1.0 - thick * 3.0) rgb *= 0.86;
+                            float cur = sin((px.x * 0.5 + px.y) * 0.045 + sin(px.x * 0.02 + t * 0.1) * 5.0 - t * 0.5); if (cur > 0.93) rgb = lerp(rgb, rgb * 1.16, 0.6);      // currents
+                            float cap = hash(floor(px / float2(5.0, 2.0)) + floor(t * 1.5)); if (cap > 0.997 - 0.02 * sw * sw) rgb = lerp(rgb, 1.0, 0.7);
+                        }
+                        // foam lapping the shore: the smooth mask drops below 1 near land; with swell it climbs further
+                        if (m < 0.85 || (mk.g > 0.5 && deep < 0.16 + 0.12 * _SeaState.x))
+                        {
+                            float edge = m < 0.85 ? m * 20.0 : 17.0 + deep * 40.0; float f = sin(edge - t * 2.6 + hash(floor(px / 3.0)) * 1.2);
+                            if (f > 0.5 - 0.35 * _SeaState.z) rgb = lerp(rgb, float3(0.86, 0.95, 0.98), 0.45 + 0.3 * _SeaState.z);
                         }
                     }
                 }

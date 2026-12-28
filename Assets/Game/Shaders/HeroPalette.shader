@@ -1,5 +1,5 @@
 // Hero customisation (2026-11-30): swaps exact palette colours of a sprite for others, pixel by pixel.
-// _Src / _Dst hold up to 48 colour pairs (set per renderer with a MaterialPropertyBlock, or on the preview's material);
+// _Src / _Dst hold up to 64 colour pairs (set per renderer with a MaterialPropertyBlock, or on the preview's material);
 // every other pixel (skin, hair, eyes, weapon, outline) is left exactly as drawn. Point-filtered, uncompressed sprites
 // keep their exact colours, so the match is exact. Otherwise behaves like Sprites/Default (vertex colour, alpha).
 Shader "WoodsGame/HeroPalette"
@@ -27,8 +27,8 @@ Shader "WoodsGame/HeroPalette"
 
             sampler2D _MainTex;
             fixed4 _Color;
-            float4 _Src[48];
-            float4 _Dst[48];
+            float4 _Src[64];
+            float4 _Dst[64];
             float _Count;
 
             struct appdata { float4 vertex : POSITION; float4 color : COLOR; float2 uv : TEXCOORD0; };
@@ -47,7 +47,7 @@ Shader "WoodsGame/HeroPalette"
             {
                 float4 c = tex2D(_MainTex, i.uv);   // full precision: in fixed, mobile GPUs lose the exact colour
                 int n = (int)_Count;
-                for (int k = 0; k < 48; k++)
+                for (int k = 0; k < 64; k++)
                 {
                     if (k >= n) break;
                     float3 d = c.rgb - _Src[k].rgb;

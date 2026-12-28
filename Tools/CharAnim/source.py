@@ -4,8 +4,11 @@ from collections import Counter, defaultdict
 import numpy as np
 from engine import *
 
-P1 = os.path.join(ROOT, 'SourceArt', 'Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc', 'Characters(100x100 split)')
-P2 = os.path.join(ROOT, 'SourceArt', 'Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A', 'Characters(100x100 split)')
+SRC_ART = os.path.join(ROOT, 'SourceArt')
+if not os.path.isdir(SRC_ART):
+    SRC_ART = os.environ.get('ERYNDOR_SRC', SRC_ART)      # a working copy without the bought packs reads them from the real project
+P1 = os.path.join(SRC_ART, 'Tiny RPG Character Asset Pack 01 v2.0 -Free Soldier&Orc', 'Characters(100x100 split)')
+P2 = os.path.join(SRC_ART, 'Tiny RPG Character Asset Pack 02 -Free Demon_A&Blood Monster_A', 'Characters(100x100 split)')
 
 CHARS = {
     'Soldier': (os.path.join(P1, 'Soldier', 'Soldier'), 'Soldier'),

@@ -10,7 +10,7 @@ namespace WoodsGame
     /// an element (fire / frost / holy / venom), wider, longer, quicker, stronger, or leeching life.
     /// Damage comes from the hero's own attack (sword, arrows or magic) times the move's multiplier and rank.
     /// Buffs and shields are read by PlayerController (DamageMul, ArmorBonus, CritBonus, Absorb, FrenzyLeech).</summary>
-    public class PlayerAbilities : MonoBehaviour
+    public partial class PlayerAbilities : MonoBehaviour
     {
         public static PlayerAbilities Current { get; private set; }
 
@@ -25,9 +25,9 @@ namespace WoodsGame
         int _shieldHits;
         LightGlow _glow;
 
-        public static float DamageMul => Active("dmg") ? 1f + Current._buffAmount : Active("frenzy") ? 1f + Current._buffAmount : Active("guard") ? 1.15f : 1f;
-        public static int ArmorBonus => Active("guard") ? Mathf.RoundToInt(Current._buffAmount) : 0;
-        public static float CritBonus => Active("focus") ? Current._buffAmount : 0f;
+        public static float DamageMul => (Active("dmg") ? 1f + Current._buffAmount : Active("frenzy") ? 1f + Current._buffAmount : Active("guard") ? 1.15f : 1f) * BoonDamage * (1f + ProcFury) * StatusFx.DamageMul * ClassPassives.DamageMul;
+        public static int ArmorBonus => (Active("guard") ? Mathf.RoundToInt(Current._buffAmount) : 0) + BoonArmor + ProcArmor - StatusFx.ArmorLoss;
+        public static float CritBonus => (Active("focus") ? Current._buffAmount : 0f) + BoonCrit;
         public static bool FrenzyLeech => Active("frenzy");
         static bool Active(string b) => Current != null && Current._buff == b && Time.time < Current._buffUntil;
 
@@ -39,7 +39,7 @@ namespace WoodsGame
             c._shieldHits--;
             WeaponFx.Spark(c._p.Body, new Color(1f, 0.9f, 0.5f));
             UIRoot.Popup(c._p.Body + Vector2.up * 0.7f, c._shieldHits > 0 ? "ESCUDO " + c._shieldHits : "ESCUDO ROTO", UIRoot.Gold);
-            Sfx.Play("parry", 0.7f);
+            Sfx.Play("parry", 0.7f); c.Answer();
             return true;
         }
 
@@ -50,6 +50,7 @@ namespace WoodsGame
         void Update()
         {
             if (_glow != null && Time.time > Mathf.Max(_buffUntil, _shieldUntil)) { Destroy(_glow.gameObject); _glow = null; }
+            ProcTick(); SpellTick();
         }
 
         // ================================================================ API
@@ -175,6 +176,9 @@ namespace WoodsGame
 
         Color Col(Element e) => e == Element.None ? new Color(0.75f, 0.85f, 1f, 0.95f) : WeaponFx.ElementColor(e);
 
+        /// <summary>The burst of an ability; those of the archer never set the woods on fire.</summary>
+        static void Burst(Vector2 at, Element e, float scale) => WeaponFx.ElementBurst(at, e, scale, !GameManager.State.Class.UsesBow);
+
         /// <summary>Hits every enemy (and breakable) in a circle once. Returns how many enemies it hit.</summary>
         int HitArea(SkillDef d, Vector2 c, float r, int dmg, Element el, float knock, HashSet<Health> done = null, bool execute = false)
         {
@@ -194,14 +198,14 @@ namespace WoodsGame
                     if (crit) a *= 2;
                     h.Damage(new DamageInfo { amount = a, direction = ((Vector2)h.transform.position - c).normalized, knockback = knock, source = Team.Player,
                                               heavy = true, crit = crit, element = el, attacker = transform });
-                    if (el != Element.None) WeaponFx.ElementBurst((Vector2)h.transform.position + Vector2.up * 0.5f, el, 0.8f);
+                    if (el != Element.None) Burst((Vector2)h.transform.position + Vector2.up * 0.5f, el, 0.8f);
                     else Fx.Spawn(FxKind.Hit, (Vector2)h.transform.position + Vector2.up * 0.5f, 120);
                     if (leech && healed < 3) { _p.health.Heal(1); healed++; }
                     n++;
                     continue;
                 }
                 var b = col.GetComponentInParent<Breakable>();
-                if (b != null) b.Break();
+                if (b != null && !(b.Plant && S.Class.UsesBow)) b.Break();
             }
             if (healed > 0) Fx.Spawn(FxKind.Heal, _p.Body);
             return n;
@@ -267,7 +271,7 @@ namespace WoodsGame
             var done = new HashSet<Health>();
             for (int k = 0; k < dashes; k++)
             {
-                Vector2 dir = _p.facing;
+                Vector2 dir = _p.AimDir;
                 if (k > 0)          // the next dashes look for the nearest enemy
                 {
                     EnemyController best = null; float bd = 6f;
@@ -292,7 +296,7 @@ namespace WoodsGame
                     yield return null;
                 }
                 WeaponFx.Swing("sword", (Vector2)transform.position + dir * 0.5f + Vector2.up * 0.4f, dir, 1.1f, S.Weapon, el);
-                if (el != Element.None) WeaponFx.ElementBurst((Vector2)transform.position + Vector2.up * 0.4f, el, 1.2f);
+                if (el != Element.None) Burst((Vector2)transform.position + Vector2.up * 0.4f, el, 1.2f);
                 yield return new WaitForSeconds(0.08f);
             }
         }
@@ -321,11 +325,11 @@ namespace WoodsGame
             _p.AbilityLock(0.6f, "SpecialAttack");
             yield return new WaitForSeconds(0.25f);
             float r = d.ability.radius * Wide(d);
-            Vector2 c = (Vector2)transform.position + _p.facing * 0.4f;
+            Vector2 c = (Vector2)transform.position + _p.AimDir * 0.4f;
             HitArea(d, c, r, Power(d), el, 12f);
             WeaponFx.Play("shockwave", c, Col(el), Mathf.Clamp(r * 1.2f, 1f, 3.2f), 16f, 5);
             WeaponFx.Play("impact", c + Vector2.up * 0.3f, Col(el), 1.6f, 16f, 121);
-            if (el != Element.None) WeaponFx.ElementBurst(c, el, 1.5f);
+            if (el != Element.None) Burst(c, el, 1.5f);
             Fx.Spawn(FxKind.Dust, c, 6);
             CameraFollow.Shake(0.3f, 0.14f);
             Sfx.Play("quake"); Sfx.Play("wave", 0.6f);
@@ -335,7 +339,7 @@ namespace WoodsGame
         {
             _p.AbilityLock(0.75f, "Roll");
             StartCoroutine(Invulnerable(0.45f));
-            Vector2 from = transform.position, to = FreePoint(from, _p.facing, d.ability.dist * Wide(d));
+            Vector2 from = transform.position, to = FreePoint(from, _p.DashDir, d.ability.dist * Wide(d));
             var spr = _p.BodyRenderer ? _p.BodyRenderer.transform : null;
             Vector3 baseLocal = spr ? spr.localPosition : Vector3.zero;
             float t = 0, dur = 0.35f;
@@ -352,7 +356,7 @@ namespace WoodsGame
             float r = d.ability.radius * Wide(d);
             HitArea(d, to, r, Power(d), el, 11f);
             WeaponFx.Play("shockwave", to, Col(el), Mathf.Clamp(r * 1.2f, 1f, 3f), 16f, 5);
-            if (el != Element.None) WeaponFx.ElementBurst(to, el, 1.4f);
+            if (el != Element.None) Burst(to, el, 1.4f);
             Fx.Spawn(FxKind.Dust, to, 6);
             CameraFollow.Shake(0.3f, 0.14f);
             Sfx.Play("quake");
@@ -376,8 +380,8 @@ namespace WoodsGame
             _p.AbilityLock(0.35f, a.proj == "arrow" ? "SpecialAttack" : "CastSpell");
             for (int i = 0; i < n; i++)
             {
-                Vector2 dir = ring ? (Vector2)(Quaternion.Euler(0, 0, i * 360f / n) * _p.facing)
-                                   : (Vector2)(Quaternion.Euler(0, 0, n == 1 ? 0 : -a.spread / 2 + a.spread * i / (n - 1)) * _p.facing);
+                Vector2 dir = ring ? (Vector2)(Quaternion.Euler(0, 0, i * 360f / n) * _p.AimDir)
+                                   : (Vector2)(Quaternion.Euler(0, 0, n == 1 ? 0 : -a.spread / 2 + a.spread * i / (n - 1)) * _p.AimDir);
                 float speed = a.proj == "arrow" || a.proj == "dagger" ? 13f : 9f;
                 var p = Projectile.Fire(prefab, _p.Body + dir * 0.5f, dir, speed, dmg, Team.Player, transform);
                 if (p == null) continue;
@@ -390,7 +394,7 @@ namespace WoodsGame
                 if (a.explode) { var x = p.gameObject.AddComponent<AbilityBlast>(); x.radius = a.radius * Wide(d); x.damage = dmg; x.element = el; x.owner = this; x.def = d; }
             }
             Sfx.Play(a.proj == "arrow" || a.proj == "dagger" ? "bow_release" : el == Element.Fire ? "fireball" : "magic_burst", 0.8f);
-            WeaponFx.Play("magic", _p.Body + _p.facing * 0.4f, Col(el), ring ? 1.8f : 1f, 22f, 121);
+            WeaponFx.Play("magic", _p.Body + _p.AimDir * 0.4f, Col(el), ring ? 1.8f : 1f, 22f, 121);
         }
 
         /// <summary>Used by AbilityBlast when an exploding shot lands.</summary>
@@ -407,7 +411,7 @@ namespace WoodsGame
         {
             var a = d.ability;
             _p.AbilityLock(0.4f, "CastSpell");
-            Vector2 at = a.dist > 0 ? FreePoint(transform.position, _p.facing, a.dist) : (Vector2)transform.position;
+            Vector2 at = a.dist > 0 ? FreePoint(transform.position, _p.AimDir, _p.AimReach(a.dist)) : (Vector2)transform.position;
             float r = a.radius * Wide(d);
             var mark = WeaponFx.Play("runes", at, Col(el), r * 1.1f, 10f, 6);
             Sfx.Play("summon", 0.6f);
@@ -416,7 +420,7 @@ namespace WoodsGame
             HitArea(d, at, r, Power(d), el, 10f);
             Fx.Spawn(el == Element.Fire || el == Element.None ? FxKind.Explosion : WeaponFx.ImpactOf(el), at, 120);
             WeaponFx.Play("shockwave", at, Col(el), Mathf.Clamp(r * 1.2f, 1f, 3.2f), 16f, 5);
-            if (el != Element.None) WeaponFx.ElementBurst(at, el, 1.6f);
+            if (el != Element.None) Burst(at, el, 1.6f);
             CameraFollow.Shake(0.3f, 0.15f);
             Sfx.Play(el == Element.Fire ? "fireball" : "quake");
         }
@@ -434,7 +438,7 @@ namespace WoodsGame
             for (int i = 0; i < n; i++)
             {
                 Vector2 at = targets.Count > 0 ? targets[i % targets.Count] + Random.insideUnitCircle * 0.6f
-                                               : (Vector2)transform.position + _p.facing * 3f + Random.insideUnitCircle * 2.5f;
+                                               : (Vector2)transform.position + _p.AimDir * 3f + Random.insideUnitCircle * 2.5f;
                 StartCoroutine(Strike(d, at, r, dmg, el));
                 yield return new WaitForSeconds(0.11f);
             }
@@ -521,7 +525,7 @@ namespace WoodsGame
         {
             var a = d.ability;
             Vector2 from = transform.position;
-            Vector2 dir = a.dist < 0 ? -_p.facing : _p.facing;
+            Vector2 dir = a.dist < 0 ? -_p.facing : _p.DashDir;
             Vector2 to = FreePoint(from, dir, Mathf.Abs(a.dist) * Wide(d));
             _p.AbilityLock(0.25f, "Dodge");
             StartCoroutine(Invulnerable(0.4f));
@@ -542,9 +546,9 @@ namespace WoodsGame
             if (a.arrive > 0)                                                                        // Paso de sombra: strike on arrival
             {
                 yield return new WaitForSeconds(0.08f);
-                Vector2 c = to + _p.facing * 0.6f + Vector2.up * 0.4f;
+                Vector2 c = to + _p.AimDir * 0.6f + Vector2.up * 0.4f;
                 HitArea(d, c, 1.2f * Wide(d), Power(d, a.arrive), el, 6f);
-                WeaponFx.Swing(S.Weapon.Style.fx ?? "sword", c, _p.facing, 1.2f, S.Weapon, el);
+                WeaponFx.Swing(S.Weapon.Style.fx ?? "sword", c, _p.AimDir, 1.2f, S.Weapon, el);
                 Sfx.Play("heavy_swing");
             }
         }
@@ -555,12 +559,12 @@ namespace WoodsGame
             _p.AbilityLock(0.55f, "SpecialAttack");
             yield return new WaitForSeconds(0.2f);
             float reach = 0.9f + a.dist;
-            Vector2 c = _p.Body + _p.facing * reach * 0.7f;
+            Vector2 c = _p.Body + _p.AimDir * reach * 0.7f;
             float r = a.radius * Wide(d);
             HitArea(d, c, r, Power(d), el, 10f, null, true);
-            WeaponFx.Swing("greatsword", c, _p.facing, r * 1.3f, S.Weapon, el);
+            WeaponFx.Swing("greatsword", c, _p.AimDir, r * 1.3f, S.Weapon, el);
             WeaponFx.Play("legend", c, Col(el), 1.6f, 22f, 122);
-            if (el != Element.None) WeaponFx.ElementBurst(c, el, 1.3f);
+            if (el != Element.None) Burst(c, el, 1.3f);
             CameraFollow.Shake(0.25f, 0.12f);
             Sfx.Play("heavy_swing"); Sfx.Play("quake", 0.5f);
         }

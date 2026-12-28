@@ -99,6 +99,7 @@ namespace WoodsArt.EditorTools
             ti.npotScale = TextureImporterNPOTScale.None;
             if (file == "world_map") ti.isReadable = true;
             if (file == "light_radial") ti.filterMode = FilterMode.Bilinear;   // a soft glow: pixel steps drew hard rings            // the map UI paints fog over it
+            if (path.StartsWith(CharacterRoot)) ti.maxTextureSize = 4096;   // the sheets of the great bosses are wider than 2048: shrunk they look blurred
             if (path.Contains("/UI/Title/"))
             {
                 // the title screen illustration is shown scaled to the window: smooth filtering, full size kept

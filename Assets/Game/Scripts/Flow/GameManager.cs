@@ -17,7 +17,7 @@ namespace WoodsGame
         public static PlayerState State = new PlayerState();
         public static int LevelIndex { get; private set; }
         public static bool Paused { get; private set; }
-        public static bool InputBlocked => UIRoot.DialogOpen || WorldUI.PanelOpen || Paused || _transitioning || _ended;   // Paused: online the world keeps running under the menu
+        public static bool InputBlocked => UIRoot.DialogOpen || WorldUI.PanelOpen || Paused || _transitioning || _ended || PitTrap.HeroFalling || SeaRide.On;   // Paused: online the world keeps running under the menu
         public static bool Ended => _ended;
         /// <summary>A fade (scene load, door, sleep) is running; player input is blocked meanwhile.</summary>
         public static bool Transitioning => _transitioning;
@@ -62,10 +62,13 @@ namespace WoodsGame
         {
             var p = PlayerController.Current;
             if (_ended || p == null || p.health.IsDead || LevelInfo.Current == null || State == null) return false;
-            if (HellDimension.Contains(p.transform.position)) return false;   // Hell is built at runtime: never continue inside it
+            if (SeaRide.On || SeaVoyage.On) return false;                      // at sea: it saves on arrival
             State.hp = p.health.hp;
             Vector2 at = p.transform.position;
-            State.autoX = at.x; State.autoY = at.y;
+            // Hell is built at runtime: its saves keep the place of the Earth and come back to the last stone (2026-12-25)
+            if (VoidDimension.Contains(at)) State.Set(VoidDimension.InsideFlag); else State.flags.Remove(VoidDimension.InsideFlag);
+            if (HellDimension.Contains(at)) State.Set(HellDimension.InsideFlag); else State.flags.Remove(HellDimension.InsideFlag);
+            if (!Beyond.Contains(at)) { State.autoX = at.x; State.autoY = at.y; }
             if (string.IsNullOrEmpty(State.saveMap)) State.saveMap = CurrentMap;
             State.Set("world_v3");
             SaveSystem.Save(State, flush || SaveSystem.SinceFlush > 300f);
@@ -85,7 +88,7 @@ namespace WoodsGame
             }
             if (Coop.Online && Time.timeScale == 0f && (Paused || WorldUI.PanelOpen)) Time.timeScale = 1f;   // the world was opened while paused
             bool inLevel = LevelInfo.Current != null;
-            if (!inLevel || _ended || _transitioning || UIRoot.DialogOpen) return;
+            if (!inLevel || _ended || _transitioning || UIRoot.DialogOpen || GraphicsPanel.IsOpen) return;
             if (WorldUI.PanelOpen)
             {
                 if (GameInput.Pause) WorldUI.CloseAll();
@@ -94,6 +97,7 @@ namespace WoodsGame
                 else if (GameInput.Character) WorldUI.ToggleCharacter();
                 else if (GameInput.Inventory) WorldUI.ToggleInventory();
                 else if (GameInput.Skills) WorldUI.ToggleSkills();
+                else if (GameInput.Album && WorldUI.AlbumOpen || GameInput.News && WorldUI.NewsOpen) WorldUI.CloseAll();
                 return;
             }
             if (UIRoot.AccountOpen || UIRoot.DonateOpen) return;                                   // the account panel handles its own Esc
@@ -103,6 +107,9 @@ namespace WoodsGame
             else if (!Paused && GameInput.Character) WorldUI.ToggleCharacter();
             else if (!Paused && GameInput.Inventory) WorldUI.ToggleInventory();
             else if (!Paused && GameInput.Skills) WorldUI.ToggleSkills();
+            else if (!Paused && GameInput.Loadout) WorldUI.OpenLoadout();
+            else if (!Paused && GameInput.Album) WorldUI.OpenAlbum();
+            else if (!Paused && GameInput.News) WorldUI.OpenNews();
         }
 
         public static void Ensure() { var _ = I; }
@@ -121,9 +128,19 @@ namespace WoodsGame
 
         public static void NewGame(string classId, string heroName)
         {
-            State = PlayerState.NewCharacter(classId, heroName);
+            State = PlayerState.NewCharacter(classId, heroName); ClassSelect.Dress(State);
             State.Set("world_v3"); _resumeAt = null;
             LoadMap(MapDB.StartMap, null);              // the adventure starts in the village
+        }
+
+        /// <summary>The story again, with the same hero and the same base, in a harder world (Ascension). The finished game is
+        /// kept apart (SaveSystem.KeepBefore).</summary>
+        public static void NewGamePlus()
+        {
+            if (!Ascension.Ready) return;
+            SaveSystem.KeepBefore(State);
+            State = Ascension.Next(State); State.Set("world_v3"); _resumeAt = null; _ended = false;
+            UIRoot.HideVictory(); SaveSystem.Save(State); LoadMap(MapDB.StartMap, null);
         }
 
         public static bool CanContinue => SaveSystem.HasAny;
@@ -135,7 +152,7 @@ namespace WoodsGame
             State.hp = State.maxHP; State.Mana = State.MaxMana;
             bool v3 = State.Has("world_v3");
             string map = ResumeMap(State);              // the map of the last rest point
-            _resumeAt = v3 && State.autoX >= 0 ? new Vector2(State.autoX, State.autoY) : (Vector2?)null;   // ...or where you autosaved
+            _resumeAt = v3 && State.HasAuto ? new Vector2(State.autoX, State.autoY) : (Vector2?)null;   // ...or where you autosaved
             LoadMap(map, null);
         }
 
@@ -150,8 +167,13 @@ namespace WoodsGame
             _transitioning = true;
             SetPaused(false);
             yield return UIRoot.Fade(1f, 0.35f);
-            SceneManager.LoadScene(scene);
-            yield return null;
+            // in the background behind the loading screen: the world is huge and a plain LoadScene froze the window
+            // long enough for Windows to call the game "No responde" (2026-12-07)
+            var place = MapDB.Place(scene);
+            yield return LoadingScreen.Load(scene, place != null && !string.IsNullOrEmpty(place.title) ? place.title : "EL MUNDO DE ERYNDOR");
+            if (scene == WorldScene && VoidDimension.ResumesHere(State)) { yield return null; yield return null; VoidDimension.Resume(); yield return null; }
+            else if (scene == WorldScene && HellDimension.ResumesHere(State)) { yield return null; yield return null; HellDimension.Resume(); yield return null; }
+            yield return LoadingScreen.Hide(0.3f);
             yield return UIRoot.Fade(0f, 0.35f);
             _transitioning = false;
         }
@@ -180,8 +202,8 @@ namespace WoodsGame
             _transitioning = true;
             yield return UIRoot.Fade(1f, 0.3f);
             UIRoot.HideAll(); WorldUI.CloseAll();
-            SceneManager.LoadScene(MenuScene);
-            yield return null;
+            yield return LoadingScreen.Load(MenuScene, "ERYNDOR");
+            yield return LoadingScreen.Hide(0.25f);
             yield return UIRoot.Fade(0f, 0.3f);
             _transitioning = false;
         }
@@ -191,10 +213,11 @@ namespace WoodsGame
             if (_ended) return;
             _ended = true;
             WorldUI.CloseAll();                   // a camp / shop / conversation never stays open over the death screen
-            // the coins and the bag stay with your soul where you fell; saved now, so quitting doesn't bring them back
+            // the coins stay with your soul where you fell (the bag stays with you, 2026-12-07); saved now, so quitting doesn't bring them back
             var p = PlayerController.Current;
             HeroSoul.Leave(State, SceneManager.GetActiveScene().name, PlayerController.SafeSpot != Vector2.zero ? PlayerController.SafeSpot : p ? (Vector2)p.transform.position : Vector2.zero);
             State.hp = State.maxHP; State.Mana = State.MaxMana;
+            State.RefillFlasks();                 // you wake up at the fire with your flasks full
             SaveSystem.Save(State);
             State.hp = 0;
             Sfx.Music(false);
@@ -239,7 +262,7 @@ namespace WoodsGame
                 rb.position = to; rb.linearVelocity = Vector2.zero; p.transform.position = to;
                 p.Face(face);
             }
-            Interior.Current = null;
+            Interior.Current = null; RealmCity.Arrived(to);
             CameraFollow.SnapTo(to + Vector2.up * 0.5f);
             yield return null;
             yield return UIRoot.Fade(0f, 0.35f);
@@ -322,8 +345,9 @@ namespace WoodsGame
 
         public static void EnemyKilled(EnemyController e)
         {
-            _enemies.Remove(e);
+            _enemies.Remove(e); LiveCoop.EnemyDied(e);
             Progression.OnEnemyKilled(e);
+            if (e.isBoss) KeyItems.NameBoss(!string.IsNullOrEmpty(e.bossFlag) ? e.bossFlag : null, e.displayName);
             if (e.isBoss) I.StartCoroutine(I.BossDown(e.bossFlag, e.transform.position));
         }
 
@@ -333,7 +357,7 @@ namespace WoodsGame
             UIRoot.HideBoss();
             foreach (var sb in FindObjectsByType<SummonerBoss>(FindObjectsSortMode.None)) sb.Crumble();
             yield return new WaitForSeconds(2.5f);
-            if (flag == Souls.DevilFlag) { Victory(); yield break; }          // the Devil, in Hell: the end of the story
+            if (flag == Souls.DevilFlag) { if (string.IsNullOrEmpty(State.ending)) Endings.Offer(Victory); else Victory(); yield break; }          // the Devil, in Hell: the end of the story
             if (Souls.OnBossDown(flag)) yield return new WaitForSeconds(3.4f);  // every boss of the Earth leaves its soul
             if (flag == "boss_F") { UIRoot.TitleCard("EL CORAZÓN HELADO SE APAGA", "LOS PICOS NEVADOS VUELVEN A RESPIRAR"); yield break; }
             if (flag == "boss_I")
@@ -348,6 +372,14 @@ namespace WoodsGame
                 UIRoot.ShowDialog("«NO MUERO... ME QUEDO EN TI.»  AHORA PUEDES ALZAR A LOS ENEMIGOS QUE DERROTES: PULSA V JUNTO A UN CUERPO RECIENTE (MÁXIMO 4) Y V DE NUEVO PARA DARLES ÓRDENES. SI UNA INVOCACIÓN MUERE, LA PIERDES PARA SIEMPRE.");
                 SaveSystem.Save(State);
                 yield break;
+            }
+            if (flag.StartsWith(VoidDimension.BossPrefix)) { yield return VoidLords.Fall(flag[flag.Length - 1], where); yield break; }      // a lord of the Void
+            if (flag.StartsWith("boss_H_") || flag == "boss_HQ")                 // a giant of the open Hell, or the first summoner
+            {
+                char r = flag[flag.Length - 1]; string[] say = r == 'K' ? new[] { "IGNARATH HA CAÍDO", "EL VOLCÁN SE CALMA" } : r == 'E' ? new[] { "EL TITÁN SE ENFRÍA", "LOS RÍOS DE FUEGO BAJAN" } : r == 'M' ? new[] { "EL GENERAL DESCANSA", "EL CUERNO DEJA DE SONAR" } : new[] { "EL PRIMER PACTO SE ROMPE", "NADIE MÁS VOLVERÁ A FIRMAR" };
+                UIRoot.TitleCard(say[0], say[1]); Chest.SpawnTreasure(where); Pickup.GrantOrDrop("alma_perdida", r == 'Q' ? 15 : 8, where); Pickup.GrantOrDrop(r == 'K' ? "escama_dragon" : "corazon_magma", r == 'K' ? 4 : 1, where);
+                if (r != 'Q' && HellDimension.GiantsDown == 3) { yield return new WaitForSeconds(3.4f); UIRoot.TitleCard("LOS TRES SELLOS SE HAN ROTO", "ALGO DESPIERTA BAJO EL CAMPO DE LA ÚLTIMA GUERRA"); Sfx.Play("bell"); }
+                Quests.Refresh(); AutoSave(); yield break;
             }
             if (flag.StartsWith("boss_H"))                                       // the master of a dungeon of Hell
             {

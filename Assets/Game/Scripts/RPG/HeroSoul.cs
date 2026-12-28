@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace WoodsGame
 {
-    /// <summary>Your soul (2026-12-05). When you fall, everything you carried - the coins and the whole bag - stays with
-    /// your soul where you fell; you wake up at the last camp with empty pockets. Go back and beat your soul to get it
+    /// <summary>Your soul (2026-12-05). When you fall, the coins you carried stay with your soul where you fell (since
+    /// 2026-12-07 only the coins: the bag stays with you); you wake up at the last camp with empty pockets. Go back and beat your soul to get it
     /// all back: it is you, with your class, your life and your damage, but quicker, bolder and smarter (it blocks,
     /// sidesteps and counters; an archer's soul keeps its distance and shoots, a mage's teleports and casts).
     /// Fall again before beating it and that soul, with what it kept, is gone for good: a new one takes its place.
@@ -26,9 +26,8 @@ namespace WoodsGame
             LostPrevious = false;
             if (s == null) return;
             int coins = s.classId == "merc" ? 0 : s.coins;               // CODICIA: the Mercenario never loses a coin
-            var bag = new List<ItemStack>();
-            foreach (var b in s.bag) if (b != null && b.n > 0) bag.Add(new ItemStack(b.id, b.n));
-            if (coins <= 0 && bag.Count == 0) return;                     // nothing to keep: an older soul stays where it is
+            var bag = new List<ItemStack>();                              // only the coins (2026-12-07): your bag stays with you
+            if (coins <= 0) return;                                       // nothing to keep: an older soul stays where it is
             LostPrevious = s.soul != null && s.soul.Exists;
             s.soul = new LostSoul
             {
@@ -36,7 +35,6 @@ namespace WoodsGame
                 when = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             };
             s.coins -= coins;
-            s.bag.Clear();
             if (Current) UnityEngine.Object.Destroy(Current.gameObject);
             Current = null;
         }
@@ -44,14 +42,14 @@ namespace WoodsGame
         /// <summary>One line for the game-over screen.</summary>
         public static string Describe(PlayerState s)
         {
-            if (s == null || s.soul == null || !s.soul.Exists) return "No llevabas nada encima.";
+            if (s == null || s.soul == null || !s.soul.Exists) return "No llevabas monedas encima. Conservas tu mochila.";
             var parts = new List<string>();
             if (s.soul.coins > 0) parts.Add(s.soul.coins + " monedas");
             int n = s.soul.Things;
             if (n > 0) parts.Add(n == 1 ? "1 objeto" : n + " objetos");
             string what = parts.Count > 0 ? string.Join(" y ", parts) : "tus cosas";
-            return $"Tu alma guarda {what} donde caíste. Vuelve y véncela para recuperarlos." +
-                   (LostPrevious ? "\nTu alma anterior se ha desvanecido con lo que guardaba." : "");
+            return $"Tu alma guarda {what} donde caíste: véncela para recuperarlas. Tu mochila sigue contigo." +
+                   (LostPrevious ? " Tu alma anterior se perdió con lo que guardaba." : "");
         }
 
         // ------------------------------------------------------------------ the soul in the world
@@ -73,7 +71,7 @@ namespace WoodsGame
             go.name = "Alma del héroe";
             var e = go.GetComponent<EnemyController>();
             if (e == null) { UnityEngine.Object.Destroy(holder); return; }
-            e.UseAnimations(a.ClassController(s.classId));
+            e.UseAnimations(a.ClassController(s.classId)); HeroSkin.Wear(go.GetComponentInChildren<SpriteRenderer>(true), s.Look);
             Configure(e, s);
             LightGlow.Attach(go.transform, new Vector2(0, 0.5f), 2.4f, new Color(0.5f, 0.8f, 1f), 0.85f, true);
             go.transform.SetParent(null, true);
@@ -121,7 +119,7 @@ namespace WoodsGame
             if (p) { Fx.Spawn(FxKind.Summon, p.Body, 120, 10f); Fx.Spawn(FxKind.Sparkle, p.Body); }
             Fx.Spawn(FxKind.Sparkle, e.Body);
             Sfx.Play("summon");
-            UIRoot.TitleCard("RECUPERAS TU ALMA", soul.coins > 0 ? $"{soul.coins} MONEDAS Y TU MOCHILA VUELVEN A TI" : "TU MOCHILA VUELVE A TI");
+            UIRoot.TitleCard("RECUPERAS TU ALMA", soul.bag.Count > 0 ? $"{soul.coins} MONEDAS Y TU MOCHILA VUELVEN A TI" : $"{soul.coins} MONEDAS VUELVEN A TI");
             if (Current == e) Current = null;
             SaveSystem.Save(s);
         }

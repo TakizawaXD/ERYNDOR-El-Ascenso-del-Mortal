@@ -44,16 +44,13 @@ namespace WoodsGame
         public static FxKind ImpactOf(Element e) => e == Element.Fire ? FxKind.Explosion : e == Element.Frost || e == Element.Venom ? FxKind.Splash : e == Element.Holy ? FxKind.Sparkle : FxKind.Hit;
 
         /// <summary>A burst of the element where a blow lands: flames, ice shards, poison, golden runes.</summary>
-        public static void ElementBurst(Vector2 at, Element e, float scale = 1f)
+        public static void ElementBurst(Vector2 at, Element e, float scale = 1f, bool burnTrees = true)
         {
-            var c = ElementColor(e);
-            switch (e)
-            {
-                case Element.Fire: Play("magic", at, c, scale, 20f, 122); Play("spark", at + Random.insideUnitCircle * 0.2f, new Color(1f, 0.8f, 0.3f, 0.9f), scale * 0.8f, 24f, 123); break;
-                case Element.Frost: Play("spark", at, c, scale, 20f, 122); Play("runes", at, new Color(0.75f, 0.95f, 1f, 0.7f), scale * 0.8f, 20f, 121); break;
-                case Element.Venom: Play("magic", at, c, scale * 0.9f, 16f, 122); break;
-                case Element.Holy: Play("runes", at, c, scale, 20f, 122); Play("spark", at, new Color(1f, 1f, 0.8f, 0.9f), scale * 0.7f, 24f, 123); break;
-            }
+            // v2.0: drawn sheets of their own (Tools/ArtGen2/fx2.py), a sound, and the ground suffers it
+            string n = e == Element.Fire ? "fire" : e == Element.Frost ? "frost" : e == Element.Venom ? "venom" : e == Element.Holy ? "holy" : null;
+            if (n == null) return;
+            Play(n, at, Color.white, scale * 1.35f, 20f, 122);
+            TerrainFx.Hit(at, e, scale, burnTrees);
         }
 
         static Material _trailMat;
@@ -72,12 +69,28 @@ namespace WoodsGame
             tr.numCapVertices = 2;
         }
 
+        static readonly System.Collections.Generic.List<(string fx, Vector2 at, float until)> _recent = new System.Collections.Generic.List<(string, Vector2, float)>();
+        /// <summary>One clear effect instead of a pile (v2.0): the same one on the same spot waits its turn, and there are
+        /// never more than fourteen at once.</summary>
+        static bool Crowded(string fx, Vector2 at)
+        {
+            float now = Time.time;
+            _recent.RemoveAll(r => r.until < now || r.until > now + 1f);
+            if (_recent.Count >= 14) return true;
+            foreach (var r in _recent) if (r.fx == fx && r.until - now > 0.18f && (r.at - at).sqrMagnitude < 0.36f) return true;
+            _recent.Add((fx, at, now + 0.3f));
+            return false;
+        }
+
         /// <summary>One-shot effect sheet (Assets/Art/Effects/Weapons/fx_&lt;name&gt;_anim_32x32.png) at a point.</summary>
         public static GameObject Play(string fx, Vector2 at, Color color, float scale = 1f, float fps = 18f, int order = 119, float angle = 0f)
         {
+            if (Crowded(fx, at)) return null;
             var a = GameAssets.I;
-            var frames = a ? a.WeaponFxFrames(fx) : null;
+            var v2 = TerrainFx.Sheet(fx);
+            var frames = v2 ?? (a ? a.WeaponFxFrames(fx) : null);
             if (frames == null || frames.Length == 0) return null;
+            if (v2 != null) { if (fx == "shockwave" && scale >= 1.3f) TerrainFx.Crack(at, scale); scale *= 0.72f; fps *= 1.3f; }      // the new sheets are 48 px and longer
             var go = new GameObject("fx_" + fx);
             go.transform.position = at;
             go.transform.rotation = Quaternion.Euler(0, 0, angle);

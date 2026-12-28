@@ -34,22 +34,22 @@ namespace WoodsGame.Tests
             yield return null;
         }
 
-        internal static IEnumerator Shot(string name)
+        internal static IEnumerator Shot(string name, int w = 1280, int h = 720)
         {
             var cam = Camera.main;
-            var rt = new RenderTexture(1280, 720, 24);
+            var rt = new RenderTexture(w, h, 24);
             var canvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas).ToArray();
             var modes = canvases.Select(c => c.renderMode).ToArray();
             var orders = canvases.Select(c => c.sortingOrder).ToArray();
             // UI must stay above the night overlay (sorting order 1000+) when canvases are rendered by the camera
             foreach (var c in canvases) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = cam; c.planeDistance = 1f; c.sortingOrder += 3000; }
             cam.targetTexture = rt;
-            yield return null;
+            yield return null; yield return null;   // the name tags follow the new size one frame later
             Canvas.ForceUpdateCanvases();
             cam.Render();
             var prev = RenderTexture.active; RenderTexture.active = rt;
-            var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
-            tex.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tex.Apply();
+            var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0); tex.Apply();
             RenderTexture.active = prev;
             File.WriteAllBytes(Path.Combine(Dir, name + ".png"), tex.EncodeToPNG());
             cam.targetTexture = null;

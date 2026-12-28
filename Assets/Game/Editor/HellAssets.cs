@@ -76,6 +76,7 @@ namespace WoodsGame.EditorTools
             a.hellStairs = One(WA + "Catacombs/stairs_arch.png");
             a.hellWaystone = One(WA + "Catacombs/pedestal.png");
             a.hellChest = Sheet(WA + "Props/chest_anim_16x16.png");
+            a.summonerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/Summoner.prefab");
             a.hellBossPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/HellDevil.prefab")
                              ?? AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Game/Prefabs/DemonLord.prefab");
 

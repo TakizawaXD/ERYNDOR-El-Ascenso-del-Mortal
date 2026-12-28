@@ -225,7 +225,7 @@ namespace WoodsGame.Tests
             yield return Load("World");
             var orc = All<EnemyController>().First(e => !e.isBoss && !e.spawned && e.kind == EnemyKind.Orc);
             Vector2 home = orc.Home;
-            orc.health.Damage(new DamageInfo { amount = 9999, source = Team.Player });
+            orc.health.Damage(new DamageInfo { sure = true, amount = 9999, source = Team.Player });
             yield return new WaitForSeconds(1.5f);
             Assert.Greater(GameManager.DefeatedFor("World", home), 100f, "respawn timer recorded");
             GameManager.Travel("City_Valle", "N0");

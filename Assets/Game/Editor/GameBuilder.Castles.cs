@@ -49,6 +49,7 @@ namespace WoodsGame.EditorTools
             var cache = new Dictionary<string, Sprite[]>();
             Sprite[] Fr(string name)
             {
+                name = name.Replace(' ', '_');                 // the level text gives the names with spaces
                 if (cache.TryGetValue(name, out var f)) return f;
                 string file = CA + name + ".png";
                 f = name.Contains("_anim_") ? Sheet(file) : new[] { One(file) };

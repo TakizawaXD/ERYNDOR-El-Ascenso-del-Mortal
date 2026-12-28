@@ -36,23 +36,25 @@ namespace WoodsGame.Tests
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
         [UnityTest, Timeout(60000)]
-        public IEnumerator Title_ShowsTheIllustration_WithSixHitboxes()
+        public IEnumerator Title_FillsTheScreen_WithSixOptions()
         {
             var t = Find<TitleScreen>();
             Assert.IsNotNull(t, "title screen");
-            var bg = t.GetComponentsInChildren<Image>().First(i => i.name == "Background");
-            Assert.IsNotNull(bg.sprite, "illustration assigned");
-            Assert.IsTrue(bg.preserveAspect, "keeps its proportions");
-            Assert.AreEqual(1672f / 941f, bg.sprite.rect.width / bg.sprite.rect.height, 0.01f, "original size");
+            foreach (var im in t.GetComponentsInChildren<Image>().Where(i => new[] { "Art", "Halo", "Windows", "Crystals", "Letters", "Stone", "Frame", "Gem", "Word" }.Contains(i.name)))
+                Assert.IsNotNull(im.sprite, im.transform.parent.name + "/" + im.name + ": its layer is missing");
+            yield return new WaitForSecondsRealtime(1.2f);
+            foreach (var (w, h, n) in new[] { (1280, 720, "00_title_screen"), (1680, 720, "00_title_ancha"), (960, 720, "00_title_cuadrada"), (1280, 720, "00_title_despues") }) yield return WorldScreenshots.Shot(n, w, h);
+            Assert.AreEqual("Eryndor/TitleLife", t.GetComponentsInChildren<Image>().First(i => i.name == "Art").material.shader.name, "the picture moves");
+            foreach (var win in new[] { new Vector2(1672, 941), new Vector2(2230, 941), new Vector2(1672, 1254) })      // it covers the window, whatever its shape
+            { float k = TitleScreen.Cover(win); Assert.GreaterOrEqual(TitleScreen.ImgW * k, win.x - 0.1f); Assert.GreaterOrEqual(TitleScreen.ImgH * k, win.y - 0.1f); }
             var buttons = t.GetComponentsInChildren<Button>();
             Assert.AreEqual(TitleScreen.Count, buttons.Length, "one hitbox per printed option");
             Assert.IsTrue(buttons.All(b => b.GetComponent<Image>().color.a == 0f), "hitboxes are invisible");
             // hitboxes are stacked top to bottom over the menu box in the middle of the picture
-            var ys = buttons.Select(b => ((RectTransform)b.transform).anchorMin.y).ToArray();
+            var ys = buttons.Select(b => b.transform.position.y).ToArray();
             for (int i = 1; i < ys.Length; i++) Assert.Less(ys[i], ys[i - 1]);
             Assert.IsFalse(t.IsEnabled(0), "no save: Continuar disabled");
             Assert.AreEqual(1, t.Index, "starts on Nueva Partida");
-            yield return Shot("00_title_screen");
         }
 
         [UnityTest, Timeout(60000)]

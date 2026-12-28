@@ -83,6 +83,7 @@ namespace WoodsGame.EditorTools
                     var p = l.Split(new[] { ' ' }, 5);
                     string type = p[1];
                     int x = int.Parse(p[2]), row = int.Parse(p[3]);
+                    if (x >= MapDB.SurfaceW && (p.Length < 5 || string.IsNullOrEmpty(p[4]))) type = CaveForms.Pick(type, x, row);      // the deep changes them
                     if (type == "Summoner") { PlaceSummoner(d, world, new Vector2Int(x, row)); continue; }
                     if (AssetDatabase.LoadAssetAtPath<GameObject>($"{Prefabs}/{type}.prefab") == null)
                     { Debug.LogWarning("[GameBuilder] no prefab for " + type); continue; }

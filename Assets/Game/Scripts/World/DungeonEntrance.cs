@@ -6,6 +6,7 @@ namespace WoodsGame
     /// dungeon map exists; until a dungeon has been built the entrance stays sealed and says so.</summary>
     public class DungeonEntrance : Interactable
     {
+        protected override bool Cullable => true;
         public string toMap;
         public string dungeonName = "MAZMORRA";
         public string bossFlag;

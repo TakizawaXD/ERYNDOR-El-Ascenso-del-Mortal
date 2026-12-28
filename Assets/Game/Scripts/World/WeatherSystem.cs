@@ -42,6 +42,27 @@ namespace WoodsGame
         public enum Sky { Clear, Cloudy, Fog, Windy, Drizzle, Rain, Storm }
         public Sky Weather { get; private set; } = Sky.Clear;
 
+        /// <summary>The kind of rain (2026-12-06): a fine drizzle, rain with the sun out, a passing shower in patches, a steady
+        /// rain, a downpour, a storm. Rain falls in drifting patches (a noise mask carried by the wind), so it never covers the
+        /// whole screen: you see it come over the fields and walk out of it.</summary>
+        public enum RainStyle { Llovizna, LluviaDeSol, Chubasco, Normal, Aguacero, Tormenta }
+        public RainStyle Style { get; private set; } = RainStyle.Normal;
+        Vector2 _cellOff;
+
+        /// <summary>How much of the ground a style wets (higher = smaller patches).</summary>
+        float CoverThreshold => Style switch
+        {
+            RainStyle.Llovizna => 0.44f, RainStyle.LluviaDeSol => 0.52f, RainStyle.Chubasco => 0.56f,
+            RainStyle.Normal => 0.4f, RainStyle.Aguacero => 0.3f, _ => 0.24f,
+        };
+        float TintAmount => Style switch
+        {
+            RainStyle.LluviaDeSol => 0f, RainStyle.Llovizna => 0.3f, RainStyle.Chubasco => 0.45f,
+            RainStyle.Normal => 0.55f, RainStyle.Aguacero => 0.8f, _ => 1f,
+        };
+        /// <summary>0..1 how wet the ground is right here (the rain patch over this spot).</summary>
+        public float RainMask(Vector2 at) => Mathf.PerlinNoise((at.x + _cellOff.x) * 0.045f + 11.3f, (at.y + _cellOff.y) * 0.045f + 4.7f);
+
         /// <summary>0 = clear, 1 = full shower.</summary>
         public float Intensity { get; private set; }
         public bool Raining => _target > 0f;
@@ -68,7 +89,7 @@ namespace WoodsGame
         public enum Precip { Rain, Snow, Sand, Ash }
         public Precip Kind { get; private set; }
         public static Precip KindFor(char region) =>
-            region == 'e' ? Precip.Snow : region == 'f' ? Precip.Sand : region == 'g' || region == 'h' ? Precip.Ash : Precip.Rain;
+            region == 'e' || region == 'T' || region == '5' || region == '6' ? Precip.Snow : region == 'f' ? Precip.Sand : region == 'g' || region == 'h' ? Precip.Ash : Precip.Rain;
 
         struct Drop { public Transform t; public SpriteRenderer sr; public Vector2 pos; public float groundY, speed, phase; public bool live; public Precip kind; }
         struct Splash { public SpriteRenderer sr; public float age; }
@@ -254,7 +275,14 @@ namespace WoodsGame
             if (fade < 0) fade = fadeTime;
             bool wasRain = Wet(Weather) && Kind == Precip.Rain;
             Weather = sky;
-            _target = sky == Sky.Drizzle ? 0.35f : sky >= Sky.Rain ? 1f : 0f;
+            float rr = Random.value;
+            Style = sky == Sky.Drizzle ? (!DayNight.IsNight && rr < 0.45f ? RainStyle.LluviaDeSol : RainStyle.Llovizna)
+                  : sky == Sky.Rain ? (rr < 0.4f ? RainStyle.Chubasco : rr < 0.75f ? RainStyle.Normal : RainStyle.Aguacero)
+                  : sky == Sky.Storm ? RainStyle.Tormenta : Style;
+            _target = !Wet(sky) ? 0f : Style switch
+            {
+                RainStyle.Llovizna => 0.35f, RainStyle.LluviaDeSol => 0.3f, RainStyle.Chubasco => 0.75f, RainStyle.Normal => 0.65f, _ => 1f,
+            };
             _cloudT = sky == Sky.Clear ? 0.2f : sky == Sky.Fog ? 0f : sky == Sky.Windy ? 0.5f : sky == Sky.Drizzle ? 0.8f : 1f;
             _fogT = sky == Sky.Fog ? 1f : sky == Sky.Drizzle ? 0.2f : 0f;
             _windT = sky == Sky.Windy ? 1f : sky == Sky.Storm ? 1.2f : 0f;
@@ -270,6 +298,8 @@ namespace WoodsGame
             switch (sky)
             {
                 case Sky.Fog: UIRoot.Toast("UNA NIEBLA ESPESA CUBRE EL CAMPO", 2.4f); break;
+                case Sky.Drizzle: if (Kind == Precip.Rain && Style == RainStyle.LluviaDeSol) UIRoot.Toast("LLUEVE CON SOL", 2f); break;
+                case Sky.Rain: if (Kind == Precip.Rain && Style == RainStyle.Aguacero) UIRoot.Toast("CAE UN AGUACERO", 2f); break;
                 case Sky.Windy: UIRoot.Toast("SE LEVANTA UN VIENTO FUERTE", 2.4f); break;
                 case Sky.Storm:
                     UIRoot.Toast(Kind == Precip.Snow ? "SE DESATA UNA VENTISCA" : Kind == Precip.Sand ? "SE ACERCA UNA TORMENTA DE ARENA" : "SE DESATA UNA TORMENTA", 2.4f);
@@ -281,15 +311,18 @@ namespace WoodsGame
         /// <summary>The next weather: dry and wet skies take turns; fog is a thing of the early morning.</summary>
         Sky NextSky()
         {
-            int h = DayNight.Hour;
+            if (_cam != null && WorldInfo.Current != null && WorldInfo.Current.IsWorld && RegionSky.Hint(WorldInfo.Current.RegionAt(_cam.transform.position)) is Sky told) return told;   // the forecast
+            int h = DayNight.Hour; var sn = Seasons.Current;              // each season has its own skies
             if (!Wet(Weather))
             {
-                float r = Random.value * 9f;
-                return r < 3f ? Sky.Drizzle : r < 7f ? Sky.Rain : Sky.Storm;
+                // summer: the dry sky often stays; when it breaks, it breaks in a storm. Spring drizzles, autumn pours
+                if (sn == Season.Summer && Random.value < 0.4f) return Sky.Clear;
+                float r = Random.value * 9f, a = sn == Season.Spring ? 5f : sn == Season.Summer ? 1f : 3f, b = sn == Season.Summer ? 4f : sn == Season.Autumn ? 7.5f : 7f;
+                return r < a ? Sky.Drizzle : r < b ? Sky.Rain : Sky.Storm;
             }
-            float fog = h >= 3 && h <= 10 ? 4f : 0.6f;
-            float x = Random.value * (4f + 3f + 2f + fog);
-            return x < 4f ? Sky.Clear : x < 7f ? Sky.Cloudy : x < 9f ? Sky.Windy : Sky.Fog;
+            float fog = (h >= 3 && h <= 10 ? 4f : 0.6f) * (sn == Season.Autumn ? 1.6f : sn == Season.Summer ? 0.3f : 1f), wind = sn == Season.Autumn ? 5f : 2f;
+            float x = Random.value * (7f + wind + fog);
+            return x < 4f ? Sky.Clear : x < 7f ? Sky.Cloudy : x < 7f + wind ? Sky.Windy : Sky.Fog;
         }
 
         // ------------------------------------------------------------ update
@@ -323,13 +356,15 @@ namespace WoodsGame
             bool inside = Interior.Current != null || WorldInfo.PlayerUnderground;      // caves: no sky
             if (_cam == null) _cam = Camera.main;
             var wiK = WorldInfo.Current;
-            if (_cam != null && wiK != null) Kind = KindFor(wiK.RegionAt(_cam.transform.position));
+            if (_cam != null && wiK != null) { Kind = KindFor(wiK.RegionAt(_cam.transform.position)); if (Kind == Precip.Rain && Seasons.Current == Season.Winter) Kind = Precip.Snow; }   // winter: it snows everywhere
             if (_cam == null) return;
             float h = _cam.orthographicSize, w = h * _cam.aspect;
             Vector2 c = _cam.transform.position;
             var view = new Rect(c.x - w - 1f, c.y - h - 1f, 2 * w + 2f, 2 * h + 3f);
 
             float storm = Weather == Sky.Storm ? 1.25f : 1f;                     // blizzards and sandstorms are thicker
+            // the rain patches drift with the wind
+            _cellOff += new Vector2(-_windDir * (1.2f + Gust * 2f + _windK), 0.4f) * dt;
             UpdateRain(dt, inside ? 0f : Mathf.Min(1f, Intensity * (Kind == Precip.Rain ? 1f : storm)), view);
             UpdateSpores(dt, inside, view, t);
             UpdateOverlays(dt, inside, h, w);
@@ -346,7 +381,7 @@ namespace WoodsGame
 
         void UpdateRain(float dt, float k, Rect view)
         {
-            int want = Mathf.RoundToInt(maxDrops * k);
+            int want = Mathf.RoundToInt(maxDrops * k * GfxSettings.WeatherMul);
             float slant = 0.18f * _windDir * (1f + Gust);
             int live = 0;
             for (int i = 0; i < _drops.Length; i++)
@@ -359,7 +394,7 @@ namespace WoodsGame
                 }
                 switch (d.kind)
                 {
-                    case Precip.Rain: d.pos += new Vector2(slant, -1f) * d.speed * dt; break;
+                    case Precip.Rain: d.pos += new Vector2(slant * (Style == RainStyle.Tormenta ? 2.2f : Style == RainStyle.Aguacero ? 1.4f : 1f), -1f) * d.speed * dt; break;
                     case Precip.Sand: d.pos += new Vector2(_windDir, -0.14f) * d.speed * dt; break;
                     default:        // snow and ash flutter down, carried by the gusts
                         d.pos += new Vector2(Mathf.Sin(Time.time * 1.3f + d.phase) * 0.6f + _windDir * (0.25f + Gust * 1.2f), -1f) * d.speed * dt;
@@ -402,10 +437,32 @@ namespace WoodsGame
             switch (Kind)
             {
                 case Precip.Rain:
-                    d.speed = Random.Range(17f, 24f); d.sr.sprite = drop; d.t.localScale = Vector3.one;
-                    d.sr.color = new Color(1, 1, 1, Random.Range(0.45f, 0.85f));
-                    d.t.rotation = Quaternion.Euler(0, 0, -Mathf.Atan(0.18f * _windDir) * Mathf.Rad2Deg);
+                {
+                    // only inside the rain patches: a few tries for a wet spot, else this drop waits
+                    bool wet = false;
+                    float th = CoverThreshold;
+                    for (int k = 0; k < 8 && !wet; k++)
+                    {
+                        if (RainMask(new Vector2(gx, gy)) > th) { wet = true; break; }
+                        gx = Random.Range(view.xMin, view.xMax); gy = Random.Range(view.yMin, view.yMax);
+                    }
+                    if (!wet) { d.live = false; d.sr.enabled = false; d.pos = new Vector2(gx, view.yMin - 10f); d.groundY = view.yMin - 9f; return; }
+                    d.groundY = gy; d.pos = new Vector2(gx, gy + (anywhere ? Random.Range(0f, fall) : fall));
+                    float len = 1f, a0 = 0.45f, a1 = 0.85f, sl = 0.18f;
+                    switch (Style)
+                    {
+                        case RainStyle.Llovizna: d.speed = Random.Range(10f, 14f); len = 0.55f; a0 = 0.25f; a1 = 0.5f; break;
+                        case RainStyle.LluviaDeSol: d.speed = Random.Range(13f, 17f); len = 0.7f; a0 = 0.35f; a1 = 0.7f; break;
+                        case RainStyle.Chubasco: d.speed = Random.Range(17f, 23f); len = 1f; break;
+                        case RainStyle.Aguacero: d.speed = Random.Range(22f, 28f); len = 1.3f; a0 = 0.55f; a1 = 0.95f; sl = 0.25f; break;
+                        case RainStyle.Tormenta: d.speed = Random.Range(24f, 30f); len = 1.35f; a0 = 0.55f; a1 = 0.95f; sl = 0.4f; break;
+                        default: d.speed = Random.Range(17f, 24f); break;
+                    }
+                    d.sr.sprite = drop; d.t.localScale = new Vector3(1f, len, 1f);
+                    d.sr.color = Style == RainStyle.LluviaDeSol ? new Color(1f, 0.95f, 0.75f, Random.Range(a0, a1)) : new Color(1, 1, 1, Random.Range(a0, a1));
+                    d.t.rotation = Quaternion.Euler(0, 0, -Mathf.Atan(sl * _windDir) * Mathf.Rad2Deg);
                     break;
+                }
                 case Precip.Snow:
                     d.speed = Random.Range(1.2f, 2.6f); d.sr.sprite = DayNightLighting.White; d.t.rotation = Quaternion.identity;
                     float sz = Random.Range(0.07f, 0.16f); d.t.localScale = new Vector3(sz, sz, 1);
@@ -477,7 +534,7 @@ namespace WoodsGame
             float size = h * 2f + 2f;
             if (_tint)
             {
-                float k = inside ? 0f : Intensity;
+                float k = inside ? 0f : Intensity * (Kind == Precip.Rain ? TintAmount : 1f);
                 _tint.enabled = k > 0.001f;
                 _tint.transform.localScale = new Vector3(w * 2f + 2f, size, 1);
                 var tc = Kind == Precip.Snow ? new Color(0.88f, 0.92f, 1f) : Kind == Precip.Sand ? new Color(1f, 0.84f, 0.62f)
@@ -493,6 +550,11 @@ namespace WoodsGame
                     if (_nextFlash <= 0f)
                     {
                         if (!inside) _flash = 1f;
+                        if (!inside && Weather == Sky.Storm && Random.value < 0.6f && PlayerController.Current != null && !WorldInfo.PlayerUnderground)
+                        {   // v2.0: some bolts fall near: they split trees and light the woods
+                            Vector2 bolt = (Vector2)PlayerController.Current.transform.position + Random.insideUnitCircle.normalized * Random.Range(3f, 8f);
+                            if (WorldInfo.Current != null && WorldInfo.Current.TownAt(bolt) == null && !BuildMode.AnyBuiltNear(bolt, 4f)) TerrainFx.Lightning(bolt, 6, Team.Neutral);
+                        }
                         _nextFlash = Weather == Sky.Storm ? Random.Range(5f, 14f) : Random.Range(14f, 40f);
                         _thunderIn = Random.Range(0.3f, 2.2f);                       // the thunder comes after the flash
                     }

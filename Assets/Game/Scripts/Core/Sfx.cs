@@ -98,6 +98,8 @@ namespace WoodsGame
                              && char.IsDigit(clip.name[prefix.Length])) found.Add(clip);
                 }
             }
+            if (found.Count == 0)                                    // Hell and the sea keep theirs in Resources/WorldAudio (Tools/GameGen/hell_sounds.py)
+                for (int k = 0; k < 4; k++) { var r = Resources.Load<AudioClip>("WorldAudio/sfx_" + name + (k == 0 ? "" : "_" + k)); if (r != null) found.Add(r); }
             c = found.ToArray();
             _clips[name] = c;
             return c;
@@ -109,7 +111,7 @@ namespace WoodsGame
         static Vector2 Variation(string name)
         {
             if (name.StartsWith("step")) return new Vector2(0.08f, 0.18f);
-            if (name.StartsWith("swing") || name.StartsWith("heavy_swing") || name.StartsWith("hit") || name.StartsWith("vox_") || name.StartsWith("enemy_"))
+            if (name.StartsWith("swing") || name.StartsWith("heavy_swing") || name.StartsWith("hit") || name.StartsWith("vox_") || name.StartsWith("rugido_") || name.StartsWith("enemy_"))
                 return new Vector2(0.07f, 0.12f);
             if (name == "select" || name == "confirm" || name == "cancel" || name.StartsWith("menu_") || name == "error" || name == "page") return new Vector2(0.01f, 0f);
             if (name.StartsWith("cat_") || name == "chicken" || name == "pig" || name == "cow" || name == "sheep" || name.StartsWith("boar")) return new Vector2(0.09f, 0.1f);
@@ -192,8 +194,7 @@ namespace WoodsGame
             var wi = WorldInfo.Current;
             if (wi == null || wi.terrainRows == null) return "grass";
             int x = Mathf.FloorToInt(pos.x), row = wi.height - 1 - Mathf.FloorToInt(pos.y);
-            if (row < 0 || row >= wi.terrainRows.Length || x < 0 || x >= wi.terrainRows[row].Length) return "grass";
-            char t = wi.terrainRows[row][x];
+            char t = wi.Cell(x, row); if (t == '\0') return "grass";
             char region = wi.RegionAt(pos);
             switch (t)
             {
@@ -209,7 +210,7 @@ namespace WoodsGame
                 case 'c': return "stone";
             }
             if (region == 'e') return "snow";
-            if (region == 'd') return "mud";
+            if (region == 'd' || region == 'V' || region == 'W') return "mud";
             if (region == 'g') return "ash";
             return "grass";
         }
@@ -257,11 +258,19 @@ namespace WoodsGame
         public static void Voice(EnemyController e, string act, float vol = 0.8f)
         {
             if (e == null) return;
+            var (own, deep) = MonsterVoices.Of(e.typeId);                               // the throat of its kind (MonsterVoices)
             string sp = e.kind == EnemyKind.Demon ? "demon" : e.kind == EnemyKind.BloodMonster ? "blood" : "orc";
             float pitch = e.isBoss || e.rank == EnemyRank.Champion ? 0.8f : e.rank == EnemyRank.Elite ? 0.9f : 1f;
             string n = "vox_" + sp + "_" + act;
+            if (own != "" && Has("vox_" + own + "_" + act)) { n = "vox_" + own + "_" + act; pitch *= deep; }
+            else if (act == "idle") return;
+            Say(n, e.transform.position, vol, pitch);
+        }
+
+        /// <summary>A voice from a place, as deep as you want.</summary>
+        public static void Say(string n, Vector2 pos, float vol, float pitch)
+        {
             var cam = Camera.main;
-            Vector2 pos = e.transform.position;
             float att = 1f, pan = 0f;
             if (cam != null)
             {

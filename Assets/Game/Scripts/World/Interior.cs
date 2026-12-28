@@ -22,9 +22,27 @@ namespace WoodsGame
 
         void Start()
         {
+            ClearDoorway();
             // continuing a game saved in a bed: you wake up inside
             var p = PlayerController.Current;
             if (p != null && bounds.Contains(p.transform.position)) { Current = this; EnteredAt = Time.time; }
+        }
+
+        /// <summary>The inns (2026-12-07): their round table and its two chairs stood right on top of the door mat, in the
+        /// way of whoever came in or went out. They go to the free corner right of the door (between the long table and
+        /// the candle).</summary>
+        void ClearDoorway()
+        {
+            if (!name.StartsWith("Interior_posada")) return;
+            var exit = transform.Find("Exit");
+            if (exit == null) return;
+            Vector2 door = exit.position;
+            foreach (Transform t in transform)
+            {
+                if (t.name != "table_round" && t.name != "chair") continue;
+                Vector2 d = (Vector2)t.position - door;
+                if (Mathf.Abs(d.x) < 2f && d.y > 0f && d.y < 1.6f) t.position += new Vector3(3.3f, 0.5f, 0f);
+            }
         }
 
         /// <summary>Safety net (2026-12-05): if the hero is ever outside the room he is in (the doorway, a gap in a wall), he

@@ -91,7 +91,7 @@ namespace WoodsGame
             Vector2 pos = _rb.position, v = _rb.linearVelocity;
 
             // caught by the lava (a pool swelled, a bridge sank): jump to the nearest safe ground
-            if (HellDimension.InLava(pos))
+            if (Beyond.NoFloor(pos))
             {
                 for (int i = 0; i < 16; i++)
                 {
@@ -99,7 +99,7 @@ namespace WoodsGame
                     for (float d = 0.8f; d < 4.5f; d += 0.8f)
                     {
                         var to = pos + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * d;
-                        if (HellDimension.InLava(to)) continue;
+                        if (Beyond.NoFloor(to)) continue;
                         _rb.linearVelocity = (to - pos).normalized * 5f;
                         return;
                     }
@@ -118,11 +118,11 @@ namespace WoodsGame
             if (v.sqrMagnitude > 0.0001f)
             {
                 const float look = 0.45f;
-                if (HellDimension.InLava(pos + v * look))
+                if (Beyond.NoFloor(pos + v * look))
                 {
                     var vx = new Vector2(v.x, 0); var vy = new Vector2(0, v.y);
-                    if (!HellDimension.InLava(pos + vx * look) && vx.sqrMagnitude > 0.01f) v = vx.normalized * v.magnitude;
-                    else if (!HellDimension.InLava(pos + vy * look) && vy.sqrMagnitude > 0.01f) v = vy.normalized * v.magnitude;
+                    if (!Beyond.NoFloor(pos + vx * look) && vx.sqrMagnitude > 0.01f) v = vx.normalized * v.magnitude;
+                    else if (!Beyond.NoFloor(pos + vy * look) && vy.sqrMagnitude > 0.01f) v = vy.normalized * v.magnitude;
                     else v = Vector2.zero;
                 }
             }

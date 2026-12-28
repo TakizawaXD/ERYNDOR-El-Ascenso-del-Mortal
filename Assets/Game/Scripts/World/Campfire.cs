@@ -26,7 +26,8 @@ namespace WoodsGame
         public bool Discovered => GameManager.State.Has(Id);
         /// <summary>Kindled by the player: a rest point.</summary>
         public bool Lit => GameManager.State.Has("lit_" + Id);
-        public string Id => MapDB.Key("fire", transform.position, gameObject.scene.name);
+        string _id; Vector3 _idAt;
+        public string Id { get { var at = transform.position; if (_id == null || at != _idAt) { _idAt = at; _id = MapDB.Key("fire", at, gameObject.scene.name); } return _id; } }
         public Vector2 Spot => (Vector2)transform.position + Vector2.down * 1.1f;
 
         /// <summary>The player is close to some bonfire (crafting and storage need one).</summary>
@@ -59,7 +60,7 @@ namespace WoodsGame
             var p = PlayerController.Current;
             if (p == null) return;
             float d = Vector2.Distance(p.transform.position, transform.position);
-            if (!Discovered && d < 6f) GameManager.State.Set(Id);            // shows up on the map once seen
+            if (d < 6f && !Discovered) GameManager.State.Set(Id);            // shows up on the map once seen
             if (Current == this && d > 6f) Current = null;
         }
 

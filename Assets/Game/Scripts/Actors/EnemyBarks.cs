@@ -84,7 +84,7 @@ namespace WoodsGame
         /// <summary>The voice of an enemy from its type (and its kind as a fallback).</summary>
         public static Voice VoiceOf(EnemyController e)
         {
-            string t = e.typeId ?? "";
+            string t = e.typeId ?? ""; if (BeastDB.Is(t)) return BeastDB.Get(t).tier == 6 ? Voice.Undead : t.StartsWith("Orco") || t.StartsWith("Berserker") ? Voice.Orc : t.StartsWith("Caballero") || t.StartsWith("Descomp") ? Voice.Undead : Voice.Beast;
             if (t.StartsWith("Goblin") || t.StartsWith("Imp")) return t.StartsWith("Imp") ? Voice.Demon : Voice.Goblin;
             if (t.StartsWith("Orc") || t.StartsWith("Shield") || t.StartsWith("DarkSpear")) return Voice.Orc;
             if (t.StartsWith("Skeleton") || t.StartsWith("Crypt") || t.StartsWith("Buried") || t.StartsWith("Reaper") || t.StartsWith("Knight")
@@ -102,6 +102,8 @@ namespace WoodsGame
         {
             if (e == null || e.ally || e.health.IsDead || e.Hidden) return false;
             if (Random.value > chance) return false;
+            // on Earth they keep their plans to themselves (user, 2026-12-25): no orders, no calls, no "now!"
+            if ((m == Moment.Plan || m == Moment.Answer || m == Moment.Wait || m == Moment.Opportunist || m == Moment.CallPack) && !HellDimension.Contains(e.transform.position)) return false;
             float now = Time.time;
             if (!urgent && now < _nextAny) return false;
             if (_nextOf.TryGetValue(e.TacticId, out float mine) && now < mine) return false;

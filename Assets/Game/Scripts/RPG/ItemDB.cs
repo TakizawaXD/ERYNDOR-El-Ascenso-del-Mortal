@@ -134,6 +134,28 @@ namespace WoodsGame
             A("armor_ranger", "Capa de montaraz", Rarity.Rare, 30, 1, 2, 0.08f, 120, 0.05f, "Ligera: más velocidad y críticos."),
             A("armor_dragon", "Armadura dracónica", Rarity.Legendary, 31, 5, 8, -0.02f, 750, 0.05f, "Escamas de dragón: casi impenetrable."),
             A("armor_frost", "Coraza de escarcha", Rarity.Epic, 32, 4, 4, -0.04f, 280, desc: "Hielo eterno de los Picos."),
+            // the relics of the new game + (Ascension): never in shops or chests, only on the lords of a second story
+            // forged in Hell by Ferrán (HellPerson.Works): never found as loot; icon = 500 + place in GameAssets.InfernalIcons
+            W("inf_espada", "Juramento del Abismo", WeaponKind.Sword, Rarity.Legendary, 500, 12, 2600, 0.12f, Element.Fire, "Infernal. Prende lo que toca y no pide perdón."),
+            W("inf_hacha", "Partecírculos", WeaponKind.HeavyAxe, Rarity.Legendary, 501, 14, 2700, 0.06f, Element.Fire, "Infernal. Cada golpe te devuelve algo de lo que quita."),
+            W("inf_lanza", "Tridente de Malacoda", WeaponKind.Spear, Rarity.Legendary, 502, 12, 2600, 0.1f, Element.Fire, "Infernal. Era un tenedor. De un demonio muy grande."),
+            W("inf_baston", "Voz de los Condenados", WeaponKind.Staff, Rarity.Legendary, 503, 13, 2600, 0.12f, Element.Fire, "Infernal. Susurra los hechizos antes que tú."),
+            W("inf_daga", "Última Palabra", WeaponKind.Dagger, Rarity.Legendary, 504, 9, 2500, 0.28f, Element.Venom, "Infernal. Corta, y luego sigue cortando."),
+            W("inf_arco", "Costilla de Ignarath", WeaponKind.Longbow, Rarity.Legendary, 505, 10, 2600, 0.14f, Element.Fire, "Infernal. Dos flechas por disparo, las dos encendidas."),
+            A("inf_armadura", "Coraza del Titán", Rarity.Legendary, 506, 7, 12, 0f, 2800, 0.04f, "Infernal. Escamas de dragón sobre hierro del abismo."),
+            // of the lords of the Void (VoidLords): only they leave them, and the last prisoner remembers the moulds; icon = 507 + place
+            W("vac_arco", "Rama que Recuerda", WeaponKind.Longbow, Rarity.Legendary, 507, 14, 4200, 0.18f, Element.Holy, "Del Vacío. Cada flecha susurra el nombre de a quién va."),
+            W("vac_daga", "Segunda Voz", WeaponKind.Dagger, Rarity.Legendary, 508, 13, 4200, 0.34f, Element.Frost, "Del Vacío. Corta una vez. La herida se abre dos."),
+            W("vac_hacha", "Pala de Mundos", WeaponKind.HeavyAxe, Rarity.Legendary, 509, 18, 4400, 0.08f, Element.None, "Del Vacío. Ha enterrado cosas más grandes que tú."),
+            W("vac_lanza", "Llave del Olvido", WeaponKind.Spear, Rarity.Legendary, 510, 16, 4300, 0.14f, Element.Venom, "Del Vacío. No abre puertas: abre gente."),
+            W("vac_baston", "Faro sin Orilla", WeaponKind.Staff, Rarity.Legendary, 511, 17, 4400, 0.16f, Element.Frost, "Del Vacío. Señala siempre hacia donde no hay costa."),
+            W("vac_espada", "Nada", WeaponKind.Sword, Rarity.Legendary, 512, 18, 6000, 0.2f, Element.Holy, "Del Vacío. ¿Qué te mató? Nada."),
+            W("plus_sword", "Última Promesa", WeaponKind.Sword, Rarity.Legendary, 16, 14, 4000, 0.12f, Element.Holy, "Reliquia. La espada con la que diez reyes juraron no morir."),
+            W("plus_katana", "Hilo del Décimo Reloj", WeaponKind.Katana, Rarity.Legendary, 17, 14, 4000, 0.22f, Element.Frost, "Reliquia. Corta antes de que suene."),
+            W("plus_axe", "Hambre de Asterión", WeaponKind.HeavyAxe, Rarity.Legendary, 13, 16, 4000, 0.08f, Element.Fire, "Reliquia. Te devuelve vida con cada golpe."),
+            W("plus_staff", "Vela del Bibliotecario", WeaponKind.Staff, Rarity.Legendary, 35, 15, 4000, 0.12f, Element.Holy, "Reliquia. Una luz que ya no engaña."),
+            W("plus_bow", "Marea Muerta", WeaponKind.Longbow, Rarity.Legendary, 23, 12, 4000, 0.15f, Element.Venom, "Reliquia. Tres flechas por disparo."),
+            A("plus_armor", "Manto del Mortal", Rarity.Legendary, 31, 8, 14, 0.04f, 4000, 0.08f, "Reliquia. No protege del final, solo de lo de antes."),
         };
 
         static Dictionary<string, ItemDef> _byId;
@@ -142,6 +164,8 @@ namespace WoodsGame
         {
             Get("bow_elf").multishot = 3; Get("bow_dragon").multishot = 2;
             Get("crossbow").pierce = 1; Get("sword_rune").lifesteal = 1; Get("axe_bloody").lifesteal = 1;
+            Get("inf_hacha").lifesteal = 1; Get("inf_arco").multishot = 2;
+            Get("plus_axe").lifesteal = 2; Get("plus_bow").multishot = 3; Get("plus_bow").pierce = 1;
         }
 
         public static ItemDef Get(string id)
@@ -154,7 +178,7 @@ namespace WoodsGame
         public static ItemDef Roll(Rarity min, Rarity max)
         {
             var pool = new List<ItemDef>();
-            foreach (var i in All) if (i.rarity >= min && i.rarity <= max) pool.Add(i);
+            foreach (var i in All) if (!Ascension.IsRelic(i.id) && i.rarity >= min && i.rarity <= max) pool.Add(i);
             return pool.Count == 0 ? null : pool[Random.Range(0, pool.Count)];
         }
 
@@ -203,7 +227,7 @@ namespace WoodsGame
             if (Random.value < 0.75f)
             {
                 var pool = new List<ItemDef>();
-                foreach (var i in All) if (i.rarity >= min && i.rarity <= max && s.Class.CanUse(i) && (i.slot != ItemSlot.Armor || Random.value < 0.35f)) pool.Add(i);
+                foreach (var i in All) if (!Ascension.IsRelic(i.id) && i.rarity >= min && i.rarity <= max && s.Class.CanUse(i) && (i.slot != ItemSlot.Armor || Random.value < 0.35f)) pool.Add(i);
                 if (pool.Count > 0) return pool[Random.Range(0, pool.Count)];
             }
             return Roll(min, max);

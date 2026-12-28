@@ -9,8 +9,14 @@ namespace WoodsGame
     ///  hold Ctrl/U block with the shield · F parry (precise window: stuns the enemy, then J = critical riposte)
     ///  Q use the quick item (bandage, medicine, bomb, oil, special arrows) · R next quick item · E interact.
     /// Damage, speed, defense, crits and healing come from the attributes, the forge level and the wear of the gear.</summary>
-    public class PlayerController : Actor
+    public partial class PlayerController : Actor
     {
+        /// <summary>Speed factor of the ground under the hero (1 = firm ground; the poison bog of the swamp slows you).</summary>
+        public static float Wading => Mathf.Min(Mathf.Min(WadeSwamp, WadeFlood), Mathf.Min(WadeShore, WadeMud)) * LiveGround.Pace;
+        public static float WadeMud = 1f;                             // dirt roads after the rain (LivingGround)
+        public static float WadeSwamp = 1f, WadeFlood = 1f;           // the poison bog, the floods of the delta
+        public static float WadeShore = 1f;                           // the shallows of lakes and the sea (ShoreWade)
+
         public static PlayerController Current { get; private set; }
         /// <summary>Time of the last sword swing (the Fallen Knight reads it to dodge).</summary>
         public static float LastSwing = -10f;
@@ -33,6 +39,8 @@ namespace WoodsGame
         Vector2 _rollVel;
 
         public float Stamina { get; private set; }
+        /// <summary>Loses breath without having done anything (a screech).</summary>
+        public void Tire(float n) { Stamina = Mathf.Max(0f, Stamina - n); _staminaDelayUntil = Time.time + 0.6f; if (Stamina <= 0f) Tired(); }
         public float MaxStamina => S.MaxStamina + (Time.time < _stewUntil ? 25f : 0f);
         public bool Blocking => _blocking;
         public bool ParryActive => Time.time <= _parryUntil;
@@ -44,7 +52,7 @@ namespace WoodsGame
         protected override void Awake()
         {
             base.Awake();
-            Current = this;
+            Current = this; ForgetOrders();
             var ctrl = GameAssets.I ? GameAssets.I.ClassController(S.classId) : null;
             if (ctrl && anim) anim.runtimeAnimatorController = ctrl;
             health.team = Team.Player;
@@ -67,6 +75,7 @@ namespace WoodsGame
                 Weapons.SetClass(anim.runtimeAnimatorController, kc != null ? kc.sprite : "Soldier");
                 RefreshWeaponSet();
             }
+            HeroSkin.Wear(sr, S.Look); HeroVoice.Attach(this);
             // arriving through a map gate, or continue / respawn: appear at that gate or at the last camp of this map
             if (GameManager.ArrivalPoint(gameObject.scene.name, out var at, out var face))
             {
@@ -80,6 +89,7 @@ namespace WoodsGame
         {
             Summoning.Restore(this); HeroLook.ApplyToPlayer(this);         // the hero's saved colours (HeroLook)
             _abilities = GetComponent<PlayerAbilities>() ?? gameObject.AddComponent<PlayerAbilities>();   // keys 1, 2, 3 (skill tree)
+            if (GetComponent<ShoreWade>() == null) gameObject.AddComponent<ShoreWade>();                 // the shallows (2026-12-07)
         }
 
         PlayerAbilities _abilities;
@@ -91,8 +101,8 @@ namespace WoodsGame
         float _nextManaTick, _nextNoMana;
         void RegenMana()
         {
-            if (!S.UsesMana || S.Mana >= S.MaxMana || Time.time < _nextManaTick) return;
-            _nextManaTick = Time.time + 6f / (1f + S.StatusResist * 1.6f);   // barely (Voluntad: a little faster): mana comes from potions and rest
+            if (ClassPassives.ManaEvery <= 0f || S.Mana >= S.MaxMana || Time.time < _nextManaTick) return;       // v2.0: only the Mago's
+            _nextManaTick = Time.time + ClassPassives.ManaEvery / (1f + S.StatusResist * 1.6f);
             S.Mana += 1;
         }
 
@@ -144,6 +154,7 @@ namespace WoodsGame
         {
             if (Weapons == null || _attacking || _charging) return;
             Weapons.Equip(S.Weapon, S.Bow, facing);
+            WarmCombos();
         }
 
         void OnDestroy() { if (Current == this) Current = null; }
@@ -167,20 +178,20 @@ namespace WoodsGame
                 return;
             }
             Regenerate();
-            Fletch();
+            Fletch(); KnifeTick();
             RegenStamina();
             RegenMana();
             Vector2 input = GameInput.Move;
             RefreshWeaponSet();
 
-            // input buffer: a press during a swing chains the next combo step at its ComboWindow event
-            if (_attacking && GameInput.Attack && Time.time - _attackStarted > 0.08f) _comboQueued = true;
+            // input buffer: a press during a swing chains the next combo step at its ComboWindow event (J goes on, K finishes)
+            BufferKeys();
 
             // cancel: in the recovery of a swing (after HitOff) a roll / backstep interrupts the rest of the animation
-            if (Locked && _attacking && AnimCtrl && AnimCtrl.Phase == AttackPhase.Recovery && GameInput.Roll && Time.time >= _nextRoll)
+            if (Locked && _attacking && !_finishing && AnimCtrl && AnimCtrl.Phase == AttackPhase.Recovery && (GameInput.Roll || RollAsked) && Time.time >= _nextRoll)
             {
                 bool mv = input.sqrMagnitude > 0.01f;
-                if (Spend(mv ? rollCost : backstepCost)) { lockUntil = 0; Run(mv ? Roll(input) : Backstep()); }
+                if (Spend(mv ? rollCost : backstepCost)) { NoteRoll(); lockUntil = 0; Run(mv ? Roll(input) : Backstep()); }
             }
 
             if (!Locked && BuildMode.Active) SetBlock(false);                  // building (B): the keys place pieces, no fighting
@@ -188,15 +199,18 @@ namespace WoodsGame
             {
                 bool wantBlock = GameInput.Block && Stamina > 0 && !_attacking;
                 SetBlock(wantBlock);
-                if (GameInput.Attack && !_attacking && RangerShoots()) { if (!TryRiposte() && Spend(bowCost)) Run(Bow()); }   // Arquera: J shoots
-                else if (GameInput.Attack) { if (!_attacking && !TryRiposte() && Spend(AttackCost)) Run(AttackChain()); }
-                else if (GameInput.Heavy && Time.time >= _nextHeavy) { if (Spend(AttackCost * heavyMul)) Run(HeavyOrCharged()); }
+                if (wantBlock) TurnToAim();
+                bool light = GameInput.Attack || Buffered('J') || (!_attacking && HoldAttack), strong = !light && (GameInput.Heavy || Buffered('K')); if (light || strong || GameInput.Special || GameInput.Parry || GameInput.AbilitySlot >= 0) TurnToAim();
+                if (light && !_attacking) { if (!TryRiposte() && !LightFollow() && Spend(RangerShoots() ? bowCost : AttackCost)) Run(AttackChain()); }   // Arquera: J shoots
+                else if (light) { }
+                else if (strong && !_attacking && HeavyFollow()) { }                                                           // the finishers (PlayerController.Combos)
+                else if (strong && Time.time >= _nextHeavy) { if (Spend(AttackCost * heavyMul)) Run(HeavyOrCharged()); }
                 else if (GameInput.Parry && Time.time >= _nextParry) { if (Spend(parryCost)) Run(Parry()); }
-                else if (GameInput.Special) TryBow();
-                else if (GameInput.Roll && Time.time >= _nextRoll)
+                else if (S.Class.HasBook ? !_attacking && _abilities != null && _abilities.SpellInput(true) : GameInput.Special) { if (!S.Class.HasBook) TryBow(); }
+                else if ((GameInput.Roll || RollAsked) && !_attacking && Time.time >= _nextRoll)
                 {
                     bool moving = input.sqrMagnitude > 0.01f;
-                    if (Spend(moving ? rollCost : backstepCost)) Run(moving ? Roll(input) : Backstep());
+                    if (Spend(moving ? rollCost : backstepCost)) { NoteRoll(); Run(moving ? Roll(input) : Backstep()); }
                 }
                 else if (_abilities != null && _abilities.TryCastInput()) { }          // keys 1, 2, 3: active skills
                 else if (GameInput.Interact) TryInteract();
@@ -209,16 +223,18 @@ namespace WoodsGame
             if (!Locked)
             {
                 bool moving = input.sqrMagnitude > 0.01f;
-                bool running = moving && GameInput.Run && !_blocking && !_exhausted && Stamina > 0;
+                bool ride = Mount.Riding, running = moving && !ride && GameInput.Run && !_blocking && !_exhausted && Stamina > 0;
                 if (running) { Stamina = Mathf.Max(0, Stamina - runCostPerSecond * Time.deltaTime); _staminaDelayUntil = Time.time + 0.4f; if (Stamina <= 0) Tired(); }
-                float speed = _blocking ? walkSpeed * 0.4f : running ? runSpeed : walkSpeed;
-                Vector2 target = input * speed * S.SpeedMultiplier;
+                float speed = ride ? Mount.Speed : _blocking ? walkSpeed * 0.4f : running ? runSpeed : walkSpeed;
+                Vector2 target = input * speed * S.SpeedMultiplier * ClassPassives.SpeedMul * PlayerAbilities.SpeedMul * Wading * StatusFx.SpeedMul;
                 // smooth acceleration / braking instead of instant velocity changes
                 float rate = target.sqrMagnitude >= moveVel.sqrMagnitude ? acceleration : deceleration;
-                moveVel = Vector2.MoveTowards(moveVel, target, rate * Time.deltaTime);
-                if (moving && !_blocking) Face(input);
+                moveVel = Vector2.MoveTowards(moveVel, target, rate * LiveGround.Grip * Time.deltaTime);
+                if (moving && ride) Face(Mount.Look(input));
+                else if (moving && !_blocking) { if (!TouchControls.Active || Vector2.Dot(input.normalized, facing) < 0.6f) Face(input); }      // the thumb trembles on the diagonals; he does not
                 else if (moving && _blocking && (facing - Combat.Snap4(input)).sqrMagnitude > 3.5f) { }   // keep the shield up while backing off
-                SetLocomotion(moving ? (running ? 1f : 0.5f) : 0f);
+                else if (!moving && !ride) TurnToAim(true);
+                SetLocomotion(moving && !ride ? (running ? 1f : 0.5f) : 0f);
                 if (moving && Time.time > _nextStep) { Sfx.Step(transform.position, running ? 0.6f : 0.45f); Footprints.Step(transform.position, input); _nextStep = Time.time + (running ? 0.22f : 0.32f); }
             }
             else if (_attacking && _rollVel == Vector2.zero && !_charging)
@@ -233,10 +249,11 @@ namespace WoodsGame
                 }
                 // attack while moving (2026-11-28): light swings, shots and spells at 60 % of walking speed, heavy and
                 // charged blows at 35 %. The swing keeps the direction it started in (the hitbox follows the knight).
-                bool slow = LastMove == "HeavyAttack" || LastMove == "ChargedAttack_Release";
-                Vector2 target = input * walkSpeed * (slow ? 0.35f : 0.6f) * S.SpeedMultiplier;
+                bool slow = _finishing || LastMove == "HeavyAttack" || LastMove == "ChargedAttack_Release";
+                Vector2 target = input * walkSpeed * (slow ? 0.35f : 0.6f) * S.SpeedMultiplier * ClassPassives.SpeedMul * PlayerAbilities.SpeedMul * Wading * StatusFx.SpeedMul;
+                if (Time.time < _stepUntil && (input.sqrMagnitude < 0.01f || MouseAim.Assisting)) target = _stepDir * walkSpeed * 1.1f;
                 float rate = target.sqrMagnitude >= moveVel.sqrMagnitude ? acceleration : deceleration;
-                moveVel = Vector2.MoveTowards(moveVel, target, rate * Time.deltaTime);
+                moveVel = Vector2.MoveTowards(moveVel, target, rate * LiveGround.Grip * Time.deltaTime);
             }
             else
             {
@@ -273,12 +290,18 @@ namespace WoodsGame
             float max = MaxStamina;
             if (Stamina > max) Stamina = max;
             if (Time.time < _staminaDelayUntil || Stamina >= max) { if (Stamina >= max) _exhausted = false; return; }
-            float rate = S.StaminaRegen * (_blocking ? 0.35f : 1f) * (Time.time < _tonicUntil ? 2f : 1f) * (_exhausted ? 0.8f : 1f);
+            float rate = S.StaminaRegen * (_blocking ? 0.35f : 1f) * (Time.time < _tonicUntil ? 2f : 1f) * (_exhausted ? 0.8f : 1f) * StatusFx.RegenMul * Survival.RegenMul * ClassPassives.StaminaMul;
             Stamina = Mathf.Min(max, Stamina + rate * Time.deltaTime);
             if (_exhausted && Stamina >= max * 0.3f) _exhausted = false;
         }
 
         public void RestoreStamina() { Stamina = MaxStamina; _exhausted = false; }
+
+        /// <summary>Statuses (2026-12-07): fever and arcane burn sap your breath.</summary>
+        public void DrainStamina(float amount) { Stamina = Mathf.Max(0f, Stamina - amount); _staminaDelayUntil = Time.time + 0.4f; }
+
+        /// <summary>A shock: the hero stiffens for a moment.</summary>
+        public void Stun(float seconds) { moveVel = Vector2.zero; Lock(seconds); Fx.Spawn(FxKind.Sparkle, Body); }
 
         void SetBlock(bool on)
         {
@@ -297,19 +320,24 @@ namespace WoodsGame
 
         IEnumerator AttackChain()
         {
-            var w = S.Weapon; var st = w.Style;
-            _attacking = true; _comboQueued = false; _attackStarted = Time.time;
-            for (int step = 0; step < Chain.Length; step++)
+            // a short pause between blows does not lose the chain: it goes on from the step it stopped at
+            bool combos = CombosOn; int from = combos && Time.time < _graceUntil ? Mathf.Min(_graceStep + 1, Chain.Length - 1) : 0;
+            ForgetCombo(); _attacking = true; _comboQueued = false; _attackStarted = Time.time;
+            for (int step = from; step < Chain.Length; step++)
             {
                 ComboStep = step;
-                _comboQueued = false;
-                var d = Weapons ? Weapons.Data(Chain[step], st) : AttackAnimationData.Make("Sword", Chain[step], st.windup, st.windup + 0.1f, st.windup + st.recover, st.reach, st.radius);
-                float mul = step == 3 ? 1.6f : 1f + 0.12f * step;
-                int bonus = Mathf.RoundToInt(S.SwordDamage * (mul - 1f));
+                _comboQueued = _heavyQueued = false;
                 bool last = step == Chain.Length - 1;
-                yield return Move(Chain[step], d, st.windup * (last ? 1.25f : 1f), bonus, st.knockback * (last ? 1.6f : 1f), last, step > 0,
-                                  () => !last && _comboQueued && Stamina > 0.5f);
-                if (!(AnimCtrl && AnimCtrl.LastChained) || !Spend(AttackCost * 0.8f)) break;
+                if (last && combos) { yield return Finisher(Mine("cadena")); break; }
+                yield return Swing(Chain[step], last ? 1.6f : 1f + 0.12f * step, last, last ? 1.6f : 1f, step > 0,
+                                   () => !last && (_comboQueued || (combos && _heavyQueued)) && Stamina > 0.5f);
+                if (!Chained(!last && (_comboQueued || (combos && _heavyQueued)))) { if (!last) { _graceStep = step; _graceUntil = Time.time + ComboDB.Grace; } break; }
+                if (combos && _heavyQueued)
+                {
+                    var c = Mine(ByStep(step)); if (Spend(AttackCost * c.cost)) yield return Finisher(c);
+                    break;
+                }
+                if (!Spend(RangerShoots() ? bowCost : AttackCost * 0.8f)) break;
             }
             EndAttack();
         }
@@ -325,6 +353,7 @@ namespace WoodsGame
         protected override void InterruptAttack()
         {
             base.InterruptAttack();
+            StopCombo();
             _attacking = false;
             if (_charging && anim) anim.SetBool(P_Charging, false);
             _charging = false;
@@ -334,7 +363,7 @@ namespace WoodsGame
         IEnumerator HeavyOrCharged()
         {
             var w = S.Weapon; var st = w.Style;
-            _attacking = true; _attackStarted = Time.time;
+            ForgetCombo(); ComboStep = 0; _attacking = true; _attackStarted = Time.time;
             _nextHeavy = Time.time + heavyCooldown * Mathf.Clamp(st.windup / 0.2f, 0.6f, 1.6f);
             moveVel = Vector2.zero;
             Lock(0.3f);
@@ -344,7 +373,9 @@ namespace WoodsGame
             if (!GameInput.HeavyHeld)
             {
                 var d = Weapons ? Weapons.Data("HeavyAttack", st) : AttackAnimationData.Make("Sword", "HeavyAttack", st.windup * 1.6f, st.windup * 1.6f + 0.1f, st.windup * 1.6f + st.recover, st.reach * 1.15f, st.radius * 1.3f);
-                yield return Move("HeavyAttack", d, st.windup * 1.6f, bonus, st.knockback * 1.8f, true, false, null);
+                yield return Move("HeavyAttack", d, st.windup * 1.6f, bonus, st.knockback * 1.8f, true, false, () => _heavyQueued && CombosOn && Stamina > 0.5f);
+                if (Chained(_heavyQueued && CombosOn)) { var c = Mine("terremoto"); if (Spend(AttackCost * c.cost)) yield return Finisher(c); }   // K K
+                else _quakeUntil = Time.time + ComboDB.Grace;
                 EndAttack();
                 yield break;
             }
@@ -437,7 +468,7 @@ namespace WoodsGame
             bool fire = S.Skill("bolt_fire"), frost = S.Skill("bolt_frost");
             for (int i = 0; i < shots; i++)
             {
-                Vector2 d = nova ? (Vector2)(Quaternion.Euler(0, 0, i * 45f) * facing) : (Vector2)(Quaternion.Euler(0, 0, (i - (shots - 1) / 2f) * spread) * facing);
+                if (i == 0) TurnToAim(); Vector2 d = nova ? (Vector2)(Quaternion.Euler(0, 0, i * 45f) * facing) : (Vector2)(Quaternion.Euler(0, 0, (i - (shots - 1) / 2f) * spread) * AimDir);
                 bool crit = Random.value < S.CritChance;
                 int dmg = Mathf.Max(1, S.MagicDamage + bonus / 2 + (heavy ? 1 : 0));   // Inteligencia: ataque mágico (2026-12-05; the Mago's arcane +1 is in it)
                 bool side = !nova && shots > 1 && !heavy && i != (shots - 1) / 2;
@@ -512,7 +543,7 @@ namespace WoodsGame
         IEnumerator Parry()
         {
             _nextParry = Time.time + 0.55f;
-            _parryUntil = Time.time + ParryWindow;
+            _parryUntil = Time.time + ParryWindow; _parryLock = Time.time + 0.42f; ForgetCombo();
             Lock(0.42f);
             moveVel = Vector2.zero;
             SetBlock(true);
@@ -540,7 +571,7 @@ namespace WoodsGame
         IEnumerator Riposte(EnemyController e)
         {
             Face(e.Body - Body);
-            LastSwing = Time.time; LastMove = "CriticalAttack";
+            LastSwing = Time.time; LastMove = "CriticalAttack"; ForgetCombo(); ComboStep = 0; _attackStarted = Time.time;
             var st = S.Weapon.Style;
             var d = Weapons ? Weapons.Data("CriticalAttack", st) : AttackAnimationData.Make("Sword", "CriticalAttack", 0.28f, 0.4f, 0.6f, 1f, 1f);
             float speed = d.SpeedFor(0.28f);
@@ -566,8 +597,10 @@ namespace WoodsGame
                     UseOil(); Wear(S.weapon, 1);
                 },
             };
-            yield return AnimCtrl.RunAttack(d, speed, cb);
+            yield return AnimCtrl.RunAttack(d, speed, cb, true, () => _heavyQueued && CombosOn && Stamina > 0.5f);
             health.SetInvulnerable(false);
+            if (Chained(_heavyQueued && CombosOn)) { var c = Mine("castigo"); if (Spend(AttackCost * c.cost)) yield return Finisher(c); }                    // F J K
+            else _punishUntil = Time.time + ComboDB.Grace;
             EndAttack();
         }
 
@@ -580,14 +613,16 @@ namespace WoodsGame
         }
 
         // ------------------------------------------------------------ bow
-        void TryBow()
+        float _nextClumsy;
+        internal void TryBow()
         {
             var kc = KnightClass.Get(S.classId);
-            if (kc.UsesMagic) { if (Spend(bowCost)) Run(MagicCast()); return; }        // Mago: L casts a magic bolt
-            if (!kc.UsesBow) { UIRoot.Toast("SOLO LA ARQUERA USA ARCO", 1.6f); return; }
+            // v2.0: every class shoots; only the Arquera does it well (PlayerState.ArrowDamage, the wait and the aim below)
+            if (!kc.GoodBow && Time.time < _nextClumsy) return;
             bool special = !string.IsNullOrEmpty(S.ammo) && S.InBag(S.ammo) > 0;
             if (!special && S.arrows <= 0) { UIRoot.Toast("SIN FLECHAS"); return; }
-            if (!Spend(bowCost)) return;
+            if (!Spend(kc.GoodBow ? bowCost : bowCost * 1.5f)) return;
+            if (!kc.GoodBow) _nextClumsy = Time.time + 1.3f;
             Run(Bow());
         }
 
@@ -598,55 +633,40 @@ namespace WoodsGame
             if (!KnightClass.Get(S.classId).UsesBow) return false;
             bool special = !string.IsNullOrEmpty(S.ammo) && S.InBag(S.ammo) > 0;
             if (!special && S.arrows <= 0) return false;
-            Vector2 me = Body;
-            foreach (var e in EnemyController.Active)
-                if (e != null && e.health != null && !e.health.IsDead && ((Vector2)e.transform.position - me).sqrMagnitude < 1.1f * 1.1f) return false;
-            return true;
+            return !KnifeOut;                                          // upon her: the knife
         }
 
         /// <summary>Arquera: she fletches one arrow every 4 seconds while her quiver has fewer than 12, so she never runs dry.</summary>
         void Fletch()
         {
-            if (!KnightClass.Get(S.classId).UsesBow || S.arrows >= 12 || Time.time < _nextFletch) return;
+            if (!S.Class.GoodBow || S.arrows >= (S.Class.UsesBow ? 12 : 8) || Time.time < _nextFletch) return;
             if (_nextFletch > 0) S.arrows++;
             _nextFletch = Time.time + 4f;
         }
         float _nextFletch;
 
-        /// <summary>Mago: a quick spell (L) - a magic bolt from the staff, no arrows needed.</summary>
-        IEnumerator MagicCast()
-        {
-            _attacking = true; LastMove = "CastSpell";
-            moveVel = Vector2.zero;
-            Lock(0.42f);
-            Trigger("CastSpell");
-            Sfx.Play("magic_charge", 0.6f);
-            yield return new WaitForSeconds(0.22f);
-            if (!health.IsDead) FireMagic("CastSpell", 1, false);
-            yield return new WaitForSeconds(0.2f);
-            _attacking = false;
-        }
+        IEnumerator Bow() { yield return BowShot(1f, null); EndAttack(); }
 
-        IEnumerator Bow()
+        /// <summary>One shot; with chainNow, the next key may follow once most of the recovery is over (the pace of fire stays the same).</summary>
+        IEnumerator BowShot(float mul, System.Func<bool> chainNow)
         {
             var b = S.Bow; var st = b.Style;
             var d = Weapons ? Weapons.Data("SpecialAttack", st) : AttackAnimationData.Make("Bow", "SpecialAttack", -1f, -1f, st.windup + st.recover, 0, 0, HitShape.Arc, st.windup);
             float speed = d.SpeedFor(st.windup);
             Lock(d.end / speed + 0.02f);
             LastMove = "SpecialAttack"; _attacking = true;
-            bool shot = false;
+            bool shot = false; float shotAt = 0f;
             var cb = new CharacterAnimationController.Callbacks
             {
                 telegraph = () => Sfx.Play(WeaponTypes.SwingSfx(WeaponTypes.BowSet(b.kind), false), 0.6f),
-                projectile = () => { shot = true; ShootArrows(b, st); },
+                projectile = () => { shot = true; shotAt = Time.time; ShootArrows(b, st, mul); },
             };
             // the arrow leaves on the Projectile frame of the bow's SpecialAttack animation
-            yield return AnimCtrl.RunAttack(d, speed, cb);
-            if (!shot) ShootArrows(b, st);
-            EndAttack();
+            yield return AnimCtrl.RunAttack(d, speed, cb, true, chainNow == null ? (System.Func<bool>)null : () => Time.time - shotAt >= (d.end - d.projectile) / speed * 0.85f && chainNow());
+            if (!shot) ShootArrows(b, st, mul);
         }
 
-        void ShootArrows(ItemDef b, WeaponStyle st)
+        void ShootArrows(ItemDef b, WeaponStyle st, float mul = 1f)
         {
             string ammo = !string.IsNullOrEmpty(S.ammo) && S.InBag(S.ammo) > 0 ? S.ammo : "";
             if (ammo != "") { S.Consume(ammo, 1, false); if (S.InBag(ammo) == 0) { S.ammo = ""; UIRoot.Toast("SE ACABARON LAS FLECHAS ESPECIALES"); } }
@@ -656,10 +676,10 @@ namespace WoodsGame
             int shots = Mathf.Max(1, b.multishot) + (S.Skill("arrow_multi") ? 2 : 0) + (S.Skill("arrow_volley") ? 2 : 0);
             for (int i = 0; i < shots; i++)
             {
-                float ang = (i - (shots - 1) / 2f) * 12f;
-                Vector2 d = Quaternion.Euler(0, 0, ang) * facing;
+                float ang = (i - (shots - 1) / 2f) * 12f + (S.Class.GoodBow ? 0f : Random.Range(-5f, 5f));
+                if (i == 0) TurnToAim(); Vector2 d = Quaternion.Euler(0, 0, ang) * AimDir;
                 bool crit = Random.value < S.BowCritChance;
-                int dmg = Mathf.RoundToInt(S.ArrowDamage * PlayerAbilities.DamageMul);
+                int dmg = Mathf.RoundToInt(S.ArrowDamage * mul * PlayerAbilities.DamageMul);
                 if (i != (shots - 1) / 2 || shots % 2 == 0) dmg = Mathf.Max(1, Mathf.RoundToInt(dmg * 0.6f));   // the side arrows of a multishot bow hit softer
                 var arrow = Projectile.Fire(GameAssets.I.arrowPrefab, Body + d * 0.4f, d, st.ArrowSpeed, crit ? dmg * 2 : dmg, Team.Player, transform);
                 if (arrow)
@@ -668,6 +688,7 @@ namespace WoodsGame
                     arrow.pierce = (S.classId == "ranger" ? 1 : 0) + b.pierce + (ammo == "flecha_plata" ? 1 : 0) + (S.Skill("arrow_pierce") ? 2 : 0);   // perk: pierces one more enemy (was two)
                     var asr = arrow.GetComponentInChildren<SpriteRenderer>();
                     arrow.impactFx = WeaponFx.ImpactOf(element);
+                    if (S.classId == "samurai") SamuraiArrow.Dress(arrow, asr, element);
                     if (element != Element.None) WeaponFx.Trail(arrow.gameObject, WeaponFx.ElementColor(element), 0.1f);
                     if (element == Element.Fire) asr.color = new Color(1f, 0.7f, 0.4f);
                     else if (element == Element.Venom) asr.color = new Color(0.6f, 1f, 0.45f);
@@ -684,7 +705,9 @@ namespace WoodsGame
             Vector2 dir = input.sqrMagnitude > 0.01f ? Combat.Snap4(input) : facing;
             Face(dir);
             _nextRoll = Time.time + S.RollCooldown;
-            Lock(0.42f);
+            PlayerAbilities.Current?.OnRoll(); ClassPassives.OnRoll();
+            StatusFx.PlayerRolled();
+            Lock(0.42f); OnRollStarted(0.42f);
             Trigger("Roll");
             Sfx.Play("roll");
             health.SetInvulnerable(true);
@@ -701,7 +724,7 @@ namespace WoodsGame
         IEnumerator Backstep()
         {
             _nextRoll = Time.time + S.RollCooldown * 0.8f;
-            Lock(0.3f);
+            Lock(0.3f); OnRollStarted(0.3f);
             Trigger("Dodge");
             Sfx.Play("roll", 0.6f);
             health.SetInvulnerable(true);
@@ -728,19 +751,47 @@ namespace WoodsGame
         void CycleQuick()
         {
             string id = S.CycleQuick();
-            var m = CraftDB.Get(id);
             Sfx.Play("select", 0.6f);
-            UIRoot.Toast(m != null ? $"{m.name} ({S.InBag(id)})" : "BOLSA SIN OBJETOS DE USO", 1.2f);
+            UIRoot.Toast(QuickName(S, id), 1.2f);
         }
 
+        /// <summary>"FRASCO DE VIDA (3/5)", "PAN (4)"...</summary>
+        public static string QuickName(PlayerState s, string id)
+        {
+            if (id == PlayerState.FlaskQuick) return $"FRASCO DE VIDA ({s.Flasks}/{s.FlaskMax})";
+            var m = CraftDB.Get(id);
+            return m != null ? $"{m.name} ({s.InBag(id)})" : "BOLSA SIN OBJETOS DE USO";
+        }
+
+        /// <summary>Q: what you chose for it (R cycles, G edits the bar): the healing flask, food, a remedy, a bomb...</summary>
         void UseQuick()
         {
-            if (string.IsNullOrEmpty(S.quick) || S.InBag(S.quick) <= 0)
+            if (!S.QuickReady(S.quick)) S.CycleQuick();
+            if (S.quick == PlayerState.FlaskQuick)
             {
-                S.CycleQuick();
-                if (string.IsNullOrEmpty(S.quick)) { UIRoot.Toast("NO LLEVAS MEDICINAS · FABRÍCALAS EN UN CAMPAMENTO", 2.2f); return; }
+                if (S.Flasks <= 0) UIRoot.Toast("SIN FRASCOS · DESCANSA EN UNA HOGUERA PARA LLENARLOS", 2.2f);
+                else if (health.hp >= health.maxHP) UIRoot.Toast("VIDA COMPLETA", 1.2f);
+                else Run(DrinkFlask());
+                return;
             }
+            if (string.IsNullOrEmpty(S.quick)) { UIRoot.Toast("BOLSA SIN OBJETOS DE USO", 1.4f); return; }
             UseItem(S.quick);
+        }
+
+        /// <summary>One gulp of a healing flask: a moment (a blow interrupts it and keeps the flask), then 40 % of your life.</summary>
+        IEnumerator DrinkFlask()
+        {
+            moveVel = Vector2.zero;
+            Lock(0.7f);
+            Trigger("PickUp");
+            Sfx.Play("potion", 0.6f);
+            float t0 = Time.time;
+            while (Time.time - t0 < 0.55f) { moveVel = Vector2.zero; yield return null; }    // interrupted if hit: OnDamaged cancels this
+            S.Flasks = S.Flasks - 1;
+            health.Heal(S.PotionHeal);
+            Fx.Spawn(FxKind.Heal, Body);
+            UIRoot.Popup(Body + Vector2.up * 0.8f, $"FRASCOS {S.Flasks}/{S.FlaskMax}", new Color(1f, 0.55f, 0.5f));
+            action = null;
         }
 
         /// <summary>Uses a consumable from the bag. Healing takes a moment (you can be interrupted); throwing and coating are quick.</summary>
@@ -754,12 +805,36 @@ namespace WoodsGame
                     if (!S.UsesMana) { UIRoot.Toast("SOLO EL MAGO Y LA SACERDOTISA USAN MANÁ"); return false; }
                     if (S.Mana >= S.MaxMana) { UIRoot.Toast("MANÁ COMPLETO"); return false; }
                     Run(Heal(id)); return true;
+                case string cure when Illness.IsRemedy(cure):
+                    if (!Illness.Helps(cure)) { UIRoot.Toast(Illness.Any ? "ESTE REMEDIO NO SIRVE PARA LO QUE TIENES" : "NO ESTÁS ENFERMO", 2f); return false; }
+                    Run(Heal(id)); return true;
+                case "cana": return Fishing.TryStart(this);
+                case string food when Homestead.IsFood(food):
+                    if (Survival.Food >= 98f) { UIRoot.Toast("NO TIENES HAMBRE"); return false; }
+                    Run(Heal(id)); return true;
+                case "antorcha":
+                    S.Consume(id, 1, false); Survival.LightTorch(); Lock(0.3f); Trigger("Interact"); return true;
                 case "venda": case "unguento": case "medicina": case "guiso": case "elixir":
                     if (health.hp >= health.maxHP && id != "guiso" && id != "elixir") { UIRoot.Toast("VIDA COMPLETA"); return false; }
                     Run(Heal(id)); return true;
                 case "tonico":
                     S.Consume(id, 1, false); RestoreStamina(); _tonicUntil = Time.time + 60f;
                     Fx.Spawn(FxKind.Sparkle, Body); Sfx.Play("potion"); UIRoot.Toast("TÓNICO: ALIENTO RENOVADO", 1.6f); return true;
+                case "farol_bolsillo": case "ancla_vacio":
+                    if (!VoidDimension.PlayerInside) { UIRoot.Toast("SOLO TIENE SENTIDO EN EL VACÍO", 1.6f); Sfx.Play("error", 0.6f); return false; }
+                    if (id == "ancla_vacio" && (VoidDimension.Fighting || GameManager.Transitioning)) { UIRoot.Toast("ALGO TE SUJETA: AHORA NO", 1.6f); Sfx.Play("error", 0.6f); return false; }
+                    S.Consume(id, 1, false); Lock(0.3f); Trigger("Interact"); if (id == "ancla_vacio") { VoidDimension.Recall(); return true; }
+                    VoidDimension.LampUntil = Mathf.Max(Time.time, VoidDimension.LampUntil) + 180f; Fx.Spawn(FxKind.Sparkle, Body); Sfx.Play("equip", 0.7f); UIRoot.Toast("FAROL ENCENDIDO: 3 MINUTOS DE LUZ", 2f); return true;
+                case "elixir_vacio":
+                    S.Consume(id, 1, false); health.Heal(18); RestoreStamina(); VoidDimension.Cleanse(); Fx.Spawn(FxKind.Heal, Body); Sfx.Play("potion"); UIRoot.Toast("LA SOMBRA TE DEVUELVE LO QUE TE QUITÓ", 2f); return true;
+                case "toldo":
+                    if (!HellDimension.PlayerInside) { UIRoot.Toast("SOLO TIENE SENTIDO EN EL INFIERNO", 1.6f); Sfx.Play("error", 0.6f); return false; }
+                    if (HellDimension.DungeonAt(transform.position) != null || HellShelter.Over(transform.position) != null) { UIRoot.Toast("AQUÍ YA HAY TECHO", 1.6f); Sfx.Play("error", 0.6f); return false; }
+                    S.Consume(id, 1, false); HellShelter.Spawn(transform.parent, "refugio", (Vector2)transform.position + Vector2.down * 0.3f, 240f); Sfx.Play("equip", 0.7f); UIRoot.Toast("TOLDO LEVANTADO: AGUANTA 4 MINUTOS", 2f); return true;
+                case "eq_casco_magma": case "eq_mascara_gas": case "eq_capa_ceniza": case "eq_botas_volcan": case "eq_amuleto": case "eq_escudo_termico": case "eq_orbe_frio": return HellGear.Toggle(id);
+                case "pocion_ascua":
+                    S.Consume(id, 1, false); Burning.PlayerResistUntil = Time.time + 300f; HellDimension.Cool(1f); health.Heal(10);
+                    Fx.Spawn(FxKind.Heal, Body); Sfx.Play("potion"); UIRoot.Toast("POCIÓN DE ASCUA: EL CALOR SE APAGA (5 MIN)", 2.2f); return true;
                 case "pocion_ignifuga":
                     S.Consume(id, 1, false); Burning.PlayerResistUntil = Time.time + 180f;
                     Fx.Spawn(FxKind.Sparkle, Body); Sfx.Play("potion"); UIRoot.Toast("POCIÓN IGNÍFUGA: EL FUEGO TE QUEMA LA MITAD (3 MIN)", 2.2f); return true;
@@ -820,17 +895,21 @@ namespace WoodsGame
             moveVel = Vector2.zero;
             Lock(0.7f);
             Trigger("PickUp");
-            Sfx.Play(id == "guiso" ? "eat" : "potion", 0.6f);
+            Sfx.Play(id == "guiso" || Homestead.IsFood(id) ? "eat" : "potion", 0.6f);
             float t0 = Time.time;
             while (Time.time - t0 < 0.55f) { moveVel = Vector2.zero; yield return null; }    // interrupted if hit: OnDamaged cancels this
             S.Consume(id, 1, false);
             if (id == "venda" || id == "unguento" || id == "medicina" || id == "elixir") Poison.Cure(health);
+            StatusFx.CureWith(health, id);
+            Illness.Take(id);
+            Survival.Eat(id);
             switch (id)
             {
                 case "venda": health.Heal(S.HealPower(4)); break;
                 case "unguento": health.Heal(S.HealPower(6)); StartCoroutine(HealOverTime(4, 1f)); break;
                 case "medicina": health.Heal(S.HealPower(13)); break;
                 case "guiso": health.Heal(S.HealPower(4)); _stewUntil = Time.time + 180f; UIRoot.Toast("GUISO: +25 DE AGUANTE MÁXIMO DURANTE 3 MIN", 2f); break;
+                case string food when Homestead.IsFood(food): health.Heal(Homestead.HealValue(food)); break;
                 case "elixir": health.Heal(999); RestoreStamina(); S.Mana = S.MaxMana; break;
                 case "pocion_mana": S.Mana += 25; UIRoot.Popup(Body + Vector2.up * 0.8f, "+25 MANÁ", new Color(0.45f, 0.65f, 1f)); break;
                 case "pocion_mana_mayor": S.Mana += 70; UIRoot.Popup(Body + Vector2.up * 0.8f, "+70 MANÁ", new Color(0.45f, 0.65f, 1f)); break;
@@ -862,14 +941,15 @@ namespace WoodsGame
         protected override void OnDamaged(DamageInfo d)
         {
             var foe = d.attacker ? d.attacker.GetComponentInParent<EnemyController>() : null;
+            _abilities?.FrostBack(d);
             LastHitBy = foe ? foe.displayName : d.element == Element.Venom ? "EL VENENO" : d.element == Element.Fire ? "LAS LLAMAS"
-                      : d.element == Element.Frost ? "EL FRÍO" : d.dot ? "SUS HERIDAS" : "";
+                      : d.element == Element.Frost ? "EL FRÍO" : d.dot ? (StatusFx.Cause != null ? "LA " + StatusFx.Cause : "SUS HERIDAS") : "";
             if (d.dot && !health.IsDead) { _lastHurt = Time.time; return; }     // burn / poison ticks: they hurt, they don't stagger you
             base.OnDamaged(d);
             Blood.Hit(Body, transform.position, d, Blood.Red, health.maxHP, health.IsDead);
             _lastHurt = Time.time;
             UIRoot.Popup(Body + Vector2.up * 0.5f, "-" + d.amount, UIRoot.Red);
-            _attacking = false; _rollVel = Vector2.zero;
+            HeroVoice.OnHurt(); _attacking = false; _rollVel = Vector2.zero; ForgetCombo(); _links.Clear(); _buffer = ""; _rollAsked = 0f;
             CancelAction();
             SetBlock(false);
             AnimSpeed(1f);
@@ -950,13 +1030,13 @@ namespace WoodsGame
                 Sfx.Play("guard_break");
                 UIRoot.Popup(Body + Vector2.up * 0.7f, "GUARDIA ROTA", UIRoot.Red);
                 d.amount = Mathf.Max(1, d.amount / 2);
-                d.amount = Armored(d.amount);
+                d.amount = Balance.Soft(d, Balance.Bite(d, Armored(d.amount), health.maxHP));
                 StartCoroutine(GuardBroken());
                 return d;
             }
             if (PlayerAbilities.Absorb()) { d.amount = 0; return d; }                          // Égida / Escudo de fe
             if (Random.value < S.DodgeChance) { d.amount = 0; return d; }
-            d.amount = Armored(d.amount);
+            d.amount = Balance.Soft(d, Balance.Bite(d, Armored(d.amount), health.maxHP));
             if (d.amount >= health.hp && health.hp > 1 && S.Skill("second_wind") && Time.time >= _secondWindAt)   // skill: Último aliento
             {
                 d.amount = health.hp - 1;

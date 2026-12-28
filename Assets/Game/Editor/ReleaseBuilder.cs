@@ -52,11 +52,13 @@ namespace WoodsGame.EditorTools
             PlayerSettings.graphicsJobs = true;
             PlayerSettings.gpuSkinning = true;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, true);
-            PerfAtlases.Rebuild();                                  // world sprites packed into atlases: far fewer draw calls
+            SceneSlimmer.PackGround(); PerfAtlases.Rebuild();                                  // world sprites packed into atlases: far fewer draw calls
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }
+            if (!ScenesHaveScripts(scenes)) return;
 
+            if (!AnimationsReady()) return;
             string folder = GameFolder;                              // G:\Juegos\ERYNDOR\ERYNDOR.exe (always the latest build)
             Directory.CreateDirectory(BuildsRoot);
             string zip = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.WindowsSuffix}");
@@ -68,7 +70,7 @@ namespace WoodsGame.EditorTools
                 scenes = scenes,
                 locationPathName = Path.Combine(folder, ExeName + ".exe"),
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.None,
+                options = BuildOptions.CompressWithLz4HC,            // the art has flat colours: 4.6 GB on disk become a few hundred MB, not a pixel lost, and the world is read in a fraction of the time
             });
             if (report.summary.result != BuildResult.Succeeded)
             {
@@ -124,12 +126,13 @@ namespace WoodsGame.EditorTools
             if (!PlayerSettings.Android.useCustomKeystore)
                 Debug.LogWarning("[Release] Android: sin keystore propio se firma con la clave de depuración de este PC. " +
                                  "Para que las actualizaciones se instalen encima, configura un keystore antes de publicar.");
-            PerfAtlases.Rebuild();
+            SceneSlimmer.PackGround(); PerfAtlases.Rebuild();
             ApplyIcon();
             ApplyAndroidIcons();
 
             var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
             if (scenes.Length == 0) { EditorUtility.DisplayDialog("Sin escenas", "No hay escenas en File → Build Profiles.", "OK"); return; }
+            if (!ScenesHaveScripts(scenes)) return; if (!AnimationsReady()) return;
             Directory.CreateDirectory(BuildsRoot);
             string apk = Path.Combine(BuildsRoot, $"{ExeName}-v{ver}{GameUpdater.AndroidSuffix}");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
@@ -137,7 +140,7 @@ namespace WoodsGame.EditorTools
                 scenes = scenes,
                 locationPathName = apk,
                 target = BuildTarget.Android,
-                options = BuildOptions.None,
+                options = BuildOptions.CompressWithLz4HC,            // the art has flat colours: 4.6 GB on disk become a few hundred MB, not a pixel lost, and the world is read in a fraction of the time
             });
             if (report.summary.result != BuildResult.Succeeded)
             {
@@ -154,6 +157,65 @@ namespace WoodsGame.EditorTools
         public const string IconPath = "Assets/Game/Icon/GameIcon.png";
 
         /// <summary>Uses Assets/Game/Icon/GameIcon.png as the default icon (the .exe, the window and the taskbar).</summary>
+        /// <summary>2026-12-05: a component whose class lives in a file with another name (several MonoBehaviours in one
+        /// .cs) works in the editor, but the scene keeps no script file for it (m_Script without a guid) and the built
+        /// game crashes loading that scene ("level1 is corrupted! Position out of bounds"). Refuse to build until each
+        /// such class has its own file named after it.</summary>
+        static bool ScenesHaveScripts(string[] scenes)
+        {
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (var scene in scenes)
+            {
+                if (!File.Exists(scene)) continue;
+                int n = 0;
+                foreach (var line in File.ReadLines(scene))
+                    if (line.StartsWith("  m_Script: {fileID: ") && !line.Contains("guid:")) n++;
+                if (n > 0) bad.Add($"{scene}: {n}");
+            }
+            if (bad.Count == 0) return true;
+            EditorUtility.DisplayDialog("Componentes sin script",
+                "Estas escenas tienen componentes cuya clase no está en un archivo con su mismo nombre. El juego compilado " +
+                "se cerraría al cargarlas:\n\n" + string.Join("\n", bad) +
+                "\n\nPon cada MonoBehaviour en su propio .cs (mismo nombre que la clase) y vuelve a generar la escena.", "OK");
+            return false;
+        }
+
+        /// <summary>2026-12-26: version 1.2.0 went out with its characters frozen, because most animations were missing when it was built. Every animator
+        /// controller must hold all its clips, and every clip its pictures, or there is no build.</summary>
+        static bool AnimationsReady()
+        {
+            var bad = new System.Collections.Generic.List<string>(); int clips = 0, all = 0;
+            foreach (var guid in AssetDatabase.FindAssets("t:AnimatorController", new[] { "Assets" }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(AssetDatabase.GUIDToAssetPath(guid)); if (c == null) { bad.Add(AssetDatabase.GUIDToAssetPath(guid)); continue; }
+                if (c.name == "JefeVacio") continue;               // the empty base of the bosses that draw themselves (JefeLook)
+                all++; int here = 0, states = 0, frozen = 0; var todo = new System.Collections.Generic.Stack<UnityEditor.Animations.AnimatorStateMachine>(c.layers.Select(l => l.stateMachine));
+                while (todo.Count > 0) { var m = todo.Pop(); foreach (var ch in m.stateMachines) todo.Push(ch.stateMachine); foreach (var st in m.states) { states++; if (st.state.motion == null) frozen++; } }
+                foreach (var k in c.animationClips) if (HasPictures(k)) here++;
+                clips += here; if (here < c.animationClips.Length || here == 0 || frozen > 0) bad.Add($"{c.name}: {here} de {c.animationClips.Length} clips, {frozen} de {states} estados sin movimiento");
+                if (all % 12 == 0) EditorUtility.UnloadUnusedAssetsImmediate();          // each clip brings its pictures with it: all of them together fill the memory
+            }
+            int sets = 0;                                          // the weapon sets swap the clips of their class
+            foreach (var guid in AssetDatabase.FindAssets("t:AnimatorOverrideController", new[] { "Assets" }))
+            {
+                var c = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(AssetDatabase.GUIDToAssetPath(guid)); if (c == null) continue; sets++;
+                if (c.runtimeAnimatorController == null || c.animationClips.Length == 0 || c.animationClips.Any(k => !HasPictures(k))) bad.Add(c.name); else clips += c.animationClips.Length;
+                if (sets % 6 == 0) EditorUtility.UnloadUnusedAssetsImmediate();
+            }
+            EditorUtility.UnloadUnusedAssetsImmediate(); GC.Collect();       // the build needs all the memory there is
+            Debug.Log($"[Release] Animaciones: {all} controladores, {sets} juegos de armas, {clips} clips, con fallos {bad.Count}: {string.Join(", ", bad.Take(20))}");
+            if (all > 0 && bad.Count == 0) return true;
+            EditorUtility.DisplayDialog("Faltan animaciones", "El juego saldría con personajes quietos:\n\n" + (all == 0 ? "no hay ningún controlador" : string.Join("\n", bad.Take(20))), "OK");
+            return false;
+        }
+
+        /// <summary>A clip that changes pictures and has them all lost shows nothing (a clip that only moves or tints is fine).</summary>
+        static bool HasPictures(AnimationClip k)
+        {
+            if (k == null) return false; var b = AnimationUtility.GetObjectReferenceCurveBindings(k);
+            return b.Length == 0 || b.Any(x => AnimationUtility.GetObjectReferenceCurve(k, x).Any(f => f.value != null));
+        }
+
         static void ApplyIcon()
         {
             var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);

@@ -39,8 +39,12 @@ namespace WoodsGame
         /// <summary>Heavy button held down (charged attack). Keyboard: K / X / right mouse; tests: VirtualInput.heavyHeld.</summary>
         public static bool HeavyHeld => Source is VirtualInput v ? v.heavyHeld
             : (Source is TouchControls t && t.HeavyHeld)
-              || ((Source is KeyboardInput || Source is TouchControls) && (Input.GetKey(KeyCode.K) || Input.GetKey(KeyCode.X) || (Input.GetMouseButton(1) && !TouchControls.Active)));
+              || ((Source is KeyboardInput || Source is TouchControls) && (Input.GetKey(KeyCode.K) || (Input.GetKey(KeyCode.X) && !MouseAim.Active) || (Input.GetMouseButton(1) && !TouchControls.Active)));
         public static bool Special => Source.Special;
+        /// <summary>L (or its button) kept down: the Mago turns the pages of his grimoire.</summary>
+        public static bool SpecialHeld => Source is VirtualInput v ? v.specialHeld : (Source is TouchControls t && t.SpecialHeld) || ((Source is KeyboardInput || Source is TouchControls) && (Input.GetKey(KeyCode.L) || Input.GetKey(KeyCode.X) && MouseAim.Active));
+        /// <summary>The mouse wheel: +1 the next spell, -1 the one before.</summary>
+        public static int SpellWheel => Source is KeyboardInput ? (Input.mouseScrollDelta.y < -0.1f ? 1 : Input.mouseScrollDelta.y > 0.1f ? -1 : 0) : 0;
         public static bool Roll => Source.Roll;
         public static bool Interact => Source.Interact;
         public static bool Potion => Source.Potion;
@@ -61,7 +65,17 @@ namespace WoodsGame
         /// <summary>H: the skill tree (keyboard only, outside the IInputSource interface).</summary>
         public static bool Skills => (Source is TouchControls t && t.Skills) || ((Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.H));
         /// <summary>B: building mode (keyboard B or the touch "OBRAR" button).</summary>
+        /// <summary>G: the quick bar editor (what goes on Q and on 1, 2, 3).</summary>
+        public static bool Loadout => (Source is TouchControls t && t.Loadout) || ((Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.G));
         public static bool Build => (Source is TouchControls t && t.Build) || ((Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.B));
+        /// <summary>Y: the album (also from the list of missions).</summary>
+        /// <summary>T: the tray of goals slides in or out.</summary>
+        public static bool Tray => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.T);
+        public static bool Album => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.Y);
+        /// <summary>O: the gazette (also from the list of missions).</summary>
+        public static bool News => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.O);
+        /// <summary>N: get on or off your mount. On a phone the summon button does it (unless you carry the Summoner's curse).</summary>
+        public static bool Mount => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.N) || Source is TouchControls && Source.Summon && GameManager.State != null && !Summoning.Cursed;
         /// <summary>1, 2, 3 (top row or keypad): the active skill on that key (0..2), -1 when none was pressed.</summary>
         public static int AbilitySlot
         {
@@ -83,7 +97,7 @@ namespace WoodsGame
         /// <summary>The mouse buttons count as attack / heavy / block. Off inside the touch controls: on a phone every touch
         /// is also reported as a left click, so tapping any button would attack too.</summary>
         public bool useMouse = true;
-        bool M(int b) => useMouse && Input.GetMouseButtonDown(b);
+        bool M(int b) => useMouse && Input.GetMouseButtonDown(b) && !Hud.OverTray;
         bool MH(int b) => useMouse && Input.GetMouseButton(b);
         static bool K(KeyCode a) => Input.GetKeyDown(a);
         static bool H(KeyCode a) => Input.GetKey(a);
@@ -100,9 +114,9 @@ namespace WoodsGame
         }
         public bool Run => H(KeyCode.LeftShift) || H(KeyCode.RightShift);
         public bool Attack => K(KeyCode.J) || K(KeyCode.Z) || M(0);
-        public bool Heavy => K(KeyCode.K) || K(KeyCode.X) || M(1);
-        public bool Special => K(KeyCode.L);
-        public bool Roll => K(KeyCode.Space);
+        public bool Heavy => K(KeyCode.K) || (K(KeyCode.X) && !MouseAim.Active) || M(1);
+        public bool Special => K(KeyCode.L) || (K(KeyCode.X) && MouseAim.Active);      // with the mouse, X: the left hand is on WASD
+        public bool Roll => K(KeyCode.Space) || M(3);
         public bool Interact => K(KeyCode.E);
         public bool Potion => K(KeyCode.Q);
         public bool Pause => K(KeyCode.Escape) || K(KeyCode.P);
@@ -116,7 +130,7 @@ namespace WoodsGame
         public bool Right => K(KeyCode.D) || K(KeyCode.RightArrow);
         public bool Character => K(KeyCode.C);
         public bool Block => H(KeyCode.LeftControl) || H(KeyCode.U) || MH(2);
-        public bool Parry => K(KeyCode.F);
+        public bool Parry => K(KeyCode.F) || M(4) || (M(2) && MouseAim.Active);        // the wheel button: parry, and kept down, block
         public bool Cycle => K(KeyCode.R);
         public bool Summon => K(KeyCode.V);
     }
@@ -127,7 +141,9 @@ namespace WoodsGame
         public Vector2 move;
         public bool run;
         public bool heavyHeld;
-        public bool block;
+        public bool block, specialHeld, attackHeld, assist;
+        /// <summary>Playing with the mouse, its pointer here (world).</summary>
+        public Vector2? aim;
         int _attack, _heavy, _special, _roll, _interact, _potion, _pause, _confirm, _up, _down, _map, _journal, _left, _right, _character, _inventory, _parry, _cycle, _summon;
 
         public void Press(string action)

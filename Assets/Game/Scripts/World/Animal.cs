@@ -48,7 +48,9 @@ namespace WoodsGame
             _hp = GetComponent<Health>(); _hp.team = Team.Neutral; _hp.invulnerableAfterHit = 0.3f; _hp.Init(maxHP);
             _hp.Damaged += OnHit; _hp.Died += OnDied;
             if (friendly) _hp.filter = d => { d.amount = 0; return d; };      // nobody hurts the kitten
-            _home = _target = transform.position;
+            _home = _target = transform.position; HomeKey = $"{Mathf.RoundToInt(_home.x)}_{Mathf.RoundToInt(_home.y)}";
+            transform.localScale = Vector3.one * AnimalSize.Scale(species);            // its real size beside a person
+            if (!friendly && !shy && !aggressive) gameObject.AddComponent<FarmAnimal>();
             _anim = Random.value * 2f;
             _nextThink = Time.time + Random.Range(0.5f, 3f);
             CreatureSleep.Add(this);
@@ -58,6 +60,8 @@ namespace WoodsGame
         public bool CanSleep => !_hp.IsDead && !_petting && !Following && !Angry;
         public void Freeze() { _vel = Vector2.zero; if (_rb.simulated) { _rb.linearVelocity = Vector2.zero; _rb.simulated = false; } }
 
+        /// <summary>Where it lives: tells one cow from the next in the save.</summary>
+        public string HomeKey { get; private set; }
         float _nextCall;
 
         void Update()

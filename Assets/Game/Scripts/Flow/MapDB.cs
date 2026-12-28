@@ -171,6 +171,14 @@ namespace WoodsGame
                 }
             }
             _worldRegions = regions.ToArray();
+            // the places made at runtime (2026-12-07): the Poison Swamp (west of Noxheim) and the Sunken Mire beneath it
+            PoisonSwamp.Carve(_worldRegions);
+            SunkenCave.CarveRegions(_worldRegions);
+            _regionNames[PoisonSwamp.Region] = PoisonSwamp.Name;
+            _regionNames[SunkenCave.Region] = SunkenCave.Title;
+            if (!_places.Exists(x => x.id == SunkenCave.Id)) _places.Add(SunkenCave.Place());
+            SouthLands.AddPlaces(_places, WorldH);                       // the Southern Lands (2026-12-07)
+            SouthLands.AddNames(_regionNames);
         }
     }
 }

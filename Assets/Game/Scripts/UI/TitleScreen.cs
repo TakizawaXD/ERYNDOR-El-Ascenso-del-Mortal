@@ -1,37 +1,51 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>ERYNDOR title screen: the illustration (with its own menu texts) shown full screen without distortion,
-    /// and invisible buttons laid exactly over the six options printed in it. Hover / W-S highlight an option with a
-    /// soft glow and a retro blip; click / Enter runs it. Nothing is drawn over the texts except that discreet glow.</summary>
+    /// <summary>The ERYNDOR title screen (2026-12-26): the hero before the eclipse. The picture was cut into pieces by
+    /// Tools/portada/cortar.py (Resources/Titulo): the stones, the words and the lights are their own images, and the cape, the fire of
+    /// the eclipse, clouds, waterfall, banner and grass move inside the picture (TitleLife.shader). It covers the whole window at any
+    /// shape. Hover / W-S choose an option, click / Enter runs it.</summary>
     public class TitleScreen : MonoBehaviour
     {
-        // option boxes measured on the 1672x941 image (pixels from the top-left), one per printed option
-        public const float ImgW = 1672, ImgH = 941;
-        // 2026-12-04: six options (Cooperativo added under Nueva Partida, the image re-laid with 42 px rows)
-        static readonly float[] RowCenterY = { 516f, 558f, 600f, 642f, 684f, 726f };
         public const int Count = 6;
-        const float RowX0 = 672, RowX1 = 1000, RowH = 40;
         public static readonly string[] Names = { "Continuar", "Nueva Partida", "Cooperativo", "Opciones", "Créditos", "Salir" };
+        public const float ImgW = 1672, ImgH = 941;
+        // where things are in the picture, in its own pixels from the top-left
+        static readonly float[] RowY = { 459, 531, 592, 650, 708, 766 }, WordY = { 436, 508, 570, 628, 684, 743 };
+        const float WordX = 252, WordXOn = 232;
 
         Action[] _actions;
         bool[] _enabled;
-        readonly Image[] _glow = new Image[Count];
-        readonly Image[] _shade = new Image[Count];
         readonly Button[] _buttons = new Button[Count];
+        readonly Image[] _word = new Image[Count];
+        readonly float[] _on = new float[Count];
+        readonly Image[] _gem = new Image[Count];
         int _index = -1;
-        float _t, _openedAt;
-        // the selection cursor: a purple frame with a soft fill and a white arrow, sliding to the chosen option
-        RectTransform _cursor, _arrow;
-        Vector2 _curMin, _curMax;
-        static readonly Color CursorFill = new Color(0.45f, 0.1f, 0.95f, 0.28f), CursorEdge = new Color(0.62f, 0.2f, 1f, 0.95f);
+        float _t, _openedAt, _curY, _freeAt;
+        RectTransform _root, _scene, _frame, _sheen;
+        Image _fade, _halo, _windows, _crystals, _frameArt;
+        Material _life;
+        Text _save;
+
+        class Stone { public RectTransform rt; public Vector2 home; public float phase, amp; }
+        readonly List<Stone> _stones = new List<Stone>();
+        class Ember { public RectTransform rt; public Image im; public Vector2 pos, vel; public float life, age; }
+        readonly List<Ember> _embers = new List<Ember>();
+        readonly List<(Image im, float phase, float speed)> _stars = new List<(Image, float, float)>();
+
+        static readonly Color Ink = new Color(0.79f, 0.74f, 0.79f), Lit = new Color32(0xff, 0xd2, 0x7a, 0xff);
 
         /// <summary>Set while a dialog (options, credits, exit) is on top: the title ignores input.</summary>
         public Func<bool> blocked;
+
+        static TitleScreen _current;
+        /// <summary>The title is up with no dialog over it: on a phone its words are the buttons, the d-pad would cover them.</summary>
+        public static bool TapOnly => _current && !(_current.blocked != null && _current.blocked());
 
         public int Index => _index;
         public bool IsEnabled(int i) => _enabled[i];
@@ -39,15 +53,123 @@ namespace WoodsGame
         /// <summary>Turns an option on or off (Continuar appears when a save arrives from the cloud).</summary>
         public void SetEnabled(int i, bool on)
         {
-            if (i < 0 || i >= Count || _enabled[i] == on) return;
+            if (i < 0 || i >= Count) return;
+            if (i == 0) SaveLine();
+            if (_enabled[i] == on) return;
             _enabled[i] = on;
             _buttons[i].interactable = on;
-            _shade[i].color = new Color(0.03f, 0.02f, 0.08f, on ? 0f : 0.62f);
             if (!on && _index == i) Move(1);
         }
 
+        // ---------------------------------------------------------------- the art
+        static readonly Dictionary<string, Sprite> _art = new Dictionary<string, Sprite>();
+
+        /// <summary>A layer. They are stored as raw PNG bytes so no import setting can blur or resize them.</summary>
+        static Sprite Art(string name, bool map = false)
+        {
+            if (_art.TryGetValue(name, out var s) && s) return s;
+            var ta = Resources.Load<TextAsset>("Titulo/" + name);
+            if (!ta) return null;
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false, map) { name = name };
+            tex.LoadImage(ta.bytes, true); tex.filterMode = FilterMode.Bilinear; tex.wrapMode = TextureWrapMode.Clamp;
+            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), 1, 0, SpriteMeshType.FullRect);
+            Resources.UnloadAsset(ta);
+            return _art[name] = s;
+        }
+
+        static Image Pic(Transform parent, string name, Sprite s, float x, float y)
+        {
+            var im = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            im.transform.SetParent(parent, false); im.sprite = s; im.raycastTarget = false;
+            var r = im.rectTransform; r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
+            r.anchoredPosition = new Vector2(x, -y); r.sizeDelta = s ? s.rect.size : Vector2.zero;
+            return im;
+        }
+
+        static readonly Vector2[] Stair = { new Vector2(1173, 396), new Vector2(1115, 422), new Vector2(1047, 474), new Vector2(1106, 528), new Vector2(1014, 564), new Vector2(1078, 619), new Vector2(978, 650), new Vector2(1015, 693) };
+
+        void BuildScene()
+        {
+            var back = new GameObject("Night", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            back.transform.SetParent(_root, false); UIRoot.Stretch(back.rectTransform); back.sprite = Art("fondo"); back.color = new Color(0.2f, 0.18f, 0.24f);      // only seen at the sides of an extremely wide window
+            back.raycastTarget = false;
+            _scene = UIRoot.Rect(_root, "Scene", new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(ImgW, ImgH));
+            var pic = Pic(_scene, "Art", Art("fondo"), 0, 0);
+            var sh = Resources.Load<Shader>("TitleLife"); var a = Art("mover1", true); var b = Art("mover2", true);
+            if (sh && sh.isSupported && a && b)
+            {
+                _life = new Material(sh) { hideFlags = HideFlags.DontSave };
+                _life.SetTexture("_MoveA", a.texture); _life.SetTexture("_MoveB", b.texture); pic.material = _life;
+            }
+            _halo = Pic(_scene, "Halo", Art("halo"), 1066, 22);
+            _windows = Pic(_scene, "Windows", Art("ventanas"), 1150, 440);
+            _crystals = Pic(_scene, "Crystals", Art("cristales"), 60, 0);
+            var letters = Pic(_scene, "Letters", Art("letras"), 148, 108); letters.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var sheen = Pic(letters.transform, "Sheen", null, 0, 0); sheen.color = new Color(1f, 0.97f, 0.85f, 0.55f);
+            _sheen = sheen.rectTransform; _sheen.pivot = new Vector2(0.5f, 0.5f); _sheen.sizeDelta = new Vector2(42, 420); _sheen.localRotation = Quaternion.Euler(0, 0, -24);
+            for (int i = 0; i < Stair.Length; i++)
+            {
+                var im = Pic(_scene, "Stone", Art("piedra" + i), Stair[i].x, Stair[i].y);
+                _stones.Add(new Stone { rt = im.rectTransform, home = im.rectTransform.anchoredPosition, phase = i * 0.9f, amp = 4.5f });
+            }
+            var rng = new System.Random(12);
+            for (int i = 0; i < 24; i++)
+            {
+                var st = Pic(_scene, "Star", null, rng.Next(400, 1660), rng.Next(6, 100)); st.rectTransform.sizeDelta = Vector2.one * 3;
+                _stars.Add((st, (float)rng.NextDouble() * 6.28f, 0.8f + (float)rng.NextDouble() * 2f));
+            }
+            var air = UIRoot.Rect(_scene, "Embers", new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, new Vector2(ImgW, ImgH));
+            for (int i = 0; i < 46; i++)
+            {
+                var im = Pic(air, "Ember", null, 0, 0); im.rectTransform.sizeDelta = Vector2.one * (i % 4 == 0 ? 6 : 3);
+                var e = new Ember { rt = im.rectTransform, im = im }; Light(e); e.age = UnityEngine.Random.value * e.life; e.pos += e.vel * e.age; _embers.Add(e);
+            }
+        }
+
+        void OnDestroy() { if (_life) Destroy(_life); }
+
+        static void Light(Ember e)
+        {
+            e.age = 0; e.life = UnityEngine.Random.Range(5f, 11f);
+            e.pos = new Vector2(UnityEngine.Random.Range(760f, 1672f), -UnityEngine.Random.Range(480f, 960f));
+            e.vel = new Vector2(UnityEngine.Random.Range(-70f, -20f), UnityEngine.Random.Range(14f, 52f));
+        }
+
+        // ---------------------------------------------------------------- the words
+        void BuildMenu()
+        {
+            _frameArt = Pic(_scene, "Frame", Art("marco"), 150, 0); _frame = _frameArt.rectTransform;
+            for (int i = 0; i < Count; i++)
+            {
+                float top = i == 0 ? 420 : (RowY[i - 1] + RowY[i]) / 2, end = i == Count - 1 ? 798 : (RowY[i] + RowY[i + 1]) / 2;
+                var rt = UIRoot.Rect(_scene, "Option_" + Names[i].Replace(" ", ""), new Vector2(0, 1), new Vector2(0, 1), new Vector2(170, -top), new Vector2(420, end - top));
+                var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0);      // invisible, but it catches the mouse
+                var b = rt.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = hit; b.interactable = _enabled[i];
+                int k = i;
+                b.onClick.AddListener(() => { Select(k, false); if (_index == k) Confirm(); });
+                var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ => { if (!Blocked()) Select(k, true); });
+                rt.gameObject.AddComponent<EventTrigger>().triggers.Add(enter);
+                _buttons[i] = b;
+                _gem[i] = Pic(rt, "Gem", Art("rombo"), 196 - 170, RowY[i] - 19 - top);
+                _word[i] = Pic(rt, "Word", Art("palabra" + i), WordX - 170, WordY[i] - top);
+            }
+            _save = UIRoot.Label(_scene, "", new Vector2(0, 1), new Vector2(612, -RowY[0]), TextAnchor.MiddleLeft, Lit);
+            _save.rectTransform.pivot = new Vector2(0, 0.5f); _save.transform.localScale = Vector3.one * 3f;
+            SaveLine();
+        }
+
+        /// <summary>Who is waiting behind "Continuar".</summary>
+        void SaveLine()
+        {
+            if (!_save) return;
+            var s = GameManager.CanContinue ? SaveSystem.Peek(SaveSystem.LastSlot) : null;
+            var k = s != null ? KnightClass.Get(s.Look) : null;
+            _save.text = s == null ? "" : UIRoot.Pretty($"{(string.IsNullOrWhiteSpace(s.heroName) ? k != null ? k.name : "Héroe" : s.heroName.Trim())} · Nv {s.level}");
+        }
+
         /// <summary>Builds the screen. actions: Continuar, Nueva Partida, Cooperativo, Opciones, Créditos, Salir.</summary>
-        public static TitleScreen Create(Transform parent, Sprite art, Action[] actions, bool canContinue)
+        public static TitleScreen Create(Transform parent, Action[] actions, bool canContinue)
         {
             var go = new GameObject("TitleScreen", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.transform.SetParent(parent, false);
@@ -56,112 +178,24 @@ namespace WoodsGame
             var sc = go.GetComponent<CanvasScaler>();
             sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             sc.referenceResolution = new Vector2(ImgW, ImgH);
-            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 0.5f;
-
-            // black letterbox behind, then the picture kept at its own aspect ratio
-            var back = new GameObject("Letterbox", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            back.transform.SetParent(go.transform, false); UIRoot.Stretch(back.rectTransform); back.color = Color.black; back.raycastTarget = false;
-            var frame = new GameObject("Picture", typeof(RectTransform), typeof(AspectRatioFitter)).GetComponent<RectTransform>();
-            frame.SetParent(go.transform, false); UIRoot.Stretch(frame);
-            var fit = frame.GetComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent; fit.aspectRatio = ImgW / ImgH;
-            var bg = new GameObject("Background", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            bg.transform.SetParent(frame, false); UIRoot.Stretch(bg.rectTransform);
-            bg.sprite = art; bg.preserveAspect = true; bg.raycastTarget = false; bg.color = Color.white;
+            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             var t = go.AddComponent<TitleScreen>();
+            t._root = (RectTransform)go.transform; _current = t;
             t._actions = actions;
             t._enabled = new[] { canContinue, true, true, true, true, true };
-            for (int i = 0; i < Count; i++) t.MakeHitbox(frame, i);
-            t.MakeCursor(frame);
+            t.BuildScene();
+            t.BuildMenu();
+            t._fade = new GameObject("Fade", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            t._fade.transform.SetParent(go.transform, false); UIRoot.Stretch(t._fade.rectTransform); t._fade.color = Color.black; t._fade.raycastTarget = false;
             t.Select(canContinue ? 0 : 1, false);
-            t.Row(t._index, out t._curMin, out t._curMax);
+            t._curY = RowY[t._index];
             t._openedAt = Time.unscaledTime;
+            t.Animate(0);
             return t;
         }
 
-        /// <summary>Anchors of a printed option row (fractions of the picture).</summary>
-        void Row(int i, out Vector2 min, out Vector2 max)
-        {
-            i = Mathf.Clamp(i, 0, Count - 1);
-            float cy = RowCenterY[i];
-            min = new Vector2(RowX0 / ImgW, 1f - (cy + RowH / 2) / ImgH);
-            max = new Vector2(RowX1 / ImgW, 1f - (cy - RowH / 2) / ImgH);
-        }
-
-        static Sprite _tri;
-        static Sprite Triangle()
-        {
-            if (_tri) return _tri;
-            const int W = 9, H = 13;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float half = (H - 1) / 2f, d = Mathf.Abs(y - half);
-                    bool inside = x <= (W - 1) * (1f - d / half) + 0.01f;
-                    bool edge = inside && (x == 0 || x > (W - 1) * (1f - (d + 1) / half));
-                    tex.SetPixel(x, y, !inside ? Color.clear : edge ? new Color(0.85f, 0.8f, 0.95f) : Color.white);
-                }
-            tex.Apply();
-            return _tri = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 1);
-        }
-
-        void MakeCursor(RectTransform frame)
-        {
-            _cursor = new GameObject("Cursor", typeof(RectTransform)).GetComponent<RectTransform>();
-            _cursor.SetParent(frame, false);
-            _cursor.offsetMin = _cursor.offsetMax = Vector2.zero;
-            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            fill.transform.SetParent(_cursor, false); UIRoot.Stretch(fill.rectTransform); fill.color = CursorFill; fill.raycastTarget = false;
-            void Edge(Vector2 aMin, Vector2 aMax, Vector2 size)
-            {
-                var e = new GameObject("Edge", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                e.transform.SetParent(_cursor, false); e.color = CursorEdge; e.raycastTarget = false;
-                var r = e.rectTransform; r.anchorMin = aMin; r.anchorMax = aMax; r.sizeDelta = size; r.anchoredPosition = Vector2.zero;
-            }
-            Edge(new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 4));     // top
-            Edge(new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 4));     // bottom
-            Edge(new Vector2(0, 0), new Vector2(0, 1), new Vector2(4, 0));     // left
-            Edge(new Vector2(1, 0), new Vector2(1, 1), new Vector2(4, 0));     // right
-            var arrow = new GameObject("Arrow", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            arrow.transform.SetParent(_cursor, false); arrow.sprite = Triangle(); arrow.raycastTarget = false;
-            _arrow = arrow.rectTransform; _arrow.anchorMin = _arrow.anchorMax = new Vector2(0, 0.5f);
-            _arrow.sizeDelta = new Vector2(27, 39); _arrow.anchoredPosition = new Vector2(30, 0);
-        }
-
-        void MakeHitbox(RectTransform frame, int i)
-        {
-            var rt = new GameObject("Option_" + Names[i].Replace(" ", ""), typeof(RectTransform)).GetComponent<RectTransform>();
-            rt.SetParent(frame, false);
-            float cy = RowCenterY[i];
-            rt.anchorMin = new Vector2(RowX0 / ImgW, 1f - (cy + RowH / 2) / ImgH);
-            rt.anchorMax = new Vector2(RowX1 / ImgW, 1f - (cy - RowH / 2) / ImgH);
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
-            // invisible hit area (alpha 0 but still catches the mouse)
-            var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(1, 1, 1, 0); hit.raycastTarget = true;
-            var b = rt.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.targetGraphic = hit;
-            int k = i;
-            b.onClick.AddListener(() => { Select(k, false); Confirm(); });
-            var trig = rt.gameObject.AddComponent<EventTrigger>();
-            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            enter.callback.AddListener(_ => { if (!Blocked()) Select(k, true); });
-            trig.triggers.Add(enter);
-            b.interactable = _enabled[i];
-            _buttons[i] = b;
-            // discreet selection: a soft light over the printed row (additive feel through low alpha)
-            var glow = new GameObject("Glow", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            glow.transform.SetParent(rt, false); UIRoot.Stretch(glow.rectTransform);
-            glow.color = new Color(0.85f, 0.7f, 1f, 0f); glow.raycastTarget = false;
-            _glow[i] = glow;
-            // disabled option (no save to continue): dimmed
-            var shade = new GameObject("Disabled", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            shade.transform.SetParent(rt, false); UIRoot.Stretch(shade.rectTransform);
-            shade.color = new Color(0.03f, 0.02f, 0.08f, _enabled[i] ? 0f : 0.62f); shade.raycastTarget = false;
-            _shade[i] = shade;
-        }
-
-        float _freeAt;
-
+        // ---------------------------------------------------------------- choosing
         /// <summary>True while a dialog is open and for a moment after it closes, so the key that closed it
         /// does not also trigger the highlighted option.</summary>
         bool Blocked()
@@ -191,24 +225,52 @@ namespace WoodsGame
             Select(i, true);
         }
 
+        // ---------------------------------------------------------------- every frame
         void Update()
         {
-            _t += Time.unscaledDeltaTime;
-            for (int i = 0; i < Count; i++) _glow[i].color = new Color(0.85f, 0.7f, 1f, 0f);
-            if (_cursor != null && _index >= 0)
-            {
-                // the cursor glides to the chosen row; the arrow bobs a little
-                Row(_index, out var tMin, out var tMax);
-                float k = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
-                _curMin = Vector2.Lerp(_curMin, tMin, k); _curMax = Vector2.Lerp(_curMax, tMax, k);
-                _cursor.anchorMin = _curMin; _cursor.anchorMax = _curMax;
-                _cursor.offsetMin = _cursor.offsetMax = Vector2.zero;
-                _arrow.anchoredPosition = new Vector2(30 + 5f * Mathf.Sin(_t * 6f), 0);
-            }
+            Animate(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
             if (Blocked()) return;
             if (GameInput.Up) Move(-1);
             else if (GameInput.Down) Move(1);
             else if (GameInput.Confirm) Confirm();
         }
+
+        void Animate(float dt)
+        {
+            _t += dt;
+            // the picture covers the window at any shape. A narrow window loses the right side, never the title or the menu;
+            // a very wide one loses a little sky and ground
+            Vector2 win = _root.rect.size; float k0 = Mathf.Min(Cover(win), win.y / 700f);      // from the logo to "Salir" there are 700 px: those always show
+            _scene.localScale = new Vector3(k0, k0, 1);
+            float ox = Mathf.Min((ImgW * k0 - win.x) / 2, 66f * k0), oy = (ImgH * k0 - win.y) * 0.39f; _scene.anchoredPosition = new Vector2(-ox, oy);
+            if (_life) _life.SetFloat("_T", _t);
+            foreach (var s in _stones) s.rt.anchoredPosition = s.home + new Vector2(0, Mathf.Sin(_t * 0.9f + s.phase) * s.amp);
+            _halo.color = new Color(1, 1, 1, 0.35f + 0.25f * Mathf.Sin(_t * 1.3f));
+            _windows.color = new Color(1, 1, 1, 0.15f + 0.6f * Mathf.PerlinNoise(_t * 1.6f, 0));
+            _crystals.color = new Color(1, 1, 1, 0.35f + 0.35f * Mathf.Sin(_t * 1.8f));
+            foreach (var s in _stars) s.im.color = new Color(1f, 0.72f, 0.6f, 0.9f * Mathf.Pow(0.5f + 0.5f * Mathf.Sin(_t * s.speed + s.phase), 3f));
+            foreach (var e in _embers)
+            {
+                e.age += dt; if (e.age > e.life) Light(e);
+                e.pos += new Vector2(e.vel.x, e.vel.y + Mathf.Sin(_t * 2f + e.life * 9f) * 14f) * dt;
+                e.rt.anchoredPosition = e.pos; float k = Mathf.Sin(e.age / e.life * Mathf.PI);
+                e.im.color = new Color(1f, 0.55f + 0.3f * k, 0.28f, k * 0.9f);
+            }
+            // the words
+            _curY = Mathf.Lerp(_curY, RowY[_index], 1f - Mathf.Exp(-20f * dt));
+            _frame.anchoredPosition = new Vector2(150, -(_curY - 57)); _frameArt.color = new Color(1, 1, 1, 0.9f + 0.1f * Mathf.Sin(_t * 4f));
+            for (int i = 0; i < Count; i++)
+            {
+                _on[i] = Mathf.MoveTowards(_on[i], i == _index ? 1f : 0f, dt * 8f);
+                var c = Color.Lerp(Ink, Color.white, _on[i]); c.a = _enabled[i] ? 1f : 0.32f; _word[i].color = c;
+                _gem[i].color = new Color(1, 1, 1, (1f - _on[i]) * c.a);
+                var r = _word[i].rectTransform; r.anchoredPosition = new Vector2(Mathf.Lerp(WordX, WordXOn, _on[i]) - 170, r.anchoredPosition.y);
+            }
+            _sheen.anchoredPosition = new Vector2(-120 + Mathf.Repeat(_t, 7f) * 620f, -96);
+            float f = Mathf.Clamp01(1f - (_t - 0.05f) / 0.9f); _fade.color = new Color(0, 0, 0, f * f); if (f <= 0 && _fade.enabled) _fade.enabled = false;
+        }
+
+        /// <summary>How much the picture grows so that no edge of the window is left bare.</summary>
+        public static float Cover(Vector2 win) => Mathf.Max(win.x / ImgW, win.y / ImgH);
     }
 }

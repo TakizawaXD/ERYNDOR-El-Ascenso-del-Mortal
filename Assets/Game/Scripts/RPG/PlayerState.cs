@@ -35,14 +35,18 @@ namespace WoodsGame
 
         // ---------------------------------------------------------------- stats + inventory
         public int maxHP = 12, hp = 12, coins, arrows = 10, potions, kills;   // potions: legacy (old saves), see Migrate
+        public int bank;                                           // coins kept at the bank: safe when you fall (2026-12-07)
         public int level = 1, xp;
         public int mana = -1;                                 // magic classes (Mago, Sacerdotisa): -1 = full (old saves)
         public int swordBonus, heartsBought;
+        public List<RealmState> realms = new List<RealmState>();    // the six kingdoms (2026-12-26): favour, titles, houses, what is going on
+        public int altarHearts, altarPoints;                        // what the altars and the errands of Hell gave (2026-12-25)
         public int orcKills, bloodKills, demonKills, chestsOpened, eliteKills, champions, hellKills, treesCut;
         public List<BuiltThing> built = new List<BuiltThing>();      // things you built (B): kind and position
         public float pinX = -1, pinY = -1;                    // the destination marked on the map (-1: none), its name and map (2026-12-05)
         public string pinName = "", pinMap = "";
-        public bool HasPin => pinX >= 0 && pinY >= 0;
+        public bool HasPin => Is(pinX, pinY); public bool HasRest => Is(saveX, saveY); public bool HasAuto => Is(autoX, autoY);
+        static bool Is(float x, float y) => !(x == -1f && y == -1f);         // the south and the kingdoms lie at negative numbers: only (-1, -1) means none
         public List<LookEntry> look = new List<LookEntry>();         // hero customisation: colour of each garment (HeroLook)
         public int lookVersion = 1;
         public List<string> skills = new List<string>();             // skill tree (SkillDB): one entry per learned rank
@@ -69,12 +73,36 @@ namespace WoodsGame
         public LostSoul soul = new LostSoul();                      // what you carried when you last fell (HeroSoul)
         public List<ItemStack> stash = new List<ItemStack>();      // camp storage (shared by every camp)
         public List<ItemStack> upgrades = new List<ItemStack>();   // equipment id -> forge level (+1..+5)
+        // the hunting loop (Farming, 2026-12-07)
+        public List<ItemStack> huntKills = new List<ItemStack>();  // enemy type -> kills (hunting mastery)
+        public int bestStreak, bestStreakToday, dailyDay;
+        public List<string> daily = new List<string>();            // today's challenges: "kind|n|base|done"
         public List<ItemStack> wear = new List<ItemStack>();       // equipment id -> durability lost
         public string quick = "venda";                             // selected quick item (Q uses it, R cycles)
+        public string spell = "rayo";                               // the Mago's spell on the L key (Spellbook)
         public string ammo = "";                                   // special arrows loaded in the bow
+        public float hungerSpent;                                  // 0 = fed, 100 = starving (Survival)
         public string oil = ""; public int oilHits;                // weapon oil and the hits it has left
         public List<NpcMemory> npcs = new List<NpcMemory>();       // what every townsperson remembers about you
         public List<string> summons = new List<string>();          // enemy types bound by the Summoner's curse (max 4)
+        public List<string> cats = new List<string>();             // tamed cats (v1.1.0): "coat|name|scratches"
+        public int activeCat = -1;                                 // the one that walks with you (-1: none)
+        public bool catWaits;                                      // told to wait where it is
+        // v2.0: the homestead and the trades
+        public List<string> pets = new List<string>(); public string pet = "";   // exotic companions owned, and the one with you
+        public List<string> mounts = new List<string>(); public string mount = "";      // the stable and the one that is saddled
+        public WorldLife life = new WorldLife();                                       // the living world (WorldSim)
+        public List<string> settlers = new List<string>(); public string guest = "";    // who lives at your base ("trade|name") and who asks to
+        public int settlerDay, siegeDay, siegesWon;
+        public List<string> ill = new List<string>(), immune = new List<string>();     // illnesses "id|minute caught" and "id|immune until"
+        public int docStep, docBase, docDay = -1, healDay = -1; public bool docOn; public string docTown = "", docJob = "";   // the missions of the doctors (Doctors)
+        public int cycle;                                          // times the story was started again with the same hero (Ascension)
+        public string ending = ""; public List<string> endings = new List<string>();   // how this story ended, and every ending ever seen
+        public List<ItemStack> album = new List<ItemStack>();      // what you have found: "pez:trucha", "planta:bayas" -> times (Album)
+        public string track = "", lastEvent = "";                       // mission followed; last world event
+        public int worldSeed, eventsWon, harvests; public bool signsTold;          // what makes this world unlike any other (WorldEvents)
+        public List<ItemStack> jobs = new List<ItemStack>();       // trade -> orders delivered (JobBoard)
+        public string job = ""; public int jobDay, jobsToday, fishCaught;
         public bool migrated;                                      // old saves: potions turned into medicine once
         public List<string> achievements = new List<string>();     // unlocked achievements (Achievements)
         public List<JournalEntry> journal = new List<JournalEntry>();   // written on save, for the account page on the web
@@ -102,15 +130,40 @@ namespace WoodsGame
             return k;
         }
 
-        /// <summary>Adds to the bag up to the carry cap; the rest is sent to the camp storage. Returns how many went to storage.</summary>
+        // ---------------------------------------------------------------- how much fits (v2.0)
+        public const int BagSlots = 24, ChestSlots = 16;
+        /// <summary>Different things your chests can hold: every chest you build adds sixteen.</summary>
+        public int StoreSlots { get { int n = 0; foreach (var b in built) if (b.kind == "baul") n += ChestSlots; return n; } }
+
+        /// <summary>How many of this still fit in the bag.</summary>
+        public int Room(string id)
+        {
+            var m = CraftDB.Get(id); if (m == null) return 0;
+            int have = InBag(id);
+            return have == 0 && bag.Count >= BagSlots ? 0 : Mathf.Max(0, m.BagCap - have);
+        }
+        public bool ChestRoom(string id) => InStash(id) > 0 && stash.Count <= StoreSlots || stash.Count < StoreSlots;
+
+        /// <summary>Takes from the world what fits in the bag; returns how many were taken (the rest stays where it was).</summary>
+        public int Take(string id, int n)
+        {
+            int k = Mathf.Min(n, Room(id));
+            if (k > 0) { AddTo(bag, id, k); if (CraftDB.Get(id).Consumable && !QuickReady(quick)) quick = id; }
+            return Mathf.Max(0, k);
+        }
+
+        /// <summary>Experience from peaceful work.</summary>
+        public void AddXpSafe(int n) { if (n > 0) Progression.AddXP(n); }
+
+        /// <summary>For rewards, which are never lost. Adds to the bag up to the carry cap; the rest is sent to the camp storage. Returns how many went to storage.</summary>
         public int Give(string id, int n = 1)
         {
             var m = CraftDB.Get(id); if (m == null || n <= 0) return 0;
-            int room = Mathf.Max(0, m.BagCap - InBag(id));
+            int room = Room(id);
             int toBag = Mathf.Min(room, n);
             AddTo(bag, id, toBag);
             AddTo(stash, id, n - toBag);
-            if (m.Consumable && (string.IsNullOrEmpty(quick) || InBag(quick) == 0)) quick = id;
+            if (m.Consumable && !QuickReady(quick)) quick = id;
             return n - toBag;
         }
 
@@ -142,9 +195,15 @@ namespace WoodsGame
         public void Upgrade(string itemId) { AddTo(upgrades, itemId, 1); RecalcHP(false); }
 
         /// <summary>Consumables in the bag, in a stable order (the quick slot cycles through these).</summary>
+        /// <summary>The healing flasks on the quick slot (2026-12-07): chosen like any item, so Q can hold food, a remedy or the flask.</summary>
+        public const string FlaskQuick = "@frasco";
+        /// <summary>Is this quick choice still usable (the flask always is: it refills at a campfire)?</summary>
+        public bool QuickReady(string id) => id == FlaskQuick ? FlaskMax > 0 : !string.IsNullOrEmpty(id) && InBag(id) > 0;
+
         public List<string> QuickItems()
         {
             var l = new List<string>();
+            if (FlaskMax > 0) l.Add(FlaskQuick);
             foreach (var m in CraftDB.Mats) if (m.Consumable && InBag(m.id) > 0) l.Add(m.id);
             return l;
         }
@@ -248,12 +307,12 @@ namespace WoodsGame
             abilitySlots[slot] = id;
         }
 
-        public const int MaxLevel = 80;
+        public const int MaxLevel = 100;                     // 100 since 2026-12-07 (it was 80)
         /// <summary>Each level costs more than the last, and the gap keeps growing (2026-11-30): 8, 15, 25, 37, 54... 175 at
         /// level 10, 627 at 20, 1351 at 29 (it was a straight line: 8 + 6 per level).</summary>
         /// Level cap 80 (2026-11-30): the curve keeps climbing and gets a cubic term, so the last levels are a long road:
-        /// 10, 20, 31... 217 at level 10, 794 at 20, 1,783 at 30, 5,185 at 50, 14,165 at 79 (enemies give more XP as you
-        /// level, see EnemyController.ScaleToHero: around 60 kills a level at 20, 300 near the cap).
+        /// 10, 20, 31... 217 at level 10, 794 at 20, 1,783 at 30, 5,185 at 50, 14,165 at 79 (a creature is
+        /// always worth the same, see Nature: to keep rising you need worthier foes, not more of the easy ones).
         public int XpToNext
         {
             get
@@ -292,10 +351,13 @@ namespace WoodsGame
         /// <summary>Voluntad: poison, burning (and the like) last less, up to half.</summary>
         public float StatusResist => Mathf.Min(0.5f, 0.025f * EWil);
         /// <summary>Suerte: more coins and better finds on the bodies (1 = normal).</summary>
-        public float LootLuck => 1f + 0.04f * ELuk;
+        public float LootLuck => 1f + 0.04f * ELuk + (Fountain.Lucky ? 0.25f : 0f);     // a coin in a fountain: +25 % for 5 min
 
-        public KnightClass Class => KnightClass.Get(classId);
-        public int MaxHPFromStats => 6 + Mathf.RoundToInt(EVit * 2) + heartsBought * 2 + ArmorItem.hp + CraftDB.UpgradeHP(Level(armor)) + Mods.hp;
+        public KnightClass Class => KnightClass.Get(Look);
+        public string figure = "";                                  // another figure of the class (KnightClass.FiguresOf): "maga"...
+        /// <summary>The id of what is seen: the class, or its other figure.</summary>
+        public string Look => !string.IsNullOrEmpty(figure) && KnightClass.IsFigureOf(classId, figure) ? figure : classId;
+        public int MaxHPFromStats => 6 + Mathf.RoundToInt(EVit * 2) + (heartsBought + altarHearts) * 2 + summits * 5 + ArmorItem.hp + CraftDB.UpgradeHP(Level(armor)) + Mods.hp;
         public int SwordDamage
         {
             get
@@ -309,7 +371,8 @@ namespace WoodsGame
         /// <summary>Arrow damage. Balance (2026-11-28): the bow scaled with half the Dexterity plus a class bonus, pierced two
         /// enemies and every arrow of a multishot bow hit for full damage - far above the melee classes. Now a third of the
         /// Dexterity, no flat class bonus (her perk is the piercing), see PlayerController.ShootArrows for pierce / multishot.</summary>
-        public int ArrowDamage => 1 + Mathf.FloorToInt(EDex / 3) + Bow.damage + CraftDB.UpgradeDamage(Level(bow)) + (ammo == "flecha_plata" ? 2 : 0) + Mods.arrowDmg;
+        public int ArrowDamage => Class.UsesBow ? BaseArrow : Class.GoodBow ? Mathf.Max(1, Mathf.RoundToInt(BaseArrow * 0.85f)) : Mathf.Max(1, Mathf.RoundToInt(BaseArrow * 0.6f));     // v2.0: everybody shoots, but only the Arquera shoots well
+        int BaseArrow => 1 + Mathf.FloorToInt(EDex / 3) + Bow.damage + CraftDB.UpgradeDamage(Level(bow)) + (ammo == "flecha_plata" ? 2 : 0) + Mods.arrowDmg;
         public float CritChance => Mathf.Min(0.5f, 0.022f * EDex + 0.006f * ELuk + Weapon.crit + ArmorItem.crit + (classId == "blade" ? 0.1f : 0f) + Mods.crit);
         public float BowCritChance => Mathf.Min(0.45f, 0.018f * EDex + 0.006f * ELuk + Bow.crit + ArmorItem.crit + Mods.crit);
         public int Armor => Mathf.FloorToInt(EDef / 3) + (classId == "royal" ? 1 : 0) + Mods.armor + (Skill("bulwark") ? 1 : 0) + (Broken(armor) ? 0 : ArmorItem.defense + CraftDB.UpgradeDefense(Level(armor)));                     // flat damage reduction (never below 1 dmg)
@@ -318,12 +381,29 @@ namespace WoodsGame
         public float RollCooldown => Mathf.Max(0.35f, 0.6f - EAgi * 0.012f);
         /// <summary>Healing items heal more with Vitality (and +50% for the Paladin).</summary>
         public int HealPower(int baseHeal) => Mathf.RoundToInt((baseHeal + Mathf.FloorToInt(EVit / 3)) * (classId == "paladin" ? 3 : 2) / 2 * (1f + Mods.healPct));
-        public int PotionHeal => HealPower(6);
+        /// <summary>What one healing flask gives back: 40 % of your life, never less than the old potion.</summary>
+        public int PotionHeal => Mathf.Max(HealPower(6), Mathf.RoundToInt(maxHP * 0.4f));
+
+        // ---------------------------------------------------------------- healing flasks (2026-12-07)
+        // Five that are never used up: Q drinks one, and they all fill again whenever you rest (campfire, bed, altar) or
+        // fall. Each golden seed given to a villager adds one more. They only heal: they cannot be sold, crafted or lost.
+        public const int FlaskStart = 5, FlaskCap = 15;
+        public int flaskMax = FlaskStart, flasks = -1;                 // -1: full (old saves)
+        public int FlaskMax => Mathf.Clamp(flaskMax, FlaskStart, FlaskCap);
+        public int Flasks { get => flasks < 0 ? FlaskMax : Mathf.Min(flasks, FlaskMax); set => flasks = Mathf.Clamp(value, 0, FlaskMax); }
+        public void RefillFlasks() => flasks = FlaskMax;
+        public int summits;                                         // mountain summits reached (2026-12-07): +5 max HP each
+        public int fountainDay = -1;                                // the game day you last threw a coin in a fountain
+        // cupboards, crates and sacks searched today (HomeFurniture): all of them are full again the next day
+        public int searchDay = -1;
+        public List<string> searched = new List<string>();
+        public bool Searched(string key) => searchDay == day && searched.Contains(key);
+        public void Search(string key) { if (searchDay != day) { searchDay = day; searched.Clear(); } if (!searched.Contains(key)) searched.Add(key); }
         // ---------------------------------------------------------------- stamina (runtime, never saved)
         public float MaxStamina => 60 + EVit * 3 + EAgi * 3 + EWil * 2 + Mods.stamina;
         public float StaminaRegen => (32 + EAgi * 2f) * (1f + Mods.staminaRegen);
         /// <summary>Danger grows with what you kill: more spawns, tougher enemies, more elites (1..10).</summary>
-        public int Threat => Mathf.Clamp(1 + kills / 12, 1, 10);
+        public int Threat => Mathf.Clamp(1 + kills / 18, 1, 10);
 
         public bool Has(string flag) => flags.Contains(flag);
         public bool Set(string flag)
@@ -337,9 +417,9 @@ namespace WoodsGame
         public static PlayerState NewCharacter(string classId, string name = "")
         {
             var k = KnightClass.Get(classId);
-            var s = new PlayerState { classId = k.id, str = k.str, vit = k.vit, agi = k.agi, dex = k.dex, def = k.def };
+            var s = new PlayerState { classId = k.id, figure = k.figure, str = k.str, vit = k.vit, agi = k.agi, dex = k.dex, def = k.def };
             s.mag = s.StartAttr(5); s.wil = s.StartAttr(6); s.luk = s.StartAttr(7);
-            s.arrows = k.startArrows; s.potions = 0; s.migrated = true;
+            s.arrows = k.startArrows; s.potions = 0; s.migrated = true; Quests.NewHero(s);
             s.Give("venda", k.startPotions + 1); s.Give("tela", 2); s.Give("hierba", 2); s.quick = "venda";
             s.Give("regreso", 2);                                     // Volver a la hoguera (2026-12-05)
             if (s.UsesMana) { s.Give("pocion_mana", 3); s.Give("flor_luna", 1); s.Give("seta_azul", 1); s.Give("frasco", 1); }
@@ -443,6 +523,9 @@ namespace WoodsGame
             PlayerPrefs.Save();
         }
 
+        /// <summary>A copy of the game as it was before a new game + (one per slot).</summary>
+        public static void KeepBefore(PlayerState s) { PlayerPrefs.SetString(Key + "_antes", JsonUtility.ToJson(s)); PlayerPrefs.Save(); }
+
         public static int LastSlot => Mathf.Clamp(PlayerPrefs.GetInt(LastSlotKey, 0), 0, Slots - 1);
         public static bool HasSlot(int slot) => PlayerPrefs.HasKey(KeyFor(slot));
         /// <summary>Is there any game to continue? With a custom <see cref="Key"/> (tests use their own) only that one counts,
@@ -476,7 +559,8 @@ namespace WoodsGame
             string cls = k != null ? Title(k.shortName) : "Héroe";
             string who = string.IsNullOrWhiteSpace(s.heroName) ? cls : s.heroName.Trim();
             if (who.Length > 12) who = who.Substring(0, 12);
-            return who == cls ? $"{slot + 1}. {cls} · Nv {s.level} · Día {s.day}" : $"{slot + 1}. {who} · {cls} · Nv {s.level}";
+            string plus = s.cycle > 0 ? " · +" + s.cycle : "";
+            return who == cls ? $"{slot + 1}. {cls} · Nv {s.level} · Día {s.day}{plus}" : $"{slot + 1}. {who} · {cls} · Nv {s.level}{plus}";
         }
 
         static string Title(string caps)

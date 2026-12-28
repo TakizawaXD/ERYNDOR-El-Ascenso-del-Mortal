@@ -19,7 +19,7 @@ namespace WoodsGame
             var t = transform.Find("Rune");
             if (t) _rune = t.GetComponent<SpriteRenderer>();
             _glow = GetComponentInChildren<LightGlow>();
-            Refresh();
+            Refresh(); VoidGate.Raise(this);
         }
 
         void OnDestroy() { if (Current == this) Current = null; }

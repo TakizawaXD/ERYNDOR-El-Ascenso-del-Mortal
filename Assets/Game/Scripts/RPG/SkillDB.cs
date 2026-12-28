@@ -36,6 +36,23 @@ namespace WoodsGame
 
     public enum SkillKind { Passive, Active, Mod }
 
+    /// <summary>When a passive effect goes off by itself (2026-12-07).</summary>
+    public enum ProcWhen { Hit, Crit, Kill, Roll, Hurt, LowHp, Aura }
+    /// <summary>What it does: a blast on the target, a cutting wave, a ring of shots, strikes from the sky, healing, a shield,
+    /// a burst of rage; or, for the auras, a pulse that hurts everything around you or a ward that protects you.</summary>
+    public enum ProcDo { Burst, Wave, Ring, Strike, Heal, Shield, Fury, Pulse, Ward }
+
+    /// <summary>A passive that acts on its own (PlayerAbilities.Procs runs it). Its power, element and area are in the
+    /// SkillDef's ability, like an active's.</summary>
+    public class ProcDef
+    {
+        public ProcWhen when;
+        public ProcDo act;
+        public int every = 1;            // Hit: every Nth blow
+        public float chance = 1f, cd, interval = 2f, amount, seconds;
+        public Color color;
+    }
+
     /// <summary>One node of a class's skill tree.</summary>
     public class SkillDef
     {
@@ -45,7 +62,8 @@ namespace WoodsGame
         public string parent;                      // the node above it (must be learned first); null for a root
         public string[] needs = new string[0];
         public SkillMods mods = new SkillMods();
-        public AbilityDef ability;                 // actives
+        public AbilityDef ability;                 // actives (and the power of a passive effect)
+        public ProcDef proc;                       // passives that act by themselves (2026-12-07)
         public string target, modType;             // mods: the active they change and how
         public int tier => row / 2;                // 0 Mesos, 1 Termos, 2 Exos
     }
@@ -66,6 +84,8 @@ namespace WoodsGame
         static readonly Dictionary<string, SkillDef> ById = new Dictionary<string, SkillDef>();
 
         public static SkillDef[] For(string classId) => Trees.TryGetValue(classId ?? "", out var t) ? t : Trees["knight"];
+        /// <summary>Every skill (the quick bar editor lists the learned actives).</summary>
+        public static IEnumerable<SkillDef> All => ById.Values;
         public static SkillDef Get(string id) => id != null && ById.TryGetValue(id, out var d) ? d : null;
 
         /// <summary>Skill points are scarce (2026-11-30, level cap 80): one every 3 levels (26 at level 80) and one for every
@@ -73,7 +93,7 @@ namespace WoodsGame
         /// 45 ranks, so a hero has to choose.</summary>
         public static int PointsAt(PlayerState s)
         {
-            int bosses = 0;
+            int bosses = s.altarPoints;
             foreach (var f in s.flags) if (f.StartsWith("boss_")) bosses++;
             return Mathf.Max(0, s.level / 3) + bosses;
         }
@@ -147,6 +167,19 @@ namespace WoodsGame
                                    kind = SkillKind.Mod, branch = 0, row = modRow[i], parent = parent, target = Id(target.key), modType = type,
                                    flag = "m:" + Id(target.key) + ":" + type });
             }
+            // 2026-12-06: one more improvement for B (under its second one) and for C (under its second one)
+            foreach (var (ab, after, row) in new[] { (1, 3, 3), (2, 5, 4) })
+            {
+                var target = act[ab];
+                string type = null;
+                foreach (var tp in new[] { "power", "quick", "wide", "leech", "long" })
+                    if (!Array.Exists(mods, m => m.ab == ab && m.type == tp)) { type = tp; break; }
+                if (type == null) continue;
+                string key = target.key + "_" + type;
+                Add(new SkillDef { id = Id(key), name = ModTitle(target.name, type), desc = ModDesc(target.a, type), use = ModUse(target.name, target.a, type),
+                                   kind = SkillKind.Mod, branch = 0, row = row, parent = modIds[after], target = Id(target.key), modType = type,
+                                   flag = "m:" + Id(target.key) + ":" + type });
+            }
             // D hangs under the first improvement of A, E under the improvement of D
             t.Find(d => d.id == Id(act[3].key)).parent = modIds[0];
             t.Find(d => d.id == Id(act[4].key)).parent = modIds[4];
@@ -189,6 +222,13 @@ namespace WoodsGame
                 ("u10", 2, 3, "u4", "Pies ligeros", M(speed: 0.06f, dodge: 0.04f), null, 2, "Te mueves más rápido y a veces un golpe ni te toca."),
                 ("u11", 2, 5, "u6", "Olfato de tesoro", M(), "treasure", 1, null),
                 ("u12", 2, 5, "u8", "Cazador de jefes", M(), "bosshunter", 1, null),
+                // 2026-12-06: more nodes in every branch
+                ("p_aim", 1, 3, "k1", "Golpe certero", M(crit: 0.06f), null, 2, "Más golpes críticos: los enemigos duros caen antes."),
+                ("p_wall", 1, 4, "p_skin", "Muro de hierro", M(hp: 8, armor: 2), null, 1, "Mucha más vida y armadura: plántate delante de los grupos."),
+                ("p_fury", 1, 2, "f1", "Furia", M(meleePct: 0.08f, meleeDmg: 1), null, 2, "Tus golpes cuerpo a cuerpo pegan más fuerte."),
+                ("u13", 2, 4, "u9", "Caminante", M(speed: 0.05f, staminaRegen: 0.1f), null, 2, "Viajas más rápido y recuperas el aguante antes."),
+                ("u14", 2, 4, "u10", "Alquimista", M(healPct: 0.2f), null, 2, "Las pociones y la comida te curan más."),
+                ("u15", 2, 5, "u7", "Erudito mayor", M(xpPct: 0.1f, coinPct: 0.05f), null, 1, "Más experiencia y algo más de oro de cada combate."),
             };
             foreach (var (k, br, row, par, name, m, flag, ranks, use) in more)
                 Add(new SkillDef { id = Id(k), name = name, kind = SkillKind.Passive, branch = br, row = row, parent = Id(par),
@@ -290,6 +330,204 @@ namespace WoodsGame
             if (m.healPct > 0) return "Vendas, ungüentos, medicinas y guisos te curan más.";
             if (m.stamina > 0) return "Más aguante para rodar, bloquear, correr y usar habilidades.";
             return "";
+        }
+
+        // ================================================================ 2026-12-07: four more actives and four living passives
+        /// <summary>A passive that acts by itself: when it goes off, what it does, and its power (like an active's).</summary>
+        static (string key, string name, string desc, ProcDef p, AbilityDef a) X(string key, string name, string desc, ProcWhen when, ProcDo act,
+            int every = 1, float chance = 1f, float cd = 0f, float interval = 2f, float amount = 0f, float sec = 0f, float mult = 1f,
+            float radius = 1.5f, int count = 1, Element el = Element.None, string proj = "bolt", int pierce = 0, Color? col = null)
+        {
+            Prim prim = act switch
+            {
+                ProcDo.Burst => Prim.Slam, ProcDo.Wave => Prim.Volley, ProcDo.Ring => Prim.Nova, ProcDo.Strike => Prim.Rain,
+                ProcDo.Heal => Prim.Heal, ProcDo.Shield => Prim.Shield, ProcDo.Fury => Prim.Buff, ProcDo.Pulse => Prim.Aura, _ => Prim.Shield,
+            };
+            var p = new ProcDef { when = when, act = act, every = every, chance = chance, cd = cd, interval = interval, amount = amount, seconds = sec,
+                                  color = col ?? (el != Element.None ? WeaponFx.ElementColor(el) : new Color(0.8f, 0.9f, 1f)) };
+            var a = new AbilityDef { prim = prim, mult = mult, radius = radius, count = count, element = el, proj = proj, pierce = pierce, amount = amount, seconds = sec };
+            return (key, name, desc, p, a);
+        }
+
+        /// <summary>Four more actives (F and G from the second and third roots at TERMOS, H and I under them at EXOS) and four
+        /// passives that act on their own (two blows or reactions, an aura, and one deep in the branch).</summary>
+        static void Extend(string cls, (string key, string name, string desc, string use, AbilityDef a)[] act,
+                           (string key, string name, string desc, ProcDef p, AbilityDef a)[] fx)
+        {
+            var t = new List<SkillDef>(Trees[cls]);
+            string Id(string k) => cls + "_" + k;
+            var roots = t.FindAll(d => d.branch == 0 && d.kind == SkillKind.Active && d.row == 0);
+            string[] par = { roots[1].id, roots[2].id, Id(act[0].key), Id(act[1].key) };
+            int[] rows = { 2, 2, 4, 4 };
+            for (int i = 0; i < 4; i++)
+            {
+                var x = act[i];
+                t.Add(new SkillDef { id = Id(x.key), name = x.name, desc = x.desc, use = x.use, kind = SkillKind.Active, branch = 0, row = rows[i],
+                                     maxRank = 2, ability = x.a, parent = par[i], level = BandLevel[rows[i] / 2] });
+            }
+            string[] ppar = { "p1", "p2", "f2", "p_aim" };
+            int[] prow = { 1, 2, 3, 5 };
+            for (int i = 0; i < 4; i++)
+            {
+                var x = fx[i];
+                t.Add(new SkillDef { id = Id(x.key), name = x.name, desc = x.desc, kind = SkillKind.Passive, branch = 1, row = prow[i], maxRank = 2,
+                                     parent = Id(ppar[i]), proc = x.p, ability = x.a, flag = "fx", level = BandLevel[prow[i] / 2] });
+            }
+            foreach (var d in t) d.needs = d.parent != null ? new[] { d.parent } : new string[0];
+            Trees[cls] = t.ToArray();
+            foreach (var d in t) ById[d.id] = d;
+        }
+
+        static void MoreSkills()
+        {
+            const Prim Dash = Prim.Dash, Whirl = Prim.Whirl, Slam = Prim.Slam, Volley = Prim.Volley, Nova = Prim.Nova, Zone = Prim.Zone, Rain = Prim.Rain,
+                       Buff = Prim.Buff, Heal = Prim.Heal, Shield = Prim.Shield, Blink = Prim.Blink, Execute = Prim.Execute, Leap = Prim.Leap, Aura = Prim.Aura;
+            const Element Fire = Element.Fire, Frost = Element.Frost, Holy = Element.Holy, Venom = Element.Venom;
+            const ProcWhen Hit = ProcWhen.Hit, Crit = ProcWhen.Crit, Kill = ProcWhen.Kill, Roll = ProcWhen.Roll, Hurt = ProcWhen.Hurt, LowHp = ProcWhen.LowHp, AuraW = ProcWhen.Aura;
+            const ProcDo Burst = ProcDo.Burst, Wave = ProcDo.Wave, Ring = ProcDo.Ring, Strike = ProcDo.Strike, HealP = ProcDo.Heal, ShieldP = ProcDo.Shield,
+                         Fury = ProcDo.Fury, Pulse = ProcDo.Pulse, Ward = ProcDo.Ward;
+            var gold = new Color(1f, 0.85f, 0.4f); var blood = new Color(0.9f, 0.2f, 0.25f); var steel = new Color(0.8f, 0.88f, 1f);
+            var petal = new Color(1f, 0.6f, 0.8f); var leaf = new Color(0.5f, 0.9f, 0.45f); var arcane = new Color(0.7f, 0.5f, 1f);
+
+            Extend("knight", new[]
+            {
+                A("embate", "Embate helado", Slam, "GOLPE AL SUELO QUE CONGELA ALREDEDOR.", null, mult: 1.7f, radius: 2f, el: Frost, cd: 11f, st: 26f),
+                A("triple", "Estocada triple", Dash, "3 ACOMETIDAS QUE BUSCAN ENEMIGOS.", null, mult: 0.9f, dist: 2.6f, count: 3, cd: 11f, st: 28f),
+                A("espadas", "Muralla de espadas", Nova, "10 ESPADAS SALEN A TU ALREDEDOR.", null, mult: 1f, count: 10, proj: "dagger", cd: 14f, st: 30f),
+                A("juramento", "Juramento", Buff, "+4 ARMADURA Y +15% DAÑO 12 S.", null, buff: "guard", amount: 4f, sec: 12f, cd: 30f, st: 20f),
+            }, new[]
+            {
+                X("contragolpe", "Contragolpe", "AL RECIBIR UN GOLPE, TAJO EN ÁREA.", Hurt, Burst, cd: 2f, mult: 0.8f, radius: 1.6f, col: steel),
+                X("valor", "Aura de valor", "AURA: +1 ARMADURA Y TE CURAS SOLO.", AuraW, Ward, interval: 6f, amount: 1f, radius: 1.6f, col: gold),
+                X("filo", "Filo cortante", "CADA 5 GOLPES, UN CORTE A DISTANCIA.", Hit, Wave, every: 5, mult: 1.2f, pierce: 2, col: steel),
+                X("ejecutor", "Ejecutor", "CADA MUERTE: +20% DAÑO 5 S.", Kill, Fury, amount: 0.2f, sec: 5f, col: blood),
+            });
+
+            Extend("royal", new[]
+            {
+                A("muro", "Muro de escudos", Shield, "PARAS LOS 4 PRÓXIMOS GOLPES.", null, count: 4, sec: 6f, cd: 22f, st: 22f),
+                A("carga_real", "Carga real", Dash, "CARGA LARGA ENVUELTA EN LUZ.", null, mult: 1.5f, dist: 5f, el: Holy, cd: 9f, st: 22f),
+                A("decreto", "Decreto", Nova, "8 SAETAS DE LUZ A TU ALREDEDOR.", null, mult: 1.2f, count: 8, proj: "bolt", el: Holy, cd: 14f, st: 28f),
+                A("corona", "Corona de luz", Aura, "6 PULSOS DE LUZ ALREDEDOR.", null, mult: 0.9f, radius: 2.4f, count: 6, el: Holy, cd: 22f, st: 30f),
+            }, new[]
+            {
+                X("represalia", "Represalia", "AL RECIBIR UN GOLPE, ANILLO DE LUZ.", Hurt, Ring, cd: 4f, mult: 0.7f, count: 6, el: Holy),
+                X("aura_real", "Aura real", "AURA: +2 ARMADURA.", AuraW, Ward, interval: 9f, amount: 2f, radius: 1.8f, col: gold),
+                X("escudo_vivo", "Escudo vivo", "AL MATAR, A VECES GANAS UN ESCUDO.", Kill, ShieldP, chance: 0.3f, amount: 1f, sec: 8f, col: gold),
+                X("juicio_c", "Martillo del juicio", "CRÍTICO: CAE UN RAYO DE LUZ.", Crit, Strike, cd: 1f, mult: 1.4f, radius: 1.1f, count: 1, el: Holy),
+            });
+
+            Extend("crusader", new[]
+            {
+                A("ardiente", "Lanza ardiente", Volley, "LANZA DE FUEGO QUE ATRAVIESA 3.", null, mult: 1.8f, pierce: 3, proj: "bolt", el: Fire, cd: 7f, st: 20f),
+                A("cruz", "Cruz de luz", Nova, "4 LANZAS DE LUZ EN CRUZ.", null, mult: 2f, count: 4, proj: "bolt", el: Holy, cd: 9f, st: 22f),
+                A("salto_c", "Salto del cruzado", Leap, "SALTAS Y CAES CON LUZ.", null, mult: 1.8f, radius: 2f, dist: 4.5f, el: Holy, cd: 10f, st: 26f),
+                A("llamada", "Llamada celestial", Rain, "10 RAYOS SAGRADOS.", null, mult: 1.5f, radius: 1.2f, count: 10, el: Holy, cd: 22f, st: 36f),
+            }, new[]
+            {
+                X("estigma", "Estigma", "CADA 6 GOLPES, UN RAYO SAGRADO.", Hit, Strike, every: 6, mult: 1.3f, radius: 1.1f, el: Holy),
+                X("aura_sagrada", "Aura sagrada", "AURA: QUEMA CON LUZ A LOS CERCANOS.", AuraW, Pulse, interval: 1.5f, mult: 0.25f, radius: 2f, el: Holy),
+                X("fervor", "Fervor", "CADA MUERTE TE CURA 2.", Kill, HealP, amount: 2f, col: gold),
+                X("martirio", "Martirio", "CASI MUERTO: ANILLO DE LUZ Y CURA 4.", LowHp, Ring, cd: 60f, mult: 1.2f, count: 12, amount: 4f, el: Holy),
+            });
+
+            Extend("dark", new[]
+            {
+                A("arrojadiza", "Hacha arrojadiza", Volley, "LANZAS EL HACHA: ATRAVIESA 2.", null, mult: 2f, pierce: 2, proj: "dagger", cd: 6f, st: 18f),
+                A("pisoton", "Pisotón", Slam, "TEMBLOR ENORME A TU ALREDEDOR.", null, mult: 1.4f, radius: 2.8f, cd: 9f, st: 26f),
+                A("decapitar", "Decapitar", Execute, "TAJO BRUTAL: EL DOBLE A HERIDOS.", null, mult: 5f, radius: 1.3f, cd: 16f, st: 34f),
+                A("hoguera", "Hoguera de sangre", Aura, "5 PULSOS DE FUEGO ALREDEDOR.", null, mult: 1f, radius: 2.3f, count: 5, el: Fire, cd: 22f, st: 34f),
+            }, new[]
+            {
+                X("hirviente", "Sangre hirviente", "AL RECIBIR UN GOLPE, ESTALLAS EN FUEGO.", Hurt, Burst, cd: 3f, mult: 0.9f, radius: 1.8f, el: Fire),
+                X("aura_sangre", "Aura de sangre", "AURA: ENVENENA A LOS CERCANOS.", AuraW, Pulse, interval: 2f, mult: 0.3f, radius: 2.2f, el: Venom, col: blood),
+                X("rabia", "Rabia", "CADA 4 GOLPES, UN HACHAZO EXTRA.", Hit, Burst, every: 4, mult: 0.8f, radius: 1.2f, col: blood),
+                X("matanza", "Sed de matanza", "CADA MUERTE: +25% DAÑO 4 S.", Kill, Fury, amount: 0.25f, sec: 4f, col: blood),
+            });
+
+            Extend("merc", new[]
+            {
+                A("abrojos", "Abrojos", Zone, "PÚAS VENENOSAS A TUS PIES.", null, mult: 1.2f, radius: 2.2f, delay: 0.5f, el: Venom, cd: 10f, st: 18f),
+                A("punal", "Puñal envenenado", Volley, "3 PUÑALES CON VENENO.", null, mult: 1f, count: 3, spread: 20f, proj: "dagger", el: Venom, cd: 6f, st: 15f),
+                A("emboscada", "Emboscada", Blink, "APARECES DELANTE Y APUÑALAS.", null, mult: 1.4f, arrive: 1.8f, dist: 3.5f, cd: 8f, st: 18f),
+                A("fragmentos", "Bomba de metralla", Zone, "UNA BOMBA ESTALLA DELANTE.", null, mult: 2.8f, radius: 2.5f, dist: 3f, delay: 0.8f, el: Fire, cd: 16f, st: 30f),
+            }, new[]
+            {
+                X("rodar", "Rodar y cortar", "AL RODAR, LANZAS 5 PUÑALES.", Roll, Ring, cd: 2f, mult: 0.6f, count: 5, proj: "dagger", col: steel),
+                X("nube", "Nube tóxica", "AURA: NUBE DE VENENO A TU ALREDEDOR.", AuraW, Pulse, interval: 2f, mult: 0.2f, radius: 1.8f, el: Venom),
+                X("espalda", "Golpe por la espalda", "CRÍTICO: VENENO EN EL OBJETIVO.", Crit, Burst, cd: 1f, mult: 0.8f, radius: 1.1f, el: Venom),
+                X("carronero", "Carroñero", "AL MATAR, A VECES TE CURAS 2.", Kill, HealP, chance: 0.35f, amount: 2f, col: leaf),
+            });
+
+            Extend("mage", new[]
+            {
+                A("cadena", "Cadena de rayos", Rain, "5 RAYOS SOBRE LOS CERCANOS.", null, mult: 1.3f, radius: 0.9f, count: 5, cd: 9f, st: 22f),
+                A("muro_hielo", "Muro de hielo", Zone, "UN ESTALLIDO DE HIELO DELANTE.", null, mult: 1.6f, radius: 2.6f, dist: 2f, delay: 0.3f, el: Frost, cd: 12f, st: 24f),
+                A("cometa", "Cometas", Volley, "3 COMETAS QUE EXPLOTAN.", null, mult: 1.8f, count: 3, spread: 25f, radius: 1.3f, proj: "fire", el: Fire, explode: true, cd: 10f, st: 28f),
+                A("singularidad", "Singularidad", Aura, "8 PULSOS ARCANOS ALREDEDOR.", null, mult: 0.9f, radius: 2.8f, count: 8, cd: 24f, st: 40f),
+            }, new[]
+            {
+                X("eco", "Eco arcano", "CADA 4 GOLPES, UNA SAETA EXTRA.", Hit, Wave, every: 4, mult: 1f, col: arcane),
+                X("aura_glacial", "Aura glacial", "AURA: CONGELA A LOS CERCANOS.", AuraW, Pulse, interval: 1.8f, mult: 0.2f, radius: 2.2f, el: Frost),
+                X("escarcha", "Paso de escarcha", "AL RODAR, ESTALLIDO DE HIELO.", Roll, Burst, cd: 2f, mult: 0.7f, radius: 2f, el: Frost),
+                X("sobrecarga", "Sobrecarga", "CRÍTICO: 2 RAYOS ARCANOS.", Crit, Strike, cd: 1.5f, mult: 1f, radius: 1f, count: 2, col: arcane),
+            });
+
+            Extend("blade", new[]
+            {
+                A("cruzado", "Corte cruzado", Whirl, "2 CORTES CRUZADOS DE HIELO.", null, mult: 1.3f, radius: 1.6f, count: 2, el: Frost, cd: 7f, st: 20f),
+                A("abanico_d", "Abanico de dagas", Volley, "6 DAGAS EN ABANICO.", null, mult: 0.7f, count: 6, spread: 50f, proj: "dagger", cd: 7f, st: 18f),
+                A("reflejo", "Reflejo", Shield, "ESQUIVAS LOS 2 PRÓXIMOS GOLPES.", null, count: 2, sec: 5f, cd: 14f, st: 15f),
+                A("sombras", "Mil sombras", Dash, "5 ACOMETIDAS VENENOSAS.", null, mult: 0.8f, dist: 2.5f, count: 5, el: Venom, cd: 20f, st: 36f),
+            }, new[]
+            {
+                X("contra", "Contraataque", "AL RODAR, CORTAS ALREDEDOR.", Roll, Burst, cd: 1.5f, mult: 1f, radius: 1.5f, col: steel),
+                X("aura_filo", "Aura de filo", "AURA: CUCHILLAS QUE GIRAN.", AuraW, Pulse, interval: 1.2f, mult: 0.2f, radius: 1.7f, col: steel),
+                X("sangrado", "Sangrado", "CADA 3 GOLPES, VENENO.", Hit, Burst, every: 3, mult: 0.5f, radius: 1f, el: Venom),
+                X("danza_e", "Danza eterna", "CADA MUERTE: +15% DAÑO 6 S.", Kill, Fury, amount: 0.15f, sec: 6f, col: petal),
+            });
+
+            Extend("paladin", new[]
+            {
+                A("cegadora", "Luz cegadora", Nova, "8 DESTELLOS SAGRADOS ALREDEDOR.", null, mult: 1f, count: 8, proj: "bolt", el: Holy, cd: 10f, st: 22f),
+                A("circulo", "Círculo sagrado", Zone, "EL SUELO ESTALLA EN LUZ.", null, mult: 1.5f, radius: 2.6f, delay: 0.4f, el: Holy, cd: 12f, st: 24f),
+                A("bendicion_m", "Bendición mayor", Heal, "CURAS 8 Y 1 POR S DURANTE 6 S.", null, amount: 8f, sec: 6f, cd: 20f, st: 22f),
+                A("angel", "Ángel guardián", Shield, "PARAS LOS 4 PRÓXIMOS GOLPES.", null, count: 4, sec: 12f, cd: 28f, st: 28f),
+            }, new[]
+            {
+                X("gracia_d", "Gracia divina", "AL RECIBIR UN GOLPE, A VECES TE CURAS.", Hurt, HealP, chance: 0.25f, cd: 1f, amount: 2f, col: gold),
+                X("aura_cura", "Aura de curación", "AURA: TE CURAS CADA POCO.", AuraW, Ward, interval: 4f, amount: 0f, radius: 1.8f, col: leaf),
+                X("castigo_s", "Castigo sagrado", "CADA 5 GOLPES, UN RAYO DE LUZ.", Hit, Strike, every: 5, mult: 1.3f, radius: 1.1f, el: Holy),
+                X("resurgir", "Resurgir", "CASI MUERTA: ESCUDO DE 3 Y CURA 5.", LowHp, ShieldP, cd: 90f, amount: 3f, sec: 8f, col: gold),
+            });
+
+            Extend("ranger", new[]
+            {
+                A("venenosa", "Flecha venenosa", Volley, "FLECHA QUE ENVENENA Y ATRAVIESA 2.", null, mult: 2f, pierce: 2, proj: "arrow", el: Venom, cd: 6f, st: 16f),
+                A("cepo", "Trampa de cepo", Zone, "UNA TRAMPA HELADA A TUS PIES.", null, mult: 1.8f, radius: 1.8f, delay: 0.9f, el: Frost, cd: 11f, st: 18f),
+                A("escarcha_f", "Flechas de escarcha", Volley, "3 FLECHAS QUE CONGELAN.", null, mult: 1.4f, count: 3, spread: 18f, proj: "arrow", el: Frost, cd: 8f, st: 20f),
+                A("tormenta_f", "Tormenta de flechas", Rain, "16 FLECHAS DEL CIELO.", null, mult: 0.9f, radius: 0.9f, count: 16, cd: 24f, st: 38f),
+            }, new[]
+            {
+                X("aguila", "Ojo de águila", "CRÍTICO: 2 FLECHAS EXTRA.", Crit, Wave, cd: 1f, mult: 0.8f, count: 2, proj: "arrow", col: leaf),
+                X("aura_bosque", "Aura del bosque", "AURA: TE CURAS Y ESQUIVAS MÁS.", AuraW, Ward, interval: 6f, amount: 1f, radius: 1.7f, col: leaf),
+                X("paso_ligero", "Salto y disparo", "AL RODAR, ANILLO DE FLECHAS.", Roll, Ring, cd: 2.5f, mult: 0.6f, count: 6, proj: "arrow", col: leaf),
+                X("cazadora", "Cazadora", "CADA MUERTE: +20% DAÑO 5 S.", Kill, Fury, amount: 0.2f, sec: 5f, col: leaf),
+            });
+
+            Extend("samurai", new[]
+            {
+                A("viento", "Corte del viento", Volley, "UNA ONDA DE VIENTO QUE ATRAVIESA 3.", null, mult: 2f, pierce: 3, proj: "bolt", cd: 6f, st: 18f),
+                A("espiritu", "Espíritu de batalla", Buff, "+25% DAÑO 10 S.", null, buff: "dmg", amount: 0.25f, sec: 10f, cd: 24f, st: 15f),
+                A("cerezo", "Flor de cerezo", Nova, "10 PÉTALOS AFILADOS ALREDEDOR.", null, mult: 0.9f, count: 10, proj: "dagger", cd: 12f, st: 26f),
+                A("tajo_dragon", "Tajo del dragón", Execute, "TAJO DE FUEGO: EL DOBLE A HERIDOS.", null, mult: 5f, radius: 1.8f, dist: 3f, el: Fire, cd: 20f, st: 36f),
+            }, new[]
+            {
+                X("filo_viento", "Filo del viento", "CADA 5 GOLPES, UNA ONDA DE VIENTO.", Hit, Wave, every: 5, mult: 1.2f, pierce: 2, col: steel),
+                X("petalos", "Aura de pétalos", "AURA: PÉTALOS QUE CORTAN.", AuraW, Pulse, interval: 1.6f, mult: 0.22f, radius: 1.9f, col: petal),
+                X("contra_p", "Contra perfecta", "AL RODAR, UN CORTE CIRCULAR.", Roll, Burst, cd: 1.5f, mult: 1.2f, radius: 1.6f, col: steel),
+                X("ultimo", "Último corte", "AL MATAR, A VECES UN RAYO AL SIGUIENTE.", Kill, Strike, chance: 0.5f, mult: 1.2f, radius: 1f, count: 1, col: petal),
+            });
         }
 
         // ================================================================ the ten trees
@@ -438,6 +676,7 @@ namespace WoodsGame
                 P("Honor", M(), "berserk"), P("Iaijutsu", M(crit: 0.05f), null, 2), P("Meditación interior", M(hp: 2), "regen"),
                 P("Danza del dragón", M(meleePct: 0.2f), "whirl"), P("Sin miedo", M(hp: 6), "bulwark"),
             });
+            MoreSkills();
         }
 
         /// <summary>The power of an active at a rank with its learned improvements (for the panel and the HUD).</summary>

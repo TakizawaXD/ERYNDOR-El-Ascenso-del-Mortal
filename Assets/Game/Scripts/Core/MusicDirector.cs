@@ -32,6 +32,8 @@ namespace WoodsGame
         public string Current => _cur != null && _cur.target > 0 ? _cur.id : null;
         /// <summary>Final volume of the current piece (music volume × ducking × fade), for tests.</summary>
         public float CurrentVolume => _cur != null && _cur.day != null ? Mathf.Max(_cur.day.volume, _cur.night != null ? _cur.night.volume : 0, _cur.intro.volume) : 0f;
+        /// <summary>The source of the piece that sounds now: the voices of the hero selection follow it.</summary>
+        public AudioSource Playing => _cur != null && _cur.day != null && _cur.day.isPlaying ? _cur.day : null;
         public float Duck => _duck;
         /// <summary>0 = day piece only, 1 = night layer only (crossfaded by the darkness of the sky).</summary>
         public float NightLayer => _cur != null && _cur.hasNight ? _cur.nightMix : 0f;
@@ -73,11 +75,22 @@ namespace WoodsGame
         AudioClip MusicClip(string name)
         {
             if (_clipCache.TryGetValue(name, out var c)) return c;
+            // the Earth has its own orchestra (2026-12-26, Tools/banda): Resources/Musica goes first, one piece in memory at a time
+            c = Resources.Load<AudioClip>("Musica/" + name); if (c != null) { Owned.Add(c); _clipCache[name] = c; return c; }
+            bool side = name.EndsWith("_intro") || name.EndsWith("_night"); if (side && MusicClip(name.Substring(0, name.Length - 6) + "_loop") is AudioClip main && Owned.Contains(main)) { _clipCache[name] = null; return null; }
             var a = GameAssets.I;
             c = a != null ? a.MusicClip(name) : null;
             if (c == null && name == "music_boss_loop" && BossAssets.I != null) c = BossAssets.I.bossMusic;
             _clipCache[name] = c;
             return c;
+        }
+
+        readonly HashSet<AudioClip> Owned = new HashSet<AudioClip>();
+        /// <summary>A piece that has faded out leaves the memory.</summary>
+        void Release(AudioClip c)
+        {
+            if (c == null || !Owned.Contains(c)) return; foreach (var d in _decks) if (d.day.clip == c || d.night.clip == c) return;
+            Owned.Remove(c); _clipCache.Remove(c.name); Resources.UnloadAsset(c);
         }
 
         bool HasPiece(string id) => MusicClip("music_" + id + "_loop") != null;
@@ -97,6 +110,7 @@ namespace WoodsGame
             // a boss fighting you (with or without an arena): its own chiptune theme (2026-11-30, Tools/GameGen/chiptune.py)
             string bossPiece = EngagedBossPiece(p);
             if (bossPiece != null) return bossPiece;
+            if (VoidDimension.PlayerInside) { string piece = "void_" + VoidDimension.Region; return HasPiece(piece) ? piece : HasPiece("void_P") ? "void_P" : null; }      // the Void: a slow piece for each region (void_sounds.py)
             // Hell: rock all the way (2026-11-28)
             if (HellDimension.PlayerInside)
                 return HasPiece("hell") ? "hell" : HasPiece("combat_elite") ? "combat_elite" : null;
@@ -108,7 +122,8 @@ namespace WoodsGame
             }
             ScanCombat(p);
             if (_combat && p != null && !p.health.IsDead) return _elite ? "combat_elite" : "combat";
-            var room = Interior.Current;
+            var room = Interior.Current; var realm = RealmCity.Here;
+            if (realm != null && (room == null || room.template == "castillo_alto" || room.template == "castillo")) return HasPiece(realm.music) ? realm.music : "city_valle";
             if (room != null) return InteriorPiece(room.template);
             if (p != null && Campfire.Near(p.transform.position, 4.5f) != null) return "camp";
             var wi = WorldInfo.Current;
@@ -120,9 +135,11 @@ namespace WoodsGame
                 return HasPiece(id) ? id : "city_valle";
             }
             char r = p != null ? wi.RegionAt(p.transform.position) : '\0';
-            r = r == 'q' || r == 'u' || r == 'v' || r == 'B' ? 'l' : r == 'r' || r == 'w' || r == 'y' ? 'm' : r == 's' || r == 'x' ? 'k' : r == 'z' ? 'n' : r == 't' || r == 'A' ? 'p' : r;     // generated caves borrow the catacombs' pieces
+            r = SouthLands.Kin(r);
+            r = r == 'P' ? 'a' : r == 'Y' ? 'b' : r == 'M' ? 'd' : r == 'R' ? 'f' : r == 'T' ? 'e' : r == 'S' ? 'j' : r == 'X' || r == '3' ? 'l' : r == 'Z' || r == '4' ? 'k' : r == '1' ? 'l' : r == '2' ? 'm' : r;   // the Southern Lands borrow the old pieces
+            r = r == 'q' || r == 'u' || r == 'v' || r == 'B' ? 'l' : r == 'r' || r == 'w' || r == 'y' ? 'm' : r == 's' || r == 'x' || r == 'W' ? 'k' : r == 'V' ? 'd' : r == 'z' ? 'n' : r == 't' || r == 'A' ? 'p' : r;     // generated caves borrow the catacombs' pieces
             if (r == '\0') r = wi.mapId == "Zone_MonteCeniza" ? 'g' : (_region != null ? _region[_region.Length - 1] : 'a');
-            string cand = DungeonAtmosphere.IsCastleRegion(r) && HasPiece("castle") ? "castle" : "region_" + r;   // the ten castles share one dark theme
+            string cand = (DungeonAtmosphere.IsCastleRegion(r) || SouthLands.IsSouthCastle(r)) && HasPiece("castle") ? "castle" : "region_" + r;   // the ten castles share one dark theme
             if (!HasPiece(cand)) cand = "region_a";
             // a region must hold for a moment before the music changes (walking along a border)
             if (_region == null) { _region = cand; _regionCandidate = cand; }
@@ -159,8 +176,8 @@ namespace WoodsGame
         {
             switch (template)
             {
-                case "posada": return "int_posada";
-                case "capilla": case "biblioteca": return "int_capilla";
+                case "posada": case "taberna": return "int_posada";
+                case "capilla": case "biblioteca": case "catedral": case "academia": case "castillo_mazmorra": return "int_capilla";
                 case "herreria": case "cuartel": return "int_herreria";
                 default: return "int_casa";
             }
@@ -218,7 +235,7 @@ namespace WoodsGame
             var loop = MusicClip("music_" + id + "_loop");
             var night = MusicClip("music_" + id + "_night");
             var intro = MusicClip("music_" + id + "_intro");
-            d.day.clip = loop; d.night.clip = night; d.hasNight = night != null;
+            var was = d.day.clip; var wasNight = d.night.clip; d.day.clip = loop; d.night.clip = night; if (was != loop) { Release(was); Release(wasNight); } d.hasNight = night != null;
             d.nightMix = NightTarget(id, d.hasNight);
             if (loop == null) return;
             bool canResume = !id.StartsWith("combat") && !id.StartsWith("boss");

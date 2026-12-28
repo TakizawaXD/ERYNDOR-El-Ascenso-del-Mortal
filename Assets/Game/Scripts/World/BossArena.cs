@@ -94,7 +94,7 @@ namespace WoodsGame
                 if (_wall) _wall.enabled = true;
                 if (_wallFx) foreach (var r in _wallFx.GetComponentsInChildren<SpriteRenderer>(true)) r.enabled = true;
             }
-            Sfx.Play("boss_roar");
+            MonsterVoices.Roar(boss.GetComponent<EnemyController>());
             Sfx.BossMusic(true);
             CameraFollow.Shake(0.3f, 0.12f);
             if (boss.GetComponent<SummonerBoss>() == null) UIRoot.TitleCard(bossTitle, subtitle);

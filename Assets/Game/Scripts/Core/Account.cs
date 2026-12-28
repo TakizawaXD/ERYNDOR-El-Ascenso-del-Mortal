@@ -9,15 +9,15 @@ namespace WoodsGame
 {
     /// <summary>The player's ERYNDOR account (2026-12-04): sign in with the e-mail and password made on the website,
     /// stay signed in between sessions (refresh token in PlayerPrefs), and keep the three save slots in the cloud
-    /// (Supabase table cloud_saves). Accounts are created on the web (eryndor-mu.vercel.app/cuenta), never in the game.
+    /// (Supabase table cloud_saves). Accounts are created on the web (eryndorgame.netlify.app/cuenta), never in the game.
     /// Everything is asynchronous and optional: without an account or without internet the game plays as always.</summary>
     public static partial class Account
     {
         // Public by design (a Supabase "publishable" key): the table rules (RLS) are what keep each player's data private.
-        public const string Url = "https://upanuojuzcwpgtrnawrf.supabase.co";
-        public const string Key = "sb_publishable_J_I5EGsgy58oGPMcG4W_hg_J2knpER1";
-        public const string RegisterPage = "https://eryndor-mu.vercel.app/cuenta#registro";
-        public const string AccountPage = "https://eryndor-mu.vercel.app/perfil";   // cuenta, misiones y logros
+        public const string Url = "https://iftkeqcejulgmbdyiyli.supabase.co";
+        public const string Key = "sb_publishable_z26GAhsw9UYN5dGj55KMnQ_dufpxqla";
+        public const string RegisterPage = "https://eryndorgame.netlify.app/cuenta#registro";
+        public const string AccountPage = "https://eryndorgame.netlify.app/perfil";   // cuenta, misiones y logros
 
         const string PRefresh = "eryndor_acc_refresh", PEmail = "eryndor_acc_email", PUser = "eryndor_acc_user", PUid = "eryndor_acc_uid";
 

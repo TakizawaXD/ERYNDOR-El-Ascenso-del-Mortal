@@ -6,193 +6,256 @@ using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>"ELIGE TU HÉROE" (2026-11-21): a carousel of the ten classes (five cards in view around the chosen one,
-    /// A/D or arrows or the mouse), each with its own drawn character, gender and attributes; Enter goes to the second
-    /// step, the hero's name (type it, Backspace to erase, Enter to start, Esc back to the classes).</summary>
-    public class ClassSelect : MonoBehaviour
+    /// <summary>"ELIGE TU HÉROE" (2026-12-27): a camp at night in front of the castle with the ten heroes round the fire. The one in
+    /// hand is lit, says something, shows a combo, and the fire and the air take his colour; the plate below tells who he is. FICHA
+    /// brings the camera close to him and opens the pages: FICHA, COMBOS (he does them), PODERES and COLOR. Then the hero's name.
+    /// Keys: A/D the hero, W/S the figure or the line, TAB the pages, Enter goes on, Esc goes back. Everything can be tapped.
+    /// The camp is painted by Tools/CharAnim/campamento.py; its live part is in ClassSelect.Camp.cs.</summary>
+    public partial class ClassSelect : MonoBehaviour
     {
         public static ClassSelect Current { get; private set; }
         public int Index { get; private set; }
-        /// <summary>Called with (class id, hero name).</summary>
+        public enum Page { Sheet, Combos, Powers, Colors }
+        public Page Tab { get; private set; }
+        /// <summary>Called with (id of the class or of the figure, hero name).</summary>
         public Action<string, string> onChosenNamed;
         public Action<string> onChosen;
         public Action onBack;
 
-        const float CardW = 58, CardH = 112, Step = 62;
-        readonly List<RectTransform> _cardRoots = new List<RectTransform>();
-        readonly List<Image> _cards = new List<Image>();
-        readonly List<Image> _previews = new List<Image>();
-        Text _desc, _perk, _hint, _title;
-        RectTransform _nameBox;
-        Text _nameText, _nameClass;
-        string _name = "";
-        bool _naming;
-        float _t, _openedAt, _scroll;
+        const float W = 312, H = 172, LeftW = 100, RightX = 107, RightW = 205, RowH = 9f; const int Rows = 8;
+        static readonly string[] TabNames = { "FICHA", "COMBOS", "PODERES", "COLOR" };
+        static readonly Color Ink = new Color32(0xf4, 0xed, 0xea, 0xff), Ink2 = new Color32(0xa9, 0xa3, 0xb8, 0xff), Dim = new Color32(0x24, 0x1d, 0x36, 0xff), Lit = new Color32(0x4a, 0x38, 0x5e, 0xff);
+        static readonly Color Good = new Color32(0x8a, 0xe0, 0x7a, 0xff), Bad = new Color32(0xf0, 0x7a, 0x72, 0xff), Night = new Color32(0x12, 0x0d, 0x1e, 0xff), Meadow = new Color32(0x2a, 0x3e, 0x3a, 0xff);
+
+        class Line { public GameObject go; public Image back, icon, swatch; public Text name, right; }
+        readonly List<Image> _heads = new List<Image>(), _tabs = new List<Image>(), _pal = new List<Image>(), _bars = new List<Image>();
+        readonly List<Text> _tabText = new List<Text>(), _vals = new List<Text>(); readonly List<Line> _lines = new List<Line>(), _parts = new List<Line>();
+        readonly GameObject[] _pages = new GameObject[4]; readonly Dictionary<string, string> _figure = new Dictionary<string, string>(); readonly Dictionary<string, Dictionary<string, LookEntry>> _looks = new Dictionary<string, Dictionary<string, LookEntry>>();
+        Image _palSel; Text _heroName, _figText, _desc, _perk, _pros, _cons, _note, _more, _hint, _outfitText, _nameText, _nameClass; GameObject _arrows, _list; RectTransform _nameBox;
+        string _name = ""; bool _naming; float _t, _openedAt, _comboT; int _row, _top, _garment, _color = -1, _outfit = -1, _part; Sprite[] _combo; float[] _until;
 
         public bool Naming => _naming;
         public string TypedName => _name;
         const int MaxName = 14;
 
-        static readonly Color Ink = new Color32(0xf4, 0xed, 0xea, 0xff), Ink2 = new Color32(0xa9, 0xa3, 0xb8, 0xff);
-        static readonly Color Pip = new Color32(0xff, 0xc8, 0x5a, 0xff), PipOff = new Color32(0x3a, 0x34, 0x4a, 0xff);
-        static readonly Color Stage = new Color32(0x1d, 0x2a, 0x2c, 0xff), StageLit = new Color32(0x2a, 0x3e, 0x3a, 0xff);
-        static readonly Color Female = new Color32(0xf2, 0x9b, 0xc8, 0xff), Male = new Color32(0x8c, 0xc4, 0xff, 0xff);
+        /// <summary>The id of the figure chosen for a class, and that class as he looks now.</summary>
+        string Id(int c) => _figure.TryGetValue(KnightClass.All[c].id, out var f) ? f : KnightClass.All[c].id;
+        public KnightClass Now => KnightClass.Get(Id(Index));
+        Dictionary<string, LookEntry> Work { get { if (!_looks.TryGetValue(Now.Skin, out var d)) _looks[Now.Skin] = d = new Dictionary<string, LookEntry>(); return d; } }
+
+        // the colours chosen here go to the new game
+        static string _skinOfNew; static Dictionary<string, LookEntry> _lookOfNew;
+        public static void Dress(PlayerState s) { if (s != null && _lookOfNew != null && _lookOfNew.Count > 0 && s.Class.Skin == _skinOfNew) HeroLook.Store(s, _skinOfNew, _lookOfNew); _lookOfNew = null; }
 
         public static ClassSelect Create(RectTransform root)
         {
-            var dim = UIRoot.Rect(root, "ClassSelect", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            dim.gameObject.AddComponent<Image>().color = new Color(0.05f, 0.04f, 0.1f, 0.9f);
-            var cs = dim.gameObject.AddComponent<ClassSelect>();
-            cs.Build(dim);
-            dim.gameObject.SetActive(false);
-            return cs;
+            var dim = UIRoot.Rect(root, "ClassSelect", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); dim.gameObject.AddComponent<Image>().color = (Color)new Color32(0x0e, 0x0c, 0x26, 0xff);
+            var cs = dim.gameObject.AddComponent<ClassSelect>(); cs.Build(dim); dim.gameObject.SetActive(false); return cs;
+        }
+
+        // ---------------------------------------------------------------- building
+        static RectTransform Box(Transform p, string name, float x, float y, float w, float h, Color c)
+        {
+            var r = UIRoot.Rect(p, name, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -y), new Vector2(w, h)); r.gameObject.AddComponent<Image>().color = c; return r;
+        }
+        static Text Say(Transform p, float x, float y, float w, float h, Color c, TextAnchor a = TextAnchor.UpperLeft, bool wrap = false)
+        {
+            var t = UIRoot.Label(p, "", new Vector2(0, 1), new Vector2(x, -y), a, c); t.rectTransform.pivot = new Vector2(0, 1); t.rectTransform.anchoredPosition = new Vector2(x, -y); t.rectTransform.sizeDelta = new Vector2(w, h);
+            if (wrap) { t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate; } return t;
+        }
+        void Tap(RectTransform r, Action what) { var im = r.GetComponent<Image>(); im.raycastTarget = true; var b = r.gameObject.AddComponent<Button>(); b.transition = Selectable.Transition.None; b.navigation = new Navigation { mode = Navigation.Mode.None }; b.onClick.AddListener(() => { if (!_naming) what(); }); }
+
+        /// <summary>A plate of the game with room for its contents.</summary>
+        static RectTransform Plate(Transform p, string name, float x, float y, float w, float h)
+        {
+            var r = Box(p, name, x, y, w, h, Color.clear); UIRoot.Backing(r, new Vector2(w, h)); UIRoot.Img(r, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(w, h); return r;
+        }
+        RectTransform Key(Transform p, string name, float x, float y, float w, bool gold, Action what)
+        {
+            var b = Box(p, name, x, y, w, 14, gold ? new Color32(0x8a, 0x5c, 0x20, 0xff) : (Color32)Lit); Say(b, 0, 2, w, 10, gold ? UIRoot.Gold : Ink, TextAnchor.UpperCenter).text = name; Tap(b, what); return b;
         }
 
         void Build(RectTransform dim)
         {
-            var a = GameAssets.I;
-            _title = UIRoot.Label(dim, "ELIGE TU HÉROE", new Vector2(0.5f, 1), new Vector2(0, -6), TextAnchor.UpperCenter, UIRoot.Gold);
-            var strip = UIRoot.Rect(dim, "Carousel", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(Step * 5, CardH + 6));
-            strip.gameObject.AddComponent<RectMask2D>();
-            for (int i = 0; i < KnightClass.All.Length; i++)
-            {
-                var k = KnightClass.All[i];
-                var card = UIRoot.Rect(strip, "Card" + i, new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(CardW, CardH));
-                _cardRoots.Add(card);
-                var bg = UIRoot.Img(card, a ? a.panel : null, true); bg.rectTransform.sizeDelta = new Vector2(CardW, CardH);
-                if (!a || !a.panel) bg.color = new Color(0.08f, 0.07f, 0.12f, 0.9f);
-                _cards.Add(bg);
-                var stage = UIRoot.Rect(card, "Stage", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -5), new Vector2(CardW - 10, 42));
-                stage.gameObject.AddComponent<RectMask2D>();
-                stage.gameObject.AddComponent<Image>().color = Stage;
-                var pv = UIRoot.Img(stage, null, false);
-                pv.rectTransform.anchorMin = pv.rectTransform.anchorMax = new Vector2(0.5f, 0); pv.rectTransform.pivot = new Vector2(0.5f, 0);
-                pv.rectTransform.sizeDelta = new Vector2(64, 64); pv.rectTransform.anchoredPosition = new Vector2(0, -12);
-                _previews.Add(pv);
-                var name = UIRoot.Label(card, k.shortName, new Vector2(0.5f, 1), new Vector2(0, -49), TextAnchor.UpperCenter, Ink);
-                name.rectTransform.sizeDelta = new Vector2(CardW, 12);
-                var g = UIRoot.Label(card, k.GenderName, new Vector2(0.5f, 1), new Vector2(0, -58), TextAnchor.UpperCenter, k.female ? Female : Male);
-                g.rectTransform.sizeDelta = new Vector2(CardW, 10);
-                int[] vals = { k.str, k.vit, k.agi, k.dex, k.def };
-                for (int s = 0; s < 5; s++)
-                {
-                    UIRoot.Label(card, KnightClass.AttrShort[s], new Vector2(0, 1), new Vector2(4, -68 - s * 8.5f), TextAnchor.UpperLeft, Ink2);
-                    for (int d = 0; d < 6; d++)
-                    {
-                        var pip = UIRoot.Rect(card, "pip", new Vector2(0, 1), new Vector2(0, 1), new Vector2(22 + d * 5.5f, -70 - s * 8.5f), new Vector2(4, 4));
-                        pip.gameObject.AddComponent<Image>().color = d < vals[s] ? Pip : PipOff;
-                    }
-                }
-                int idx = i;
-                var trig = card.gameObject.AddComponent<EventTrigger>();
-                bg.raycastTarget = true;
-                // no select-on-hover: the strip slides to the chosen card, which put another card under the mouse, which got
-                // chosen in turn... (the cards ran wild). Keys move it; a click picks a card, a click on the chosen one starts.
-                var click = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-                click.callback.AddListener(_ => { if (_naming) return; if (idx == Index) Choose(); else Select(idx); }); trig.triggers.Add(click);
-            }
-            var info = UIRoot.Rect(dim, "Info", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(300, 40));
-            var ib = UIRoot.Img(info, a ? a.dialog : null, true); ib.rectTransform.sizeDelta = new Vector2(300, 40);
-            _desc = UIRoot.Label(info, "", new Vector2(0.5f, 1), new Vector2(0, -5), TextAnchor.UpperCenter, UIRoot.Cream);
-            _perk = UIRoot.Label(info, "", new Vector2(0.5f, 1), new Vector2(0, -16), TextAnchor.UpperCenter, UIRoot.Gold);
-            _hint = UIRoot.Label(info, "", new Vector2(0.5f, 1), new Vector2(0, -27), TextAnchor.UpperCenter, new Color(1, 1, 1, 0.6f));
-
-            // step 2: the name
-            _nameBox = UIRoot.Rect(dim, "NameBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 6), new Vector2(170, 56));
-            var nb = UIRoot.Img(_nameBox, a ? a.dialog : null, true); nb.rectTransform.sizeDelta = new Vector2(170, 56);
-            if (!a || !a.dialog) nb.color = new Color(0.08f, 0.07f, 0.12f, 0.95f);
-            _nameClass = UIRoot.Label(_nameBox, "", new Vector2(0.5f, 1), new Vector2(0, -5), TextAnchor.UpperCenter, Ink2);
-            UIRoot.Label(_nameBox, "NOMBRE DE TU HÉROE", new Vector2(0.5f, 1), new Vector2(0, -15), TextAnchor.UpperCenter, UIRoot.Gold);
-            var field = UIRoot.Rect(_nameBox, "Field", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(130, 14));
-            field.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.02f, 0.05f, 0.85f);
-            _nameText = UIRoot.Label(field, "", new Vector2(0.5f, 0.5f), new Vector2(0, -2), TextAnchor.MiddleCenter, Ink);
-            _nameText.rectTransform.sizeDelta = new Vector2(126, 12);
-            _nameBox.gameObject.SetActive(false);
-            Select(0);
-            Layout(true);
+            BuildCamp(dim);
+            var all = UIRoot.Rect(dim, "All", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
+            Say(all, 2, 0, 150, 11, UIRoot.Gold).text = "Elige tu héroe"; _hint = Say(all, 2, 11, 200, 10, new Color(1, 1, 1, 0.55f)); Key(all, "Volver", W - 46, 0, 46, false, Back);
+            // who he is, below the camp
+            _info = Plate(all, "Quien", 0, H - 40, W, 40); _campName = Say(_info, 8, 5, 130, 11, UIRoot.Gold); _campText = Say(_info, 8, 16, 186, 20, Ink, wrap: true);
+            _campFig = Box(_info, "Variante", 112, 4, 82, 12, Lit).gameObject; _campFigText = Say(_campFig.transform, 0, 1, 82, 10, Ink, TextAnchor.UpperCenter); Tap((RectTransform)_campFig.transform, () => Swap(1));
+            for (int s = 0; s < 5; s++) { float x = 202 + s * 21; Say(_info, x, 4, 20, 10, Ink2).text = UIRoot.Pretty(KnightClass.AttrShort[s]); Box(_info, "Fondo", x, 15, 18, 3, Dim); _campBars.Add(Box(_info, "Barra", x, 15, 18, 3, KnightClass.AttrColor[s]).GetComponent<Image>()); }
+            Key(_info, "Ver ficha", 202, 21, 50, false, () => Show(Page.Sheet)); Key(_info, "Elegir", 255, 21, 49, true, Choose);
+            // close to him: his name and figure on the left, the pages on the right
+            _panel = UIRoot.Rect(all, "Ficha", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var card = Plate(_panel, "Nombre", 0, H - 31, LeftW, 31); _heroName = Say(card, 0, 5, LeftW, 11, UIRoot.Gold, TextAnchor.UpperCenter); _figText = Say(card, 16, 16, LeftW - 32, 10, Ink, TextAnchor.UpperCenter);
+            _arrows = UIRoot.Rect(card, "Flechas", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
+            var l = Box(_arrows.transform, "Antes", 4, 14, 14, 13, Lit); Say(l, 0, 1, 14, 10, UIRoot.Gold, TextAnchor.UpperCenter).text = "<"; Tap(l, () => Swap(-1)); var r = Box(_arrows.transform, "Despues", LeftW - 18, 14, 14, 13, Lit); Say(r, 0, 1, 14, 10, UIRoot.Gold, TextAnchor.UpperCenter).text = ">"; Tap(r, () => Swap(1));
+            for (int i = 0; i < 4; i++) { int k = i; var tab = Box(_panel, "Hoja" + i, RightX + i * RightW / 4, 17, RightW / 4 - 1, 13, Dim); _tabs.Add(tab.GetComponent<Image>()); var tx = Say(tab, 0, 2, RightW / 4 - 1, 10, Ink2, TextAnchor.UpperCenter); tx.text = UIRoot.Pretty(TabNames[i]); _tabText.Add(tx); Tap(tab, () => Show((Page)k)); }
+            var page = Box(_panel, "Pagina", RightX, 30, RightW - 1, 126, new Color(Night.r, Night.g, Night.b, 0.96f));
+            for (int i = 0; i < 4; i++) _pages[i] = UIRoot.Rect(page, TabNames[i], Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
+            BuildSheet(_pages[0].transform); BuildList(page); BuildColors(_pages[3].transform);
+            Key(_panel, "Al campamento", RightX, H - 15, 84, false, Close); Key(_panel, "Elegir", W - 57, H - 15, 56, true, Choose);
+            BuildName(dim); Select(0);
         }
 
-        void OnEnable() { Current = this; _openedAt = Time.unscaledTime; _naming = false; if (_nameBox) _nameBox.gameObject.SetActive(false); Refresh(); }
-        void OnDisable() { if (Current == this) Current = null; }
+        void BuildSheet(Transform p)
+        {
+            _desc = Say(p, 5, 3, RightW - 10, 20, Ink, wrap: true);
+            for (int s = 0; s < 5; s++)
+            {
+                float x = 5 + s * 39; var c = (Color)KnightClass.AttrColor[s]; Say(p, x, 24, 38, 10, Ink2).text = KnightClass.AttrShort[s]; _vals.Add(Say(p, x, 24, 34, 10, c, TextAnchor.UpperRight));
+                Box(p, "Fondo", x, 34, 34, 3, Dim); _bars.Add(Box(p, "Barra", x, 34, 34, 3, c).GetComponent<Image>());
+            }
+            _perk = Say(p, 5, 40, RightW - 10, 20, UIRoot.Gold, wrap: true); _pros = Say(p, 5, 60, RightW - 10, 45, Good, wrap: true); _cons = Say(p, 5, 104, RightW - 10, 23, Bad, wrap: true);
+        }
 
+        void BuildList(Transform p)
+        {
+            var root = UIRoot.Rect(p, "Lista", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); _list = root.gameObject;
+            for (int i = 0; i < Rows; i++)
+            {
+                int k = i; var r = Box(root, "Fila" + i, 2, 3 + i * RowH, RightW - 5, RowH, Color.clear); var ic = UIRoot.Img(r, null, false); var ir = ic.rectTransform; ir.anchorMin = ir.anchorMax = new Vector2(0, 0.5f); ir.pivot = new Vector2(0, 0.5f); ir.anchoredPosition = new Vector2(2, 0); ir.sizeDelta = new Vector2(9, 9); ic.preserveAspect = true;
+                _lines.Add(new Line { go = r.gameObject, back = r.GetComponent<Image>(), icon = ic, name = Say(r, 13, 0, 130, 10, Ink), right = Say(r, RightW - 65, 0, 58, 10, Ink2, TextAnchor.UpperRight) }); Tap(r, () => PickRow(_top + k));
+            }
+            Box(root, "Raya", 4, 75, RightW - 9, 1, Lit); _note = Say(root, 5, 77, RightW - 10, 45, UIRoot.Cream, wrap: true); _more = Say(root, 90, 127, 52, 10, Ink2, TextAnchor.UpperCenter);
+        }
+
+        void BuildColors(Transform p)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                int k = i; var r = Box(p, "Prenda" + i, 3 + i % 2 * 100, 3 + i / 2 * 11, 98, 10, Color.clear); var sw = Box(r, "Color", 84, 2, 12, 6, Color.white); _parts.Add(new Line { go = r.gameObject, back = r.GetComponent<Image>(), name = Say(r, 3, 0, 80, 10, Ink), swatch = sw.GetComponent<Image>() }); Tap(r, () => { _garment = k; Refresh(); Sfx.Play("select", 0.5f); });
+            }
+            _palSel = Box(p, "Marca", 0, 0, 16, 10, UIRoot.Gold).GetComponent<Image>(); int n = HeroLook.Presets.Length;
+            for (int i = 0; i < n; i++) { int k = i; var c = Box(p, "Tinte" + i, 4 + i % 12 * 16.5f, 62 + i / 12 * 11, 14, 8, HeroLook.Presets[i].c); _pal.Add(c.GetComponent<Image>()); Tap(c, () => Paint(k)); }
+            float y = 62 + (n + 11) / 12 * 11 + 1; Button_(p, 4, y, 62, "Original", () => Paint(-1)); Button_(p, 70, y, 62, "Todo original", () => { Work.Clear(); _outfit = -1; Refresh(); Sfx.Play("cancel", 0.5f); }); Button_(p, 136, y, 62, "Al azar", Shuffle);
+            var o = Box(p, "Conjunto", 4, y + 13, 194, 11, Lit); _outfitText = Say(o, 0, 1, 194, 10, Ink, TextAnchor.UpperCenter); Tap(o, () => Outfit(_outfit + 1));
+        }
+        void Button_(Transform p, float x, float y, float w, string text, Action what) { var b = Box(p, text, x, y, w, 11, Lit); Say(b, 0, 1, w, 10, Ink, TextAnchor.UpperCenter).text = text; Tap(b, what); }
+
+        void BuildName(RectTransform dim)
+        {
+            var a = GameAssets.I; _nameBox = UIRoot.Rect(dim, "NameBox", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); var veil = _nameBox.gameObject.AddComponent<Image>(); veil.color = new Color(0.03f, 0.02f, 0.07f, 0.75f); veil.raycastTarget = true;
+            var b = UIRoot.Rect(_nameBox, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(190, 66)); UIRoot.Backing(b, new Vector2(190, 66)); UIRoot.Img(b, a ? a.dialog : null, true).rectTransform.sizeDelta = new Vector2(190, 66);
+            _nameClass = UIRoot.Label(b, "", new Vector2(0.5f, 1), new Vector2(0, -7), TextAnchor.UpperCenter, Ink2); UIRoot.Label(b, "NOMBRE DE TU HÉROE", new Vector2(0.5f, 1), new Vector2(0, -18), TextAnchor.UpperCenter, UIRoot.Gold);
+            var field = UIRoot.Rect(b, "Field", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -31), new Vector2(140, 14)); field.gameObject.AddComponent<Image>().color = new Color(0.02f, 0.02f, 0.05f, 0.85f);
+            _nameText = UIRoot.Label(field, "", new Vector2(0.5f, 0.5f), new Vector2(0, -2), TextAnchor.MiddleCenter, Ink); _nameText.rectTransform.sizeDelta = new Vector2(136, 12);
+            UIRoot.Label(b, "ENTER EMPEZAR · ESC VOLVER", new Vector2(0.5f, 1), new Vector2(0, -49), TextAnchor.UpperCenter, Ink2); _nameBox.gameObject.SetActive(false);
+        }
+
+        void OnEnable() { Current = this; _openedAt = _picked = Time.unscaledTime; _naming = Open = false; _close = _fade = 0f; if (_nameBox) _nameBox.gameObject.SetActive(false); Refresh(); }
+        void OnDisable() { if (Current == this) Current = null; Hush(); }
+
+        // ---------------------------------------------------------------- choosing
         public void Select(int i)
         {
-            int n = KnightClass.All.Length;
-            i = (i % n + n) % n;
-            if (i != Index && isActiveAndEnabled) Sfx.Play("select", 0.6f);
-            Index = i;
-            Refresh();
+            int n = KnightClass.All.Length; i = (i % n + n) % n; if (i != Index && isActiveAndEnabled) Sfx.Play("select", 0.6f); Index = i; _row = _top = _garment = 0; _color = _outfit = -1; Greet(); Refresh();
+        }
+        public void Show(Page p) { if (p != Tab || !Open) Sfx.Play("ui_click", 0.6f); Tab = p; Open = true; _row = _top = 0; Refresh(); }
+        /// <summary>From his pages to the camp.</summary>
+        public void Close() { if (!Open) return; Open = false; _openedAt = Time.unscaledTime; Sfx.Play("cancel", 0.5f); Greet(); Refresh(); }
+        void Back() { if (Open) Close(); else onBack?.Invoke(); }
+
+        /// <summary>The next figure of this class (Mago, Maga, Aprendiz...).</summary>
+        public void Swap(int step = 1)
+        {
+            var f = KnightClass.FiguresOf(KnightClass.All[Index].id); if (f.Length < 2) return; int at = Mathf.Max(0, Array.IndexOf(f, Id(Index))); _figure[KnightClass.All[Index].id] = f[(at + step + f.Length) % f.Length]; _garment = 0; _color = _outfit = -1; Sfx.Play("select", 0.6f); Greet(); Refresh();
         }
 
+        public int RowCount => Tab == Page.Combos ? ComboDB.All.Length + 2 : Tab == Page.Powers ? ClassInfo.Powers(Id(Index)).Count : 0;
+        public void PickRow(int r)
+        {
+            int n = RowCount; if (n == 0) return; r = Mathf.Clamp(r, 0, n - 1); if (r != _row) Sfx.Play("select", 0.4f); _row = r; if (_row < _top) _top = _row; if (_row >= _top + Rows) _top = _row - Rows + 1; Refresh();
+        }
+
+        // ---------------------------------------------------------------- the clothes
+        HeroLook.Garment[] Garments => HeroLook.For(Now.Skin);
+        void SetColor(HeroLook.Garment g, Color c) { Color.RGBToHSV(c, out var h, out var s, out var v); Work[g.id] = new LookEntry { character = Now.Skin, garment = g.id, h = h, s = s, v = v }; }
+        /// <summary>The garment in hand in one of the tints; -1 = as it was drawn.</summary>
+        public void Paint(int tint)
+        {
+            var g = Garments; if (_garment >= g.Length) return; _color = tint; if (tint < 0) Work.Remove(g[_garment].id); else SetColor(g[_garment], HeroLook.Presets[tint].c); Sfx.Play("select", 0.6f); Refresh();
+        }
+        void Outfit(int i)
+        {
+            int n = HeroLook.Outfits.Length; if (n == 0) return; _outfit = (i % n + n) % n; int k = 0; var c = HeroLook.Outfits[_outfit].colors; foreach (var g in Garments) if (!g.Body) SetColor(g, c[k++ % c.Length]); Sfx.Play("equip", 0.5f); Refresh();
+        }
+        void Shuffle() { foreach (var g in Garments) if (!g.Body) SetColor(g, HeroLook.Presets[UnityEngine.Random.Range(0, HeroLook.Presets.Length)].c); _outfit = -1; Sfx.Play("equip", 0.5f); Refresh(); }
+
+        // ---------------------------------------------------------------- showing
         void Refresh()
         {
-            if (_cards.Count == 0) return;
-            for (int c = 0; c < _cards.Count; c++)
-            {
-                _cards[c].color = c == Index ? Color.white : new Color(1f, 1f, 1f, 0.5f);
-                var st = _cardRoots[c].Find("Stage");
-                if (st) st.GetComponent<Image>().color = c == Index ? StageLit : Stage;
-            }
-            var k = KnightClass.All[Index];
-            if (_desc) { _desc.text = k.name + ": " + k.description; _perk.text = k.perk; }
-            if (_hint) _hint.text = _naming ? "ESCRIBE · RETROCESO BORRAR · ENTER EMPEZAR · ESC VOLVER"
-                                            : $"A/D ELEGIR ({Index + 1}/{KnightClass.All.Length}) · ENTER CONTINUAR · ESC VOLVER";
+            if (_hint == null) return; var k = Now; var f = KnightClass.FiguresOf(KnightClass.All[Index].id); int at = Mathf.Max(0, Array.IndexOf(f, Id(Index)));
+            Camp(k, f, at);
+            _heroName.text = UIRoot.Pretty(k.name); string fn = UIRoot.Pretty(k.figureName ?? (f.Length > 1 ? k.shortName : k.GenderName)); if (fn.Length > 14) fn = fn.Replace("Hachero De ", "De ").Replace("Hachero de ", "De ").Replace("Mercenario De ", "De ").Replace("Mercenario de ", "De "); _figText.text = fn; _arrows.SetActive(f.Length > 1);
+            for (int i = 0; i < 4; i++) { bool on = i == (int)Tab; _tabs[i].color = on ? Lit : Dim; _tabText[i].color = on ? UIRoot.Gold : Ink2; _pages[i].SetActive(on); }
+            _list.SetActive(Tab == Page.Combos || Tab == Page.Powers); _combo = null;
+            if (!Open) { } else if (Tab == Page.Sheet) Sheet(k); else if (Tab == Page.Colors) Colors(k); else List(k);
+            if (_mats[Index] != null) { HeroLook.ApplyTo(_mats[Index], k.Skin, Work); _heads[Index].SetMaterialDirty(); }
+            _hint.text = TouchControls.Active ? (Open ? "" : "Toca a un héroe") : !Open ? "A/D Héroe · " + (f.Length > 1 ? "W/S Variante · " : "") + "Tab Ficha · Enter Elegir" : Tab == Page.Colors ? "W/S Prenda · A/D Color" : Tab == Page.Sheet ? "Tab Página" : "W/S Línea";
         }
 
-        /// <summary>Cards slide so the chosen one is in the middle (wrapping around the ten classes).</summary>
-        void Layout(bool snap)
+        void Sheet(KnightClass k)
         {
-            int n = KnightClass.All.Length;
-            float k = snap ? 1f : 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime);
-            _scroll = Mathf.Lerp(_scroll, Index, k);
-            if (Mathf.Abs(_scroll - Index) > n / 2f) _scroll = Index;      // wrapped: jump instead of sliding across
-            for (int c = 0; c < _cardRoots.Count; c++)
+            _desc.text = UIRoot.Pretty(k.description); int[] v = { k.str, k.vit, k.agi, k.dex, k.def }; for (int i = 0; i < 5; i++) { _vals[i].text = v[i].ToString(); _bars[i].rectTransform.sizeDelta = new Vector2(34f * Mathf.Min(6, v[i]) / 6f, 3); }
+            var cp = ClassPassives.Of(k.id); _perk.text = UIRoot.Pretty(cp.name) + ": " + cp.text; _pros.text = "+ " + string.Join("\n+ ", ClassInfo.Pros(Id(Index))); _cons.text = "- " + string.Join("\n- ", ClassInfo.Cons(Id(Index)));
+        }
+
+        void List(KnightClass k)
+        {
+            bool combos = Tab == Page.Combos; var pw = combos ? null : ClassInfo.Powers(Id(Index)); int n = combos ? ComboDB.All.Length + 2 : pw.Count; _row = Mathf.Clamp(_row, 0, n - 1);
+            for (int i = 0; i < Rows; i++)
             {
-                float off = c - _scroll;
-                if (off > n / 2f) off -= n; else if (off < -n / 2f) off += n;
-                var rt = _cardRoots[c];
-                rt.gameObject.SetActive(Mathf.Abs(off) < 2.8f);
-                rt.anchoredPosition = new Vector2(off * Step, c == Index ? -2 : -6);
+                int r = _top + i; var l = _lines[i]; l.go.SetActive(r < n); if (r >= n) continue; bool on = r == _row; l.back.color = on ? Lit : Color.clear;
+                if (combos)
+                {
+                    var lg = LongOf(k, r); var c = lg == null ? ClassCombos.Of(k.id, ComboDB.All[r].id) : null; l.icon.sprite = null; l.icon.color = lg != null ? UIRoot.Gold : c.color; l.icon.rectTransform.sizeDelta = new Vector2(3, 7); l.name.text = UIRoot.Pretty(lg != null ? lg.name : c.name); l.right.text = MouseAim.Keys(lg != null ? lg.Keys : ComboDB.All[r].keys); l.name.color = on ? UIRoot.Gold : lg != null ? UIRoot.Cream : Ink;
+                }
+                else { l.icon.sprite = SkillIcons.For(pw[r].skill); l.icon.color = Color.white; l.icon.rectTransform.sizeDelta = new Vector2(9, 9); l.name.text = UIRoot.Pretty(pw[r].name); l.right.text = pw[r].when; l.name.color = on ? UIRoot.Gold : Ink; }
             }
+            _more.text = $"{_row + 1}/{n}";
+            if (combos) { var lg = LongOf(k, _row); _note.text = UIRoot.Pretty(lg != null ? "COMBO LARGO: " + lg.WhatFor(k.id) : ClassCombos.Both(k.id, ComboDB.All[_row].id)); _part = 0; Act(k); }
+            else _note.text = UIRoot.Pretty(pw[_row].what);
+        }
+
+        static LongCombo LongOf(KnightClass k, int row) => row < ComboDB.All.Length ? null : ComboDB.LongOf(k.id)[row - ComboDB.All.Length];
+
+        /// <summary>He does the combo of the line, with the weapon he starts with.</summary>
+        void Act(KnightClass k)
+        {
+            var lg = LongOf(k, _row); var c = ComboDB.Get(lg != null ? lg.parts[_part] : ComboDB.All[_row].id); _combo = ComboArt.Frames(ClassCombos.Knifed(k.id, _part) ? "HeroRangerKnife" : k.Skin, WeaponTypes.SetFor(ItemDB.Get(k.startWeapon)), c, Vector2.right, 1f, out _); _until = ComboPose.Times(c, 1.5f); _comboT = 0f;
+        }
+
+        void Colors(KnightClass k)
+        {
+            var g = Garments; _garment = Mathf.Clamp(_garment, 0, Mathf.Max(0, g.Length - 1));
+            for (int i = 0; i < _parts.Count; i++) { var l = _parts[i]; l.go.SetActive(i < g.Length); if (i >= g.Length) continue; l.back.color = i == _garment ? Lit : Color.clear; l.name.text = g[i].name; l.name.color = i == _garment ? UIRoot.Gold : Ink; Work.TryGetValue(g[i].id, out var e); l.swatch.color = HeroLook.Swatch(g[i], e); }
+            _palSel.enabled = _color >= 0; if (_color >= 0) _palSel.rectTransform.anchoredPosition = _pal[_color].rectTransform.anchoredPosition + new Vector2(-1, 1);
+            _outfitText.text = "Conjunto: " + (_outfit < 0 ? "ninguno" : HeroLook.Outfits[_outfit].name) + "  >";
         }
 
         public void Choose()
         {
-            if (Time.unscaledTime - _openedAt < 0.2f) return;
-            Sfx.Play("confirm", 0.7f);
-            _naming = true; _name = ""; _openedAt = Time.unscaledTime;
-            var k = KnightClass.All[Index];
-            _nameClass.text = k.name + " · " + k.GenderName;
-            _nameBox.gameObject.SetActive(true);
-            Refresh();
+            if (Time.unscaledTime - _openedAt < 0.2f) return; Sfx.Play("confirm", 0.7f); _naming = true; _name = ""; _openedAt = Time.unscaledTime; _nameClass.text = UIRoot.Pretty(Now.name + " · " + Now.GenderName); _nameBox.gameObject.SetActive(true); _nameBox.SetAsLastSibling();
         }
+        void CloseName() { _naming = false; _nameBox.gameObject.SetActive(false); _openedAt = Time.unscaledTime; Refresh(); }
 
         void Start_()
         {
-            Sfx.Play("confirm", 0.7f);
-            string id = KnightClass.All[Index].id;
-            if (onChosenNamed != null) onChosenNamed(id, _name.Trim());
-            else onChosen?.Invoke(id);
+            Sfx.Play("confirm", 0.7f); _skinOfNew = Now.Skin; _lookOfNew = new Dictionary<string, LookEntry>(Work); string id = Id(Index); if (onChosenNamed != null) onChosenNamed(id, _name.Trim()); else onChosen?.Invoke(id);
         }
 
         void Update()
         {
-            _t += Time.unscaledDeltaTime;
-            Layout(false);
-            var a = GameAssets.I;
-            for (int c = 0; c < _previews.Count; c++)
-            {
-                if (!_cardRoots[c].gameObject.activeSelf) continue;
-                Sprite[] f = null;
-                if (a != null && a.classWalk != null && c < a.classWalk.Length && c == Index) f = a.classWalk[c]?.frames;
-                if ((f == null || f.Length == 0) && a != null) f = a.ClassIdle(KnightClass.All[c].id);
-                if (f != null && f.Length > 0) { UIRoot.ShowCharacter(_previews[c], f[(int)(_t * 8) % f.Length], Vector2.zero); _previews[c].color = Color.white; }
-            }
-            if (_naming) { NameInput(); return; }
-            if (GameInput.Left) Select(Index - 1);
-            else if (GameInput.Right) Select(Index + 1);
+            _t += Time.unscaledDeltaTime; Animate(); if (_naming) { NameInput(); return; }
+            int wheel = Input.mouseScrollDelta.y > 0.1f ? -1 : Input.mouseScrollDelta.y < -0.1f ? 1 : 0, page = Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.E) ? 1 : Input.GetKeyDown(KeyCode.Q) ? -1 : 0, v = GameInput.Up ? -1 : GameInput.Down ? 1 : 0, h = GameInput.Left ? -1 : GameInput.Right ? 1 : 0;
+            if (!Open) { if (page != 0) Show(Page.Sheet); else if (h != 0) Select(Index + h); else if (v != 0) Swap(v); else if (GameInput.Confirm) Choose(); else if (GameInput.Pause && Time.unscaledTime - _openedAt > 0.2f) onBack?.Invoke(); return; }
+            if (page != 0) Show((Page)(((int)Tab + page + 4) % 4));
+            else if (h != 0) { int n = HeroLook.Presets.Length + 1; if (Tab == Page.Colors) Paint((_color + 1 + h + n) % n - 1); else Select(Index + h); }
+            else if (v != 0) { if (Tab == Page.Sheet) Swap(v); else if (Tab == Page.Colors) { int n = Mathf.Max(1, Garments.Length); _garment = (_garment + v + n) % n; _color = -1; Sfx.Play("select", 0.4f); Refresh(); } else PickRow((_row + v + RowCount) % RowCount); }
+            else if (wheel != 0 && RowCount > 0) PickRow(_row + wheel);
             else if (GameInput.Confirm) Choose();
-            else if (GameInput.Pause && Time.unscaledTime - _openedAt > 0.2f) onBack?.Invoke();
+            else if (GameInput.Pause && Time.unscaledTime - _openedAt > 0.2f) Close();
         }
 
         TouchScreenKeyboard _kb;
@@ -226,7 +289,7 @@ namespace WoodsGame
             if (TouchControls.Active && Time.unscaledTime - _openedAt > 0.3f)
             {
                 if (TouchControls.Instance.UiConfirm) { CloseKeyboard(); Start_(); return; }
-                if (TouchControls.Instance.UiBack) { CloseKeyboard(); _naming = false; _nameBox.gameObject.SetActive(false); _openedAt = Time.unscaledTime; Refresh(); return; }
+                if (TouchControls.Instance.UiBack) { CloseKeyboard(); CloseName(); return; }
             }
             if (Time.unscaledTime - _openedAt > 0.15f)
             {
@@ -237,11 +300,11 @@ namespace WoodsGame
                     else if (_name.Length < MaxName && (char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-' || ch == '\''))
                     { _name += char.ToUpperInvariant(ch); Sfx.Play("select", 0.35f); }
                 }
-                if (Input.GetKeyDown(KeyCode.Escape)) { _naming = false; _nameBox.gameObject.SetActive(false); _openedAt = Time.unscaledTime; Refresh(); return; }
+                if (Input.GetKeyDown(KeyCode.Escape)) { CloseName(); return; }
             }
             string shown = _name.Length > 0 ? UIRoot.Pretty(_name) : "";
             _nameText.text = shown + (blink ? "_" : " ");
-            if (_name.Length == 0 && !blink) _nameText.text = UIRoot.Pretty(KnightClass.All[Index].shortName.ToLowerInvariant());
+            if (_name.Length == 0 && !blink) _nameText.text = UIRoot.Pretty(Now.shortName.ToLowerInvariant());
         }
     }
 }

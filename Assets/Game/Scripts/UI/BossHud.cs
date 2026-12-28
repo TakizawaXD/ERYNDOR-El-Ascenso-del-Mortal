@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>Boss fight HUD on its own 320x180 canvas: an ornate life bar with the boss's name at the top centre
+    /// <summary>Boss fight HUD on its own 320x180 canvas: an ornate life bar with the boss's name at the bottom centre
     /// (gold diamond caps, crest, delayed "ghost" damage, phase pips) and the mission objective at the top right.</summary>
     public class BossHud : MonoBehaviour
     {
@@ -15,7 +15,7 @@ namespace WoodsGame
         Image[] _pips = new Image[3];
         EnemyController _boss;
         float _ghostF = 1f, _objDoneAt = -1f;
-        const float FillW = 150f;
+        const float FillW = 150f, BarScale = 0.7f;
         static readonly Color HpCol = new Color32(0xd8, 0x2a, 0x3c, 0xff), RageCol = new Color32(0xa0, 0x3c, 0xf0, 0xff);
 
         public static bool BarVisible => _i != null && _i._bar.gameObject.activeSelf;
@@ -42,7 +42,7 @@ namespace WoodsGame
             _root = UIRoot.CreateCanvas(transform, 101);
             var b = BossAssets.I;
             // ---------------------------------------------------- bar (top centre)
-            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(180, 30));   // above the action bar (the top-left holds the player status)
+            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(180, 30));   // low at the bottom centre, small (2026-12-07): it no longer covers the fight
             var crest = UIRoot.Img(_bar, b ? b.barCrest : null, false);
             crest.rectTransform.anchorMin = crest.rectTransform.anchorMax = new Vector2(0.5f, 1); crest.rectTransform.pivot = new Vector2(0.5f, 1);
             crest.rectTransform.sizeDelta = new Vector2(48, 10); crest.rectTransform.anchoredPosition = new Vector2(0, 2);
@@ -66,6 +66,7 @@ namespace WoodsGame
                 Place(_pips[i].rectTransform, new Vector2(-10 + i * 10, -31), new Vector2(7, 7));
             }
             _phase = UIRoot.Label(_bar, "", new Vector2(0.5f, 1), new Vector2(0, -36), TextAnchor.UpperCenter, new Color(1, 1, 1, 0.75f));
+            _bar.localScale = new Vector3(BarScale, BarScale, 1);
             _bar.gameObject.SetActive(false);
 
             // ---------------------------------------------------- objective (top right, under the minimap, where the HUD lists the quests)
@@ -151,7 +152,8 @@ namespace WoodsGame
             _fillImg.color = _boss.Enraged ? Color.Lerp(RageCol, HpCol, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f)) : HpCol;
             _name.color = _boss.Enraged ? new Color(1f, 0.55f, 0.55f) : UIRoot.Cream;
             bool panel = WorldUI.PanelOpen;
-            _bar.localScale = _obj.localScale = panel ? Vector3.zero : Vector3.one;
+            _bar.localScale = panel ? Vector3.zero : new Vector3(BarScale, BarScale, 1);
+            _obj.localScale = panel ? Vector3.zero : Vector3.one;
         }
     }
 }

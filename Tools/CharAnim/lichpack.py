@@ -148,6 +148,16 @@ def ev(first, items):
     return [dict(frame=first[min(f, len(first) - 1)], fn='AnimEvent', arg=a) for f, a in items]
 
 
+COLS = 8      # Unity shrinks any sheet wider than 2048 px and the lich came out blurry: 8 frames per row (1792 px), then the next row
+
+
+def grid(fs, cell):
+    out = Image.new('RGBA', (cell * min(COLS, len(fs)), cell * -(-len(fs) // COLS)))
+    for i, f in enumerate(fs):
+        out.paste(Image.fromarray(f, 'RGBA'), (i % COLS * cell, i // COLS * cell))
+    return out
+
+
 def build(pal, meta):
     key = f'Lich{pal}'
     root = os.path.join(OUT, key)
@@ -168,9 +178,9 @@ def build(pal, meta):
             rel = f'{cat}/{key}_{clip}_{dname}.png'
             p = os.path.join(root, rel)
             os.makedirs(os.path.dirname(p), exist_ok=True)
-            Image.fromarray(np.concatenate(fs, axis=1), 'RGBA').save(p)
+            grid(fs, cell).save(p)
             clips.append(dict(name=clip, dir=dname, file=rel, frames=len(fs), seq=seq, fps=1000.0 / TICK, loop=loop,
-                              size=[cell * len(fs), cell], events=[dict(e) for e in events]))
+                              size=[cell * min(COLS, len(fs)), cell * -(-len(fs) // COLS)], events=[dict(e) for e in events]))
 
     put('Idle', 'Idle', placed['Idle'], ms['Idle'], True, None)
     put('Walk', 'Walk', placed['Float'], ms['Float'], True, None)

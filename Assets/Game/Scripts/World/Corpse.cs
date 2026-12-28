@@ -32,6 +32,16 @@ namespace WoodsGame
         public readonly List<Loot> loot = new List<Loot>();
         float _until;
         bool _fading;
+        /// <summary>Some beast has already fed on it (what it carried is still there).</summary>
+        [System.NonSerialized] public bool eaten;
+        static readonly List<Corpse> Lying = new List<Corpse>();
+        protected override void OnEnable() { base.OnEnable(); Lying.Add(this); }     // base: without it E never finds the body
+        protected override void OnDisable() { base.OnDisable(); Lying.Remove(this); }
+        /// <summary>The nearest body within reach, or null.</summary>
+        public static Corpse Near(Vector2 at, float r, bool fresh)
+        {
+            Corpse best = null; float bd = r * r; foreach (var c in Lying) { if (c == null || c._fading || fresh && c.eaten) continue; float d = ((Vector2)c.transform.position - at).sqrMagnitude; if (d < bd) { bd = d; best = c; } } return best;
+        }
         SpriteRenderer _body;
 
         public override bool CanInteract => !_fading && loot.Count > 0;
@@ -99,6 +109,13 @@ namespace WoodsGame
                 GameManager.State.coins += got;
                 Sfx.Play("coin", 0.7f);
                 UIRoot.Toast("+" + got + " MONEDAS");
+            }
+            else if (l.kind == PickupKind.Material)
+            {
+                int k = GameManager.State.Take(l.id, l.n);             // what does not fit stays in the body
+                if (k <= 0) { Pickup.SayFull(); return; }
+                Sfx.Play("gather", 0.7f); UIRoot.MatToast(CraftDB.Get(l.id), k, 0);
+                if (k < l.n) { l.n -= k; Pickup.SayFull(); return; }
             }
             else Pickup.Grant(l.kind, l.id, l.n, p);
             loot.Remove(l);

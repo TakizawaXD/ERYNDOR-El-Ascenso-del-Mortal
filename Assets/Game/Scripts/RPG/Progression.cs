@@ -30,6 +30,9 @@ namespace WoodsGame
             if (s.Skill("killheal") && p != null && !p.health.IsDead) p.health.Heal(2);            // skill tree
             if (s.Threat > threatBefore)
                 UIRoot.Toast($"AMENAZA {s.Threat}: EL MUNDO RESPONDE A TU MATANZA", 2.6f);
+            ClassPassives.OnKill(); HeroVoice.OnKill(e);
+            PlayerAbilities.Current?.OnKill(e);                                // passive effects (2026-12-07)
+            Farming.OnKill(e);                                                // streak, mastery, biome loot, daily challenges
             Quests.Refresh();
         }
 
@@ -37,7 +40,7 @@ namespace WoodsGame
         {
             var s = GameManager.State;
             if (s.level >= PlayerState.MaxLevel) return;
-            amount = Mathf.RoundToInt(amount * (1f + s.Mods.xpPct));          // skill tree: Erudito
+            amount = Mathf.RoundToInt(amount * (1f + s.Mods.xpPct) * ExoticPets.XpMul * 1.2f);          // skill tree: Erudito
             s.xp += amount;
             while (s.level < PlayerState.MaxLevel && s.xp >= s.XpToNext)
             {
@@ -46,11 +49,11 @@ namespace WoodsGame
                 if (s.level % 3 == 0) UIRoot.Toast("+1 PUNTO DE HABILIDAD · PULSA H", 3f);
                 int pts = s.Class.pointsPerLevel;
                 s.attrPoints += pts;
-                s.RecalcHP(true);
+                s.RecalcHP(true); s.hp = s.maxHP; s.Flasks++;                    // a new level: whole again, and one flask more to drink
                 var p = PlayerController.Current;
                 if (p) { p.health.Init(s.maxHP, s.hp); Fx.Spawn(FxKind.Heal, p.Body); }
                 Sfx.Jingle("levelup");
-                UIRoot.TitleCard($"¡Nivel {s.level}!", $"+{pts} puntos de atributo · pulsa C para repartirlos");
+                UIRoot.TitleCard($"Nivel {s.level}", $"+{pts} puntos · tecla C");
             }
         }
     }

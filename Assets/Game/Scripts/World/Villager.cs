@@ -24,7 +24,7 @@ namespace WoodsGame
         public string Activity => _activity.ToString();
         public Vector2 Target => _target;
 
-        enum Act { Work, Social, Sleep }
+        enum Act { Work, Social, Sleep, Shelter }
         Act _activity;
         Vector2 _target, _face = Vector2.down, _lastPos, _slide;
         bool _arrived;
@@ -57,6 +57,8 @@ namespace WoodsGame
             // appear where the routine says they are right now (no long walks after loading)
             Plan(true);
             Teleport(_target);
+            var d = Def;
+            if (d != null && CastleGuard.IsGuard(gameObject, d.job)) CastleGuard.Attach(gameObject, this);   // guards fight (2026-12-06)
         }
 
         // ------------------------------------------------------------ schedule
@@ -64,6 +66,8 @@ namespace WoodsGame
         {
             int h = DayNight.Hour;
             var d = Def;
+            var wish = h >= 22 || h < 6 ? FolkLife.Wish.None : FolkLife.Wants(this);          // a storm, a raid or a feast (2026-12-25)
+            if (wish == FolkLife.Wish.Shelter) return Act.Shelter; if (wish == FolkLife.Wish.Gather) return Act.Social;
             if (d != null && d.nightOwl) return h >= 21 || h < 6 ? Act.Sleep : (h >= 12 && h < 13) || (h >= 19 && h < 21) ? Act.Social : Act.Work;
             if (h >= 22 || h < 6) return Act.Sleep;
             if ((h >= 6 && h < 8) || (h >= 12 && h < 13) || (h >= 19 && h < 22)) return Act.Social;
@@ -77,7 +81,7 @@ namespace WoodsGame
             if (!force && act == _activity && Time.time < _nextSpot) return;
             bool changed = act != _activity;
             _activity = act;
-            if (act == Act.Sleep) { _target = sleepSpot; _face = sleepFace; }
+            if (act == Act.Sleep || act == Act.Shelter) { _target = sleepSpot; _face = sleepFace; }
             else
             {
                 var list = act == Act.Work ? work : social; var faces = act == Act.Work ? workFace : socialFace;

@@ -37,7 +37,8 @@ namespace WoodsGame.EditorTools
             {
                 Step("Copying original sprites", 0.02f); CopyOriginals();
                 Step("Art pipeline: tiles & palette", 0.1f); ArtAssetBuilder.BuildAll();
-                Step("Art pipeline: character animators", 0.25f); CharacterAnimationBuilder.BuildAll();
+                // on a 12 GB machine the animators can run the editor out of memory: GAME_SKIP_ANIMS=1 builds them in a run of their own
+                if (System.Environment.GetEnvironmentVariable("GAME_SKIP_ANIMS") != "1") { Step("Art pipeline: character animators", 0.25f); CharacterAnimationBuilder.BuildAll(); } else CharacterAnimationBuilder.BuildMissing();
                 Step("Pixel font", 0.4f); var font = BuildFont();
                 Step("Prefabs", 0.5f); var assets = BuildAssetsAndPrefabs(font);
                 SortPrefabsByFoot();
@@ -228,22 +229,21 @@ namespace WoodsGame.EditorTools
                 e.potionChance = 0; e.arrowChance = 0; e.bossFlag = "boss_B";
                 BossLook(go, "demon", new Color(1f, 0.5f, 0.15f), new[] { "DemonAsh" }, 0.4f, 1.15f);
             });
-            ActorPrefab("OrcChieftain", "BossOrcWarlord", true, 2, go =>
+            ActorPrefab("OrcChieftain", "BossOrcWarlord", true, 1, go =>
             {
                 var e = go.AddComponent<EnemyController>();
                 e.kind = EnemyKind.Orc; e.typeId = "OrcChieftain"; e.ai = AIProfile.Charger; e.xpReward = 40; e.knockbackResist = 0.6f; e.displayName = "GORGRAK EL CAUDILLO"; e.isBoss = true; e.bossFlag = "boss_K"; e.maxHP = 55; e.damage = 3;
                 e.walkSpeed = 1.5f; e.chaseSpeed = 2.3f; e.aggroRange = 6.5f; e.attackRange = 1.1f; e.attackCooldown = 1.0f; e.heavyChance = 0.5f;
                 e.coins = 0; e.potionChance = 0; e.arrowChance = 0;
-                BossLook(go, "warlord", new Color(1f, 0.65f, 0.25f), new[] { "OrcDesert", "OrcBerserker" }, 0.4f, 1.05f);
+                GiantLook(go, "gorgrak", new Color(1f, 0.55f, 0.2f), new[] { "OrcDesert", "OrcBerserker" });
             });
-            ActorPrefab("BloodMother", "BossBloodMother", true, 2, go =>
+            ActorPrefab("BloodMother", "BossBloodMother", true, 1, go =>
             {
                 var e = go.AddComponent<EnemyController>();
-                e.kind = EnemyKind.BloodMonster; e.typeId = "BloodMother"; e.ai = AIProfile.Kiter; e.xpReward = 40; e.displayName = "MADRE DE SANGRE"; e.isBoss = true; e.bossFlag = "boss_Q"; e.maxHP = 55; e.damage = 2;
-                e.walkSpeed = 1.3f; e.chaseSpeed = 2.0f; e.aggroRange = 7f; e.attackRange = 1.0f; e.attackCooldown = 1.2f; e.heavyChance = 0.35f;
-                e.ranged = true; e.rangedMin = 2.2f; e.rangedMax = 7.5f; e.rangedCooldown = 2.0f; e.rangedDamage = 2;
+                e.kind = EnemyKind.BloodMonster; e.typeId = "BloodMother"; e.ai = AIProfile.Brute; e.xpReward = 40; e.displayName = "MADRE DE SANGRE"; e.isBoss = true; e.bossFlag = "boss_Q"; e.maxHP = 90; e.damage = 3;
+                e.walkSpeed = 1.4f; e.chaseSpeed = 2.1f; e.aggroRange = 7f; e.attackRange = 1.0f; e.attackCooldown = 1.2f; e.heavyChance = 0.35f;
                 e.coins = 0; e.potionChance = 0; e.arrowChance = 0;
-                BossLook(go, "mother", new Color(1f, 0.3f, 0.4f), new[] { "BloodToxic" }, 0.48f, 0.85f);
+                GiantLook(go, "madre", new Color(1f, 0.22f, 0.3f), new[] { "BloodMonsterCave", "BloodToxicCave" });
             });
             BuildAnimalPrefabs();
             BuildRpgAssets(a);
@@ -284,7 +284,7 @@ namespace WoodsGame.EditorTools
             return SavePrefab(go, name);
         }
 
-        static GameObject ActorPrefab(string name, string character, bool shadow, int scale, Action<GameObject> configure)
+        static GameObject ActorPrefab(string name, string character, bool shadow, float scale, Action<GameObject> configure)
         {
             var go = new GameObject(name);
             var rb = go.AddComponent<Rigidbody2D>();
@@ -294,7 +294,7 @@ namespace WoodsGame.EditorTools
             go.AddComponent<Health>();
             var spr = new GameObject("Sprite"); spr.transform.SetParent(go.transform, false);
             var sr = spr.AddComponent<SpriteRenderer>();
-            sr.sprite = Cell($"{Chars}/{character}/Idle/{character}_Idle_Down.png", 0);
+            sr.sprite = Cell($"{Chars}/{character}/Idle/{character}_Idle_Down.png", 0) ?? Cell($"{Chars}/{character}/Idle/{character}_Idle_Right.png", 0);
             var anim = spr.AddComponent<Animator>();
             anim.runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{Anims}/{character}/{character}.controller");
             if (shadow)

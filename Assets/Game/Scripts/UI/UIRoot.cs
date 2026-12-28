@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace WoodsGame
 {
     /// <summary>All in-game UI on one 320x180 pixel canvas, created on demand and kept across scenes.</summary>
-    public class UIRoot : MonoBehaviour
+    public partial class UIRoot : MonoBehaviour
     {
         static UIRoot _i;
         public static readonly Color Gold = new Color32(0xff, 0xfc, 0x40, 0xff);
@@ -63,23 +63,19 @@ namespace WoodsGame
             _bossBar.gameObject.SetActive(false);
 
             _toast = Label(_root, "", new Vector2(0.5f, 1), new Vector2(0, -44), TextAnchor.UpperCenter, Gold);
-            _title = Label(_root, "", new Vector2(0.5f, 0.5f), new Vector2(0, 24), TextAnchor.MiddleCenter, Cream);
+            _title = Label(_root, "", new Vector2(0.5f, 0.5f), new Vector2(0, 26), TextAnchor.MiddleCenter, Cream);
             _subtitle = Label(_root, "", new Vector2(0.5f, 0.5f), new Vector2(0, 10), TextAnchor.MiddleCenter, Gold);
 
             // dialog ----------------------------------------------------
-            _dialog = Rect(_root, "Dialog", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 30), new Vector2(300, 52));
-            Img(_dialog, a ? a.dialog : null, true).rectTransform.sizeDelta = new Vector2(300, 52);
-            _dialogText = Label(_dialog, "", new Vector2(0, 1), new Vector2(10, -8), TextAnchor.UpperLeft, Cream);
-            _dialogText.rectTransform.sizeDelta = new Vector2(280, 36);
-            _dialogText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            Label(_dialog, "E / ENTER", new Vector2(1, 0), new Vector2(-8, 5), TextAnchor.LowerRight, Gold);
+            BuildBoxes();
             _dialog.gameObject.SetActive(false);
 
             // pause / game over / victory ------------------------------------
             _pause = PausePanel();
             _over = GameOverPanel();
-            _victory = Panel("Victory", "¡VICTORIA!", out _victoryMenu, new[] { "SEGUIR EXPLORANDO", "MENÚ PRINCIPAL" }, new Action[] { GameManager.KeepExploring, GameManager.ToMenu });
-            _victoryStats = Label(_victory, "", new Vector2(0.5f, 0.5f), new Vector2(0, 14), TextAnchor.MiddleCenter, Cream);
+            _victory = Panel("Victory", "¡VICTORIA!", out _victoryMenu, new[] { "SEGUIR EXPLORANDO", "PARTIDA NUEVA +", "MENÚ PRINCIPAL" }, new Action[] { GameManager.KeepExploring, () => { GameManager.KeepExploring(); Ascension.Ask(null); }, GameManager.ToMenu });
+            ((RectTransform)_victoryMenu.transform).anchoredPosition += new Vector2(0, -14);
+            _victoryStats = Label(_victory, "", new Vector2(0.5f, 0.5f), new Vector2(0, 17), TextAnchor.MiddleCenter, Cream);
             _controls = ControlsPanel(_root);
 
             // fade (top-most) -------------------------------------------
@@ -101,7 +97,7 @@ namespace WoodsGame
         /// running, see Coop.Online), the achievements and your friend code.</summary>
         RectTransform PausePanel()
         {
-            const float W = 280, H = 172;
+            const float W = 280, H = 180;
             var cream = new Color32(0xf4, 0xed, 0xea, 0xff); var soft = new Color32(0xa9, 0xa3, 0xb8, 0xff); var dim2 = new Color32(0x6f, 0x68, 0x80, 0xff);
             var dim = Rect(_root, "Pause", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.07f, 0.7f);
@@ -119,28 +115,32 @@ namespace WoodsGame
             // left: the options (centred on the left half; the volume bars hang off the right of their rows)
             _pauseMenu = MenuList.Create(box, VolumeOptions.PauseLabels(),
                 new Action[] { () => GameManager.SetPaused(false), () => _pauseVol.Change(1, +1, true), () => _pauseVol.Change(2, +1, true),
-                               () => { GameManager.SetPaused(false); WorldUI.OpenCustomize(); },
                                () => { GameManager.SetPaused(false); WorldUI.OpenAchievements(); }, OpenAccount,
-                               () => ShowControls(true), BugReport.Open, () => Donate.Show(_root), GameManager.ToMenu },
+                               () => ShowControls(true), () => ComboSheet.Show(_root), () => GraphicsPanel.Show(_root), BugReport.Open, () => Donate.Show(_root), GameManager.ToMenu },
                 new Vector2(-70, -12), soft, Gold, 11, 116);
             _pauseVol = dim.gameObject.AddComponent<VolumeOptions>(); _pauseVol.menu = _pauseMenu;
             var bars = dim.gameObject.AddComponent<VolumeBars>();
             bars.Build(box, _pauseMenu, VolumeOptions.MusicRow, VolumeOptions.SfxRow);
 
-            // right: the status card, under the volume bars
-            var card = Rect(box, "Status", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -78), new Vector2(124, 74));
+            // right: a small status card under the volume bars, three short lines with an icon each (2026-12-07: less text)
+            var card = Rect(box, "Status", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -80), new Vector2(110, 44));
             card.pivot = new Vector2(1, 1);
             card.gameObject.AddComponent<Image>().color = new Color(1f, 1f, 1f, 0.05f);
-            var dot = Img(card, null, false); _pauseDot = dot;
-            var dr = dot.rectTransform; dr.anchorMin = dr.anchorMax = new Vector2(0, 1); dr.pivot = new Vector2(0, 1); dr.anchoredPosition = new Vector2(6, -7); dr.sizeDelta = new Vector2(4, 4);
-            _pauseState = Label(card, "", new Vector2(0, 1), new Vector2(14, -4), TextAnchor.UpperLeft, cream);
-            _pauseStateSub = Label(card, "", new Vector2(0, 1), new Vector2(6, -15), TextAnchor.UpperLeft, soft);
-            _pauseStateSub.rectTransform.sizeDelta = new Vector2(116, 22); _pauseStateSub.horizontalOverflow = HorizontalWrapMode.Wrap;
-            _pauseAch = Label(card, "", new Vector2(0, 1), new Vector2(6, -40), TextAnchor.UpperLeft, cream);
-            _pauseCode = Label(card, "", new Vector2(0, 1), new Vector2(6, -52), TextAnchor.UpperLeft, soft);
-            _pauseCode.rectTransform.sizeDelta = new Vector2(116, 22); _pauseCode.horizontalOverflow = HorizontalWrapMode.Wrap;
-
-            Label(box, "↑↓ elegir · ←→ volumen · Esc volver", new Vector2(0.5f, 0), new Vector2(0, 5), TextAnchor.LowerCenter, dim2);
+            Image Glyph(string key, float y, Color c)
+            {
+                var g = Img(card, SkillIcons.Make(key), false); g.color = c;
+                var gr = g.rectTransform; gr.anchorMin = gr.anchorMax = new Vector2(0, 1); gr.pivot = new Vector2(0, 1); gr.anchoredPosition = new Vector2(7, y); gr.sizeDelta = new Vector2(7, 7);
+                return g;
+            }
+            _pauseDot = Glyph("quick", -6, Gold);
+            _pauseState = Label(card, "", new Vector2(0, 1), new Vector2(18, -4), TextAnchor.UpperLeft, cream);
+            Glyph("crown", -19, Gold);
+            _pauseAch = Label(card, "", new Vector2(0, 1), new Vector2(18, -17), TextAnchor.UpperLeft, cream);
+            Glyph("key", -32, soft);
+            _pauseCode = Label(card, "", new Vector2(0, 1), new Vector2(18, -30), TextAnchor.UpperLeft, soft);
+            _pauseCode.rectTransform.sizeDelta = new Vector2(90, 12);
+            _pauseStateSub = Label(card, "", new Vector2(0, 1), new Vector2(0, 100), TextAnchor.UpperLeft, soft);   // kept for old callers, never shown
+            _pauseStateSub.enabled = false;
             dim.gameObject.SetActive(false);
             return dim;
         }
@@ -149,24 +149,21 @@ namespace WoodsGame
         {
             var s = GameManager.State;
             if (s == null || _pauseWho == null) return;
-            var k = KnightClass.Get(s.classId);
-            _pauseWho.text = Pretty($"{s.DisplayName} · {(k != null ? k.name : "")} · Nivel {s.level}");
+            var k = KnightClass.Get(s.Look);
+            _pauseWho.text = Pretty($"{s.DisplayName} · {(k != null ? k.name : "")} · Nv {s.level}");
             var wi = WorldInfo.Current; var p = PlayerController.Current;
-            string place = HellDimension.PlayerInside ? "El Infierno" : Interior.Current != null ? Interior.Current.title
+            string place = VoidDimension.PlayerInside ? "El Vacío" : HellDimension.PlayerInside ? "El Infierno" : Interior.Current != null ? Interior.Current.title
                          : wi != null && p != null ? wi.NameOf(wi.RegionAt(p.transform.position)) : "";
             _pauseWhere.text = Pretty($"Día {s.day} · {DayNight.TimeText}" + (string.IsNullOrEmpty(place) ? "" : " · " + place));
 
             bool online = Coop.Online;
             _pauseTitle.text = online ? "MENÚ" : "PAUSA";
             _pauseDot.color = online ? new Color32(0x8b, 0xe0, 0x8f, 0xff) : Gold;
-            _pauseState.text = online ? "En línea" : "En pausa";
+            _pauseState.text = online ? $"En línea {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers}" : "En pausa";
             _pauseState.color = online ? new Color32(0x8b, 0xe0, 0x8f, 0xff) : Gold;
-            _pauseStateSub.text = online ? $"El mundo sigue en marcha · {Mathf.Clamp(Account.WorldPlayers, 1, Coop.MaxPlayers)}/{Coop.MaxPlayers} aventureros"
-                                         : "El tiempo está detenido.";
-            _pauseAch.text = $"Logros {Achievements.Count(s)}/{Achievements.All.Count}";
-            _pauseCode.text = !Account.SignedIn ? "Sin cuenta · entra en Cuenta"
-                            : string.IsNullOrEmpty(Account.FriendCode) ? "Cuenta: " + Account.DisplayName
-                            : "Código de amigo " + Account.FriendCode;
+            _pauseStateSub.text = "";
+            _pauseAch.text = $"{Achievements.Count(s)}/{Achievements.All.Count}";
+            _pauseCode.text = !Account.SignedIn ? "Sin cuenta" : string.IsNullOrEmpty(Account.FriendCode) ? Account.DisplayName : Account.FriendCode;
             _pauseCode.color = Account.SignedIn ? (Color)new Color32(0xa9, 0xa3, 0xb8, 0xff) : new Color32(0xff, 0xc8, 0x5a, 0xff);
         }
 
@@ -186,18 +183,18 @@ namespace WoodsGame
         /// <summary>The controls sheet (pause menu and main-menu options share it). Widest line: 210 px of the 250 px box.</summary>
         public static readonly string[] ControlLines =
         {
-            "CONTROLES", "WASD / FLECHAS   MOVER · SHIFT CORRER", "J / CLIC        ESPADA (X2 COMBO)", "K / CLIC DER.   GOLPE FUERTE",
-            "CTRL / U        BLOQUEAR CON EL ESCUDO", "F               PARRY (JUSTO A TIEMPO)", "ESPACIO         RODAR / SALTO ATRÁS",
-            "L               ARCO", "Q / R           USAR OBJETO / CAMBIARLO", "E               USAR / HABLAR / RECOGER",
-            "V               INVOCAR (TRAS LA MALDICIÓN)", "I · C · M · TAB  BOLSA · FICHA · MAPA · DIARIO",
+            "CONTROLES", "WASD / FLECHAS   MOVER · SHIFT CORRER", "J / CLIC        ESPADA (4 GOLPES) · MANTÉN: SEGUIDO", "K / CLIC DER.   GOLPE FUERTE · J Y K: COMBOS",
+            "CTRL / U / RUEDA   BLOQUEAR CON EL ESCUDO", "F / PULSAR RUEDA   PARRY (JUSTO A TIEMPO)", "ESPACIO / BOTÓN LATERAL   RODAR",
+            "L (X CON RATÓN)  ARCO · MAGIA (MANTÉN: CAMBIAR)", "Q / R           USAR OBJETO / CAMBIARLO", "E               USAR / HABLAR / RECOGER",
+            "N · Y · V       MONTAR · ÁLBUM · INVOCAR (TRAS LA MALDICIÓN)", "I · C · M · TAB  BOLSA · FICHA · MAPA · DIARIO · T MISIONES",
         };
 
         RectTransform ControlsPanel(RectTransform parent)
         {
             var dim = Rect(parent, "Controls", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dim.gameObject.AddComponent<Image>().color = new Color(0.05f, 0.04f, 0.1f, 0.85f);
-            var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250, 170));
-            Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(250, 170);
+            var box = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(272, 170));
+            Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(272, 170);
             var lines = ControlLines;
             for (int i = 0; i < lines.Length; i++)
                 Label(box, lines[i], new Vector2(0.5f, 1), new Vector2(0, -8 - i * 11), TextAnchor.UpperCenter,
@@ -237,8 +234,7 @@ namespace WoodsGame
             _title.enabled = _subtitle.enabled = !panel;
             if (_popups.gameObject.activeSelf == panel) _popups.gameObject.SetActive(!panel);
             if (_bossBar.gameObject.activeSelf) _bossBar.localScale = panel ? Vector3.zero : Vector3.one;
-            if (DialogOpen && (GameInput.Confirm || GameInput.Interact) && Time.unscaledTime > _dialogOpenedAt + 0.15f)
-                _dialog.gameObject.SetActive(false);
+            UpdateBoxes();
         }
 
         float _dialogOpenedAt;
@@ -296,9 +292,7 @@ namespace WoodsGame
 
         public static void ShowDialog(string text)
         {
-            I._dialogText.text = Pretty(text);
-            I._dialog.gameObject.SetActive(true);
-            I._dialogOpenedAt = Time.unscaledTime;
+            I.OpenBox(text);
         }
 
         public static void ShowBoss(EnemyController boss)
@@ -326,36 +320,6 @@ namespace WoodsGame
             I._toastUntil = Time.unscaledTime + 1.8f;
         }
 
-        readonly List<(Text t, Transform who, float until)> _says = new List<(Text, Transform, float)>();
-
-        /// <summary>A short line said by a townsperson, floating over their head for a few seconds.</summary>
-        public static void Say(Transform who, string text, float seconds = 2.4f) => Say(who, text, seconds, Cream);
-
-        /// <summary>Same, in a colour (enemies speak in red, their leaders in gold).</summary>
-        public static void Say(Transform who, string text, float seconds, Color color)
-        {
-            if (_i == null || who == null || !_i._hud.gameObject.activeSelf) return;
-            var ui = _i;
-            for (int i = ui._says.Count - 1; i >= 0; i--) if (ui._says[i].who == who) { if (ui._says[i].t) Destroy(ui._says[i].t.gameObject); ui._says.RemoveAt(i); }
-            var t = Label(ui._popups, text, Vector2.zero, Vector2.zero, TextAnchor.LowerCenter, color);
-            t.rectTransform.sizeDelta = new Vector2(160, 12);
-            ui._says.Add((t, who, Time.time + seconds));
-        }
-
-        void UpdateSays()
-        {
-            var cam = Camera.main;
-            for (int i = _says.Count - 1; i >= 0; i--)
-            {
-                var (t, who, until) = _says[i];
-                if (t == null || who == null || Time.time > until || cam == null) { if (t) Destroy(t.gameObject); _says.RemoveAt(i); continue; }
-                Vector3 vp = cam.WorldToViewportPoint((Vector2)who.position + Vector2.up * 1.55f);
-                var size = _root.rect.size;
-                t.rectTransform.anchoredPosition = new Vector2(Mathf.Round(vp.x * size.x), Mathf.Round(vp.y * size.y));
-                var c = t.color; c.a = Mathf.Clamp01((until - Time.time) * 3f); t.color = c;
-            }
-        }
-
         // ================================================================ text style
         static readonly HashSet<string> KeepCaps = new HashSet<string> { "XP", "ESC", "TAB", "HP", "II", "III", "IV", "PS" };
         static readonly string[] Proper =
@@ -364,7 +328,8 @@ namespace WoodsGame
             "Bosque Corrupto", "Ciudadela del Rey", "Costa del Puerto", "Señor Demonio", "Jefe Orco", "Gorgrak", "Coloso de Escarcha", "Madre de Sangre", "Posada del Jabalí",
             "Biblioteca del Sabio", "Cuartel del Rey", "La Espada del Bosque", "Capilla", "Sello",
             "Valtherion", "Eldoria", "Aurelith", "Noxheim", "Valgrimm", "Drakmor", "Torre Prohibida", "Desierto de los Antiguos",
-            "Ruinas Eternas", "Rey Olvidado", "Rey Sepultado", "Invocador", "Madre de Sangre", "Coloso de Escarcha", "Eryndor", "Primordiales"
+            "Ruinas Eternas", "Rey Olvidado", "Rey Sepultado", "Invocador", "Madre de Sangre", "Coloso de Escarcha", "Eryndor", "Primordiales",
+            "Ytzal", "Mirasol", "Brumagris", "Rocagrís", "Rocaroja", "Obsidiana"
         };
 
         /// <summary>The game's texts are written in capitals; the minimal UI shows them in sentence case
@@ -430,7 +395,7 @@ namespace WoodsGame
         public static bool AccountOpen => _i != null && _i._account != null && _i._account.gameObject.activeInHierarchy;
 
         /// <summary>True while the "Donar" sheet is open over the pause menu (Esc closes it, not the pause).</summary>
-        public static bool DonateOpen => Donate.IsOpen;
+        public static bool DonateOpen => Donate.IsOpen || ComboSheet.IsOpen;
 
         public static void ShowControls(bool on) { MenuList.Overlay = I._controls.gameObject; I._controls.gameObject.SetActive(on); }
 
@@ -440,7 +405,8 @@ namespace WoodsGame
         // lived), what your soul keeps where you fell, the choices, and a piece of advice in the lower band.
         Image _overDim, _overBandTop, _overBandBot, _overSoulIcon;
         Text _overTitle, _overEpitaph, _overKiller, _overStats, _overTip;
-        RectTransform _overBox, _overMenuRt;
+        RectTransform _overBox, _overMenuRt, _overBg;
+        const float OverW = 300f, OverTop = 27f;
         float _overAt;
 
         static readonly string[] Epitaphs =
@@ -478,20 +444,24 @@ namespace WoodsGame
             _overEpitaph = Label(dim, "", new Vector2(0.5f, 0.5f), new Vector2(0, 34), TextAnchor.MiddleCenter, new Color32(0xc8, 0xb8, 0xb0, 0xff));
 
             // the record of the fall
-            _overBox = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(236, 62));
-            var bg = Img(_overBox, GameAssets.I ? GameAssets.I.dialog : null, true); bg.rectTransform.sizeDelta = new Vector2(236, 62);
+            _overBox = Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -6), new Vector2(OverW, 62));
+            _overBox.pivot = new Vector2(0.5f, 1f);
+            var bg = Img(_overBox, GameAssets.I ? GameAssets.I.dialog : null, true); bg.rectTransform.sizeDelta = new Vector2(OverW, 62);
+            _overBg = bg.rectTransform;
             if (!GameAssets.I || !GameAssets.I.dialog) bg.color = new Color(0.06f, 0.03f, 0.06f, 0.92f);
             _overKiller = Label(_overBox, "", new Vector2(0.5f, 1), new Vector2(0, -6), TextAnchor.UpperCenter, new Color32(0xff, 0x9a, 0x7a, 0xff));
-            _overKiller.rectTransform.sizeDelta = new Vector2(226, 12);
+            _overKiller.rectTransform.sizeDelta = new Vector2(OverW - 12, 12);
+            _overKiller.horizontalOverflow = HorizontalWrapMode.Wrap; _overKiller.verticalOverflow = VerticalWrapMode.Overflow;
             _overStats = Label(_overBox, "", new Vector2(0.5f, 1), new Vector2(0, -18), TextAnchor.UpperCenter, Cream);
-            _overStats.rectTransform.sizeDelta = new Vector2(226, 12);
+            _overStats.rectTransform.sizeDelta = new Vector2(OverW - 12, 12);
+            _overStats.horizontalOverflow = HorizontalWrapMode.Wrap; _overStats.verticalOverflow = VerticalWrapMode.Overflow;
             _overSoulIcon = Img(_overBox, GameAssets.I ? GameAssets.I.fxHeal != null && GameAssets.I.fxHeal.Length > 0 ? GameAssets.I.fxHeal[0] : null : null, false);
             _overSoulIcon.color = new Color(0.55f, 0.8f, 1f, 1f);
             var si = _overSoulIcon.rectTransform; si.anchorMin = si.anchorMax = new Vector2(0, 1); si.pivot = new Vector2(0, 1);
             si.anchoredPosition = new Vector2(6, -32); si.sizeDelta = new Vector2(16, 16);
             _overInfo = Label(_overBox, "", new Vector2(0, 1), new Vector2(26, -31), TextAnchor.UpperLeft, new Color32(0xa9, 0xd8, 0xff, 0xff));
-            _overInfo.rectTransform.sizeDelta = new Vector2(204, 26);
-            _overInfo.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _overInfo.rectTransform.sizeDelta = new Vector2(OverW - 34, 26);
+            _overInfo.horizontalOverflow = HorizontalWrapMode.Wrap; _overInfo.verticalOverflow = VerticalWrapMode.Overflow;
 
             _overMenu = MenuList.Create(dim, new[] { "VOLVER AL CAMPAMENTO", "MENÚ PRINCIPAL" },
                 new Action[] { () => { _over.gameObject.SetActive(false); GameManager.Respawn(); }, GameManager.ToMenu },
@@ -511,14 +481,43 @@ namespace WoodsGame
             ui._overEpitaph.text = Pretty(Epitaphs[UnityEngine.Random.Range(0, Epitaphs.Length)]);
             ui._overTip.text = Pretty(Tips[UnityEngine.Random.Range(0, Tips.Length)]);
             var wi = WorldInfo.Current; var p = PlayerController.Current;
-            string place = HellDimension.PlayerInside ? "el Infierno" : Interior.Current != null ? Interior.Current.title
+            string place = VoidDimension.PlayerInside ? "el Vacío" : HellDimension.PlayerInside ? "el Infierno" : Interior.Current != null ? Interior.Current.title
                          : wi != null && p != null ? wi.NameOf(wi.RegionAt(p.transform.position)) : "";
             string who = string.IsNullOrEmpty(PlayerController.LastHitBy) ? "" : "Abatido por " + PlayerController.LastHitBy;
             if (!string.IsNullOrEmpty(place)) who += (who.Length > 0 ? " en " : "Caíste en ") + place;
             ui._overKiller.text = Pretty(who);
             ui._overStats.text = s != null ? Pretty($"{s.DisplayName} · Nivel {s.level} · {s.kills} enemigos · día {s.day}") : "";
             if (ui._overInfo) ui._overInfo.text = HeroSoul.Describe(s);
+            ui.LayoutGameOver();
             ui.AnimateGameOver();
+        }
+
+        /// <summary>2026-12-06: the record of the fall grows with its text (a long killer or place wraps to a second line, the
+        /// soul's note can take three), and the choices sit under it, so no line leaves its box or runs over the menu.</summary>
+        void LayoutGameOver()
+        {
+            Canvas.ForceUpdateCanvases();
+            float y = -5;
+            void Place(Text t, float x, float h) { var r = t.rectTransform; r.anchoredPosition = new Vector2(x, y); r.sizeDelta = new Vector2(r.sizeDelta.x, h); }
+            float kh = string.IsNullOrEmpty(_overKiller.text) ? 0 : Mathf.Max(10, _overKiller.preferredHeight);
+            Place(_overKiller, 0, kh); y -= kh + (kh > 0 ? 1 : 0);
+            float sh = Mathf.Max(10, _overStats.preferredHeight);
+            Place(_overStats, 0, sh); y -= sh + 3;
+            float ih = 0;
+            if (_overInfo && !string.IsNullOrEmpty(_overInfo.text))
+            {
+                ih = Mathf.Max(16, _overInfo.preferredHeight);
+                Place(_overInfo, 26, ih);
+                _overSoulIcon.rectTransform.anchoredPosition = new Vector2(6, y - 1);
+            }
+            _overSoulIcon.enabled = ih > 0;
+            float h = -y + ih + 5;
+            _overBox.sizeDelta = new Vector2(OverW, h);
+            _overBg.sizeDelta = new Vector2(OverW, h);
+            _overBg.anchorMin = _overBg.anchorMax = new Vector2(0.5f, 1f); _overBg.pivot = new Vector2(0.5f, 1f); _overBg.anchoredPosition = Vector2.zero;
+            // the menu right under the box, but never into the lower band
+            float bottom = OverTop - h;
+            _overMenuRt.anchoredPosition = new Vector2(_overMenuRt.anchoredPosition.x, Mathf.Max(-56f, Mathf.Min(-46f, bottom - 14f)));
         }
 
         /// <summary>The entrance of the death screen (unscaled time: the world may be frozen).</summary>
@@ -538,7 +537,7 @@ namespace WoodsGame
             _overTitle.color = new Color(0.85f, 0.16f, 0.16f, ti);
             SetAlpha(_overEpitaph, k(0.7f, 0.6f));
             float bi = ease(k(1.0f, 0.5f));
-            _overBox.anchoredPosition = new Vector2(0, Mathf.Lerp(-20f, -6f, bi));
+            _overBox.anchoredPosition = new Vector2(0, Mathf.Lerp(OverTop - 14f, OverTop, bi));
             foreach (var g in _overBox.GetComponentsInChildren<Graphic>()) { var c = g.color; c.a = g == _overSoulIcon ? bi * (0.7f + 0.3f * Mathf.Sin(t * 3f)) : bi; g.color = c; }
             _overMenuRt.gameObject.SetActive(t > 1.3f);
             SetAlpha(_overTip, k(1.5f, 0.8f));
@@ -549,7 +548,7 @@ namespace WoodsGame
         public static void ShowVictory()
         {
             var s = GameManager.State;
-            I._victoryStats.text = $"EL BOSQUE ESTÁ A SALVO.  NIVEL {s.level}  ENEMIGOS {s.kills}";
+            I._victoryStats.text = (Endings.Get(s.ending) != null ? "FINAL: " + Endings.Get(s.ending).name.ToUpperInvariant() : "EL BOSQUE ESTÁ A SALVO") + $"\nNIVEL {s.level}  ENEMIGOS {s.kills}";
             I._victory.gameObject.SetActive(true);
             I._victoryMenu.Select(0);
         }
@@ -572,6 +571,7 @@ namespace WoodsGame
             _i._boss = null;
         }
 
+        public static float FadeAlpha => _i != null && _i._fade ? _i._fade.color.a : 0f;
         public static IEnumerator Fade(float to, float seconds)
         {
             var img = I._fade;
@@ -628,8 +628,7 @@ namespace WoodsGame
             var sc = go.GetComponent<CanvasScaler>();
             sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             sc.referenceResolution = new Vector2(320, 180);
-            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            sc.matchWidthOrHeight = 1f;
+            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;       // always the whole 320x180 on screen: a narrower window cut the boxes at both sides
             sc.referencePixelsPerUnit = 16;
             return (RectTransform)go.transform;
         }
@@ -662,6 +661,7 @@ namespace WoodsGame
         {
             var im = new GameObject("Image", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             im.transform.SetParent(parent, false);
+            var ga = GameAssets.I; if (ga && s != null && (s == ga.panel || s == ga.dialog)) s = TalkArt.Plate();      // one look for every box (2026-12-26)
             im.sprite = s;
             im.type = sliced && s != null && s.border != Vector4.zero ? Image.Type.Sliced : Image.Type.Simple;
             im.raycastTarget = false;

@@ -21,7 +21,7 @@ namespace WoodsGame
 
         void Awake() { _sr = GetComponent<SpriteRenderer>(); _cols = GetComponents<Collider2D>(); }
 
-        public bool Down => _down;
+        public bool Down => _down; public bool Touched => _down || _hits > 0;
 
         /// <summary>One blow. Axes and hammers count double on trees, hammers and picks double on rocks.</summary>
         public void Chop(PlayerController p)
@@ -44,7 +44,13 @@ namespace WoodsGame
             var s = GameManager.State;
             string id = kind == Kind.Tree ? "lena" : "piedra";
             int n = kind == Kind.Tree ? Random.Range(2, 4) : Random.Range(1, 3);
-            s.Give(id, n);
+            Pickup.GrantOrDrop(id, n, (Vector2)transform.position + Vector2.down * 0.3f);
+            if (kind == Kind.Tree)
+            {
+                string wood = Homestead.WoodOf(_sr && _sr.sprite ? _sr.sprite.name : name);          // every tree has its own wood
+                Pickup.GrantOrDrop(wood, Random.Range(1, 4), (Vector2)transform.position + Vector2.down * 0.3f);
+                if (wood == "madera_roble" && Random.value < 0.45f) Pickup.GrantOrDrop("manzana", Random.Range(1, 3), transform.position);
+            }
             if (kind == Kind.Tree) s.treesCut++;
             UIRoot.Popup((Vector2)transform.position + Vector2.up * 1.2f, $"+{n} {CraftDB.Get(id)?.name}", new Color(0.9f, 0.8f, 0.55f));
             Sfx.PlayAt(kind == Kind.Tree ? "break" : "break", transform.position, 0.9f);
@@ -53,6 +59,17 @@ namespace WoodsGame
             if (_sr) { if (stump) _sr.sprite = stump; else _sr.color = new Color(0.35f, 0.3f, 0.28f, 0.6f); }
             foreach (var c in _cols) if (c) c.enabled = false;
             Quests.Refresh();
+            Invoke(nameof(Regrow), RegrowSeconds * Random.Range(0.8f, 1.2f));
+        }
+
+        /// <summary>Fire took it (TreeFire): a charred stump and nothing to gather; it grows back all the same.</summary>
+        public void BurnDown()
+        {
+            if (_down) return;
+            _down = true; _full = _sr ? _sr.sprite : null;
+            if (_sr) { if (stump) _sr.sprite = stump; _sr.color = new Color(0.3f, 0.26f, 0.26f, stump ? 1f : 0.7f); }
+            foreach (var c in _cols) if (c) c.enabled = false;
+            Fx.Spawn(FxKind.Poof, (Vector2)transform.position + Vector2.up * 0.5f);
             Invoke(nameof(Regrow), RegrowSeconds * Random.Range(0.8f, 1.2f));
         }
 

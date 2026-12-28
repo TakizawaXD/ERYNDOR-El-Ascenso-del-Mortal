@@ -49,10 +49,10 @@ namespace WoodsGame.EditorTools
 
         // ================================================================ prefabs
         /// <summary>Common boss setup inside an ActorPrefab configure callback (root scale 2 is applied afterwards).</summary>
-        static void BossLook(GameObject go, string pattern, Color fx, string[] minions, float colRadius, float bodyHeight)
+        static void BossLook(GameObject go, string pattern, Color fx, string[] minions, float colRadius, float bodyHeight, float art = 1.2f)
         {
             var spr = go.transform.Find("Sprite");
-            if (spr) spr.localScale = new Vector3(0.5f, 0.5f, 1);
+            if (spr) spr.localScale = new Vector3(art, art, 1);      // the packs draw at 100 %: root 2 x art
             var sh = go.transform.Find("Shadow");
             if (sh) sh.localScale = new Vector3(1.7f, 1.3f, 1);
             var col = go.GetComponent<CircleCollider2D>(); col.radius = colRadius; col.offset = new Vector2(0, 0.2f);
@@ -64,25 +64,39 @@ namespace WoodsGame.EditorTools
             aura.color = fx; aura.eyeHeight = bodyHeight + 0.35f; aura.groundRadius = 1.6f; aura.motes = 8; aura.falling = pattern == "colossus";
         }
 
+        /// <summary>The three giants (Tools/CharAnim/gigantes.py): 208 px cells at one pixel per pixel, about six times the hero.</summary>
+        static void GiantLook(GameObject go, string pattern, Color fx, string[] minions)
+        {
+            var sh = go.transform.Find("Shadow"); if (sh) sh.localScale = new Vector3(4.2f, 3f, 1);
+            var col = go.GetComponent<CircleCollider2D>(); col.radius = 1.05f; col.offset = new Vector2(0, 0.95f);
+            var e = go.GetComponent<EnemyController>(); e.bodyHeight = 1.7f; e.attackRange = 2.5f; e.knockbackResist = 0.95f;
+            var b = go.AddComponent<BossBrain>(); b.pattern = pattern; b.fxColor = fx; b.minions = minions; b.cooldown = 3.4f;
+            go.AddComponent<SummonerPose>(); LightGlow.Attach(go.transform, new Vector2(0, 2.2f), 4.4f, fx, 0.7f, true);
+        }
+
         static GameObject FrostColossusPrefab()
         {
-            return ActorPrefab("FrostColossus", "BossFrostColossus", true, 2, go =>
+            return ActorPrefab("FrostColossus", "BossFrostColossus", true, 1, go =>
             {
                 var e = go.AddComponent<EnemyController>();
                 e.kind = EnemyKind.Orc; e.typeId = "FrostColossus"; e.ai = AIProfile.Brute; e.displayName = "COLOSO DE ESCARCHA";
                 e.isBoss = true; e.bossFlag = "boss_F"; e.maxHP = 80; e.damage = 4; e.walkSpeed = 1.2f; e.chaseSpeed = 1.7f;
                 e.aggroRange = 7f; e.attackRange = 1.25f; e.attackCooldown = 1.4f; e.heavyChance = 0.55f; e.knockbackResist = 0.9f; e.xpReward = 70;
                 e.coins = 0; e.potionChance = 0; e.arrowChance = 0;
-                BossLook(go, "colossus", new Color(0.45f, 0.85f, 1f), new[] { "OrcFrost" }, 0.42f, 1.1f);
+                GiantLook(go, "coloso", new Color(0.45f, 0.85f, 1f), new[] { "OrcFrost" });
             });
         }
+
+        /// <summary>Root scale of the bosses drawn in big (Lich Kings, Espectro, the 27 of JefeDB): a third smaller than their sheets (user,
+        /// 2026-12-26). The camera shows 180 pixels in 1080, so each art pixel still takes 4 whole pixels of the screen.</summary>
+        const float BigSize = 4f / 3f;
 
         /// <summary>A lich of the dungeons: floats, teleports around you, throws soul bolts, summons the dead (BossBrain "lich").</summary>
         static GameObject LichPrefab(string id, string title, string flag, Color fx, string[] minions, int hp, string pattern = "lich", System.Action<EnemyController> tweak = null)
         {
             if (!System.IO.File.Exists($"{ProjectRoot}/{Chars}/{id}/{id}_animations.json"))
             { Debug.LogError($"[GameBuilder] lich art missing for {id} (python Tools/CharAnim/lichpack.py)"); return null; }
-            return ActorPrefab(id, id, true, 2, go =>
+            return ActorPrefab(id, id, true, id == "LichPlague" ? 2f : BigSize, go =>
             {
                 var e = go.AddComponent<EnemyController>();
                 e.kind = EnemyKind.Demon; e.typeId = id; e.ai = AIProfile.Caster; e.displayName = title;
@@ -90,10 +104,8 @@ namespace WoodsGame.EditorTools
                 e.aggroRange = 8f; e.attackRange = 1.5f; e.attackCooldown = 1.5f; e.heavyChance = 0.35f; e.knockbackResist = 0.95f; e.xpReward = 90;
                 e.ranged = true; e.rangedMin = 2.5f; e.rangedMax = 8f; e.rangedCooldown = 2.4f; e.rangedDamage = 3;
                 e.coins = 40; e.potionChance = 1f; e.arrowChance = 0; e.activeAt = ActiveTime.Always;
-                BossLook(go, pattern, fx, minions, 0.42f, 1.2f);
-                var spr = go.transform.Find("Sprite");
-                if (spr) spr.localScale = new Vector3(0.35f, 0.35f, 1);      // the pack's lich is 115 px tall: 70 % keeps him a giant, not a wall
-                tweak?.Invoke(e);
+                BossLook(go, pattern, fx, minions, 0.42f, 1.2f, id == "LichPlague" ? 1.2f : 0.5f);      // the four Lich Kings (lichpack.py): two thirds of an art pixel per game pixel: 4 whole screen pixels at 1080p, sharp
+                    tweak?.Invoke(e);
             });
         }
 
@@ -114,8 +126,6 @@ namespace WoodsGame.EditorTools
                 e.coins = 30; e.potionChance = 0.6f; e.arrowChance = 0; e.activeAt = ActiveTime.Always;
                 BossLook(go, "inferno", new Color(1f, 0.6f, 0.1f), new[] { "LavaSlime", "DemonWraith", "HellBat", "DemonAsh" }, 0.42f, 1.2f);
                 var b = go.GetComponent<BossBrain>(); b.cooldown = 1.6f; b.maxMinions = 5;      // barely a breath between spells
-                var spr = go.transform.Find("Sprite");
-                if (spr) { spr.localScale = new Vector3(0.35f, 0.35f, 1); }
             });
         }
 

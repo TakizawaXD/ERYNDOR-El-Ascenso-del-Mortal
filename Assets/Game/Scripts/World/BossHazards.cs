@@ -20,7 +20,7 @@ namespace WoodsGame
             var go = new GameObject("BossWave");
             go.transform.position = at;
             var w = go.AddComponent<BossWave>();
-            w.speed = speed; w.maxRadius = maxRadius; w.damage = damage; w.owner = owner; w._col = col;
+            w.speed = speed; w.maxRadius = maxRadius; w.damage = damage; w.owner = owner; var look = JefeFx.Of(owner); if (look) { var row = JefeDB.Get(look.id); if (row != null) col = row.c; JefeFx.Shed(look.id, at, 14, 5f); } w._col = col;
             w._sr = go.AddComponent<SpriteRenderer>();
             var ba = BossAssets.I; var ga = GameAssets.I;
             w._sr.sprite = ba ? ba.wave : null;
@@ -70,6 +70,8 @@ namespace WoodsGame
         public int damage = 2;
         public FxKind fx = FxKind.Explosion;
         public Transform owner;
+        /// <summary>What else happens when it bursts (a drawing of the boss's own).</summary>
+        public System.Action onEnd;
         float _born;
         SpriteRenderer _sr;
         Color _col;
@@ -94,7 +96,7 @@ namespace WoodsGame
             float k = (Time.time - _born) / delay;
             if (_sr) _sr.color = new Color(_col.r, _col.g, _col.b, 0.35f + 0.5f * Mathf.Abs(Mathf.Sin(k * 14f)) * k);
             if (k < 1f) return;
-            Fx.Spawn(fx, transform.position);
+            if (!JefeFx.Erupt(owner, transform.position)) Fx.Spawn(fx, transform.position); onEnd?.Invoke();
             Sfx.Play("quake", 0.5f);
             Combat.Hit(transform.position, radius, new DamageInfo { amount = damage, knockback = 6f, source = Team.Enemy, heavy = true }, owner);
             Destroy(gameObject);

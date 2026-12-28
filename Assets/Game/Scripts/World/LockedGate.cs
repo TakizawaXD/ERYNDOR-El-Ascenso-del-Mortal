@@ -6,6 +6,7 @@ namespace WoodsGame
     /// Also used for lever shortcuts: those have no key and open from their lever.</summary>
     public class LockedGate : Interactable
     {
+        protected override bool Cullable => true;
         public string keyFlag;                 // key_torre, key_ruinas ... (empty = lever gate)
         public string keyName = "LLAVE";
         public string gateName = "PORTÓN";

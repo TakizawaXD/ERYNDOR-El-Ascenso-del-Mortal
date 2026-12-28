@@ -10,9 +10,10 @@ namespace WoodsGame
     ///   mother    Madre de Sangre: spit rings, spawns toxic slimes, spiral of spit
     ///   demon     Señor Demonio: fireball fans, meteors on your position, fire spiral, ash imps
     ///   colossus  Coloso de Escarcha: frost shockwaves, falling icicles, ice shard bursts
-    ///   summoner  El Invocador: violet orb fans, soul rings and a spiral (his minions come from SummonerBoss)</summary>
+    ///   summoner  El Invocador: violet orb fans, soul rings and a spiral (his minions come from SummonerBoss)
+    ///   gorgrak, coloso, diablo   the giants with a fight of their own: BossBrain.Giants.cs</summary>
     [RequireComponent(typeof(EnemyController))]
-    public class BossBrain : MonoBehaviour
+    public partial class BossBrain : MonoBehaviour
     {
         public string pattern = "warlord";
         public Color fxColor = Color.white;
@@ -33,18 +34,19 @@ namespace WoodsGame
         readonly List<EnemyController> _spawned = new List<EnemyController>();
 
         void Awake() { _e = GetComponent<EnemyController>(); }
+        void Start() { GiantInit(); }
 
         void OnEnable() { Phase = 1; _busy = false; _crumbled = false; _next = 0; }      // a creature that comes back starts over
 
         void Update()
         {
             if (_e.health.IsDead) { Crumble(); return; }
-            if (GameManager.Paused || _e.Asleep || !_e.Engaged || _busy || _e.ally) return;
+            VoidRemember(); if (GameManager.Paused || _e.Asleep || !_e.Engaged || _busy || _e.ally) return;
             var p = PlayerController.Current;
             if (p == null || p.health.IsDead) return;
             float hp = _e.health.hp / (float)_e.health.maxHP;
             int want = hp <= 0.34f ? 3 : hp <= 0.67f ? 2 : 1;
-            if (want > Phase) { StartCoroutine(Run(PhaseShift(want))); return; }
+            if (want > Phase) { StartCoroutine(Run(Void ? VoidRage(want) : IsGiant ? Rage(want) : PhaseShift(want))); return; }
             if (_next == 0) _next = Time.time + 2f;
             if (Time.time < _next) return;
             if (Vector2.Distance(p.transform.position, transform.position) > _e.aggroRange * 2.2f) return;
@@ -83,7 +85,8 @@ namespace WoodsGame
         {
             _turn++;
             var moves = new List<System.Func<IEnumerator>>();
-            switch (pattern)
+            if (IsGiant) GiantMoves(p, moves);
+            else switch (pattern)
             {
                 case "warlord":
                     moves.Add(() => Wave(Phase == 3 ? 2 : 1));
@@ -290,13 +293,13 @@ namespace WoodsGame
             int threat = Mathf.Max(2, GameManager.State.Threat);
             for (int i = 0; i < spots.Count; i++)
             {
-                var prefab = GameAssets.I ? GameAssets.I.EnemyPrefab(minions[(i + _turn) % minions.Length]) : null;
+                var prefab = GameAssets.I ? GameAssets.I.EnemyPrefab(CaveForms.At(minions[(i + _turn) % minions.Length], spots[i])) : null;
                 if (prefab == null) continue;
                 var m = Instantiate(prefab, spots[i], Quaternion.identity).GetComponent<EnemyController>();
                 m.spawned = true; m.summoner = _e; m.activeAt = ActiveTime.Always;
                 m.Setup(EnemyRank.Normal, threat, false);
                 m.aggroRange = 12f;
-                if (HellDimension.Contains(spots[i])) m.gameObject.AddComponent<HellBrain>();     // Hell's summons dodge the lava too
+                if (Beyond.Contains(spots[i])) m.gameObject.AddComponent<HellBrain>();     // Hell's summons dodge the lava too
                 _spawned.Add(m);
                 Fx.Spawn(FxKind.Poof, spots[i]);
             }
@@ -598,7 +601,7 @@ namespace WoodsGame
             _e.Hold(1.6f);
             _e.Face(p.Body - _e.Body);
             _e.PlayAnim("HeavyAttack");
-            Sfx.Play("boss_roar", 0.6f);
+            MonsterVoices.Roar(_e, 0.6f);
             Vector2 from = transform.position, aim = (Feet(p) - from).normalized;
             float len = Mathf.Min(9f, Vector2.Distance(from, Feet(p)) + 2.5f);
             for (int i = 1; i <= Mathf.CeilToInt(len); i++) Fx.Spawn(FxKind.Dust, from + aim * i);        // the warning
@@ -642,6 +645,7 @@ namespace WoodsGame
         {
             if (_crumbled) return;
             _crumbled = true;
+            if (IsGiant) { StopAllCoroutines(); _busy = false; GiantClear(); }
             foreach (var m in _spawned) if (m != null && !m.health.IsDead) { Fx.Spawn(FxKind.Poof, m.Body); Destroy(m.gameObject); }
             _spawned.Clear();
         }

@@ -45,7 +45,7 @@ namespace WoodsGame.Tests
                 var states = ctrl.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
                 foreach (var st in new[] { "Idle", "Walk", "Attack", "HeavyAttack", "Hurt", "Death" })
                     Assert.Contains(st, states, id + " " + st);
-                var idle = UnityEditor.AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Characters/{id}/Idle/{id}_Idle_Down.png").OfType<Sprite>().Count();
+                var idle = UnityEditor.AssetDatabase.LoadAllAssetsAtPath($"Assets/Art/Characters/{id}/Idle/{id}_Idle_{(id.StartsWith("Hero") ? "Down" : "Right")}.png").OfType<Sprite>().Count();
                 Assert.GreaterOrEqual(idle, 2, id + " idle actually moves");
             }
         }

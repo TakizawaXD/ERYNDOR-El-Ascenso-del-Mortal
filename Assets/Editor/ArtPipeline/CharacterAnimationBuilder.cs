@@ -94,6 +94,19 @@ namespace WoodsArt.EditorTools
             Debug.Log($"[CharacterAnimationBuilder] Built {n} characters and {k} weapon sets.");
         }
 
+        /// <summary>Only the characters whose animator does not exist yet (new creatures): minutes instead of the whole cast.</summary>
+        public static int BuildMissing()
+        {
+            int n = 0;
+            foreach (var dir in AssetDatabase.GetSubFolders(CharRoot))
+            {
+                string name = Path.GetFileName(dir), man = $"{dir}/{name}_animations.json";
+                if (!File.Exists(man) || File.Exists($"{AnimRoot}/{name}/{name}.controller")) continue;
+                Build(JsonUtility.FromJson<Manifest>(File.ReadAllText(man)), $"{CharRoot}/{name}", null); n++;
+            }
+            if (n > 0) AssetDatabase.SaveAssets(); Debug.Log($"[CharacterAnimationBuilder] {n} new characters."); return n;
+        }
+
         static List<(string dir, Manifest m)> WeaponSetManifests()
         {
             var list = new List<(string, Manifest)>();

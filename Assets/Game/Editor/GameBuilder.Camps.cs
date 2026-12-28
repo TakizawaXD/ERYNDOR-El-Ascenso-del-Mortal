@@ -87,7 +87,8 @@ namespace WoodsGame.EditorTools
         static void PlaceGatherNodes(string id, LevelData d, Transform world, string[] regionRows, Func<int, int, char, bool> skip)
         {
             var frames = WSheet(PROPS2 + "gather_anim_16x16.png");
-            if (frames.Length < CraftDB.GatherKinds.Length * 2) { Debug.LogWarning("[GameBuilder] gather art missing"); return; }
+            if (frames.Length < 18)      // the nine kinds of the Earth
+                { Debug.LogWarning("[GameBuilder] gather art missing"); return; }
             var root = new GameObject("Gathering").transform; root.SetParent(world);
             var rnd = new System.Random(id.GetHashCode() & 0x7fffffff);
             var taken = new HashSet<Vector2Int>();
@@ -249,19 +250,19 @@ namespace WoodsGame.EditorTools
         // ================================================================ El Invocador
         static GameObject SummonerPrefab()
         {
-            // his own hand-built sheet (Tools/ArtGen2/summoner_art.py): twice the Soldier's height inside the same 64 px cells
+            // his own drawing (Tools/CharAnim/invocador.py + invocador_juego.py): 144 px cells, about five times the hero's height
             return ActorPrefab("Summoner", "Invocador", false, 1, go =>
             {
                 var e = go.AddComponent<EnemyController>();
                 e.kind = EnemyKind.Demon; e.typeId = "Summoner"; e.ai = AIProfile.Caster; e.displayName = "EL INVOCADOR";
                 e.isBoss = true; e.bossFlag = "boss_I"; e.maxHP = 60; e.damage = 3; e.walkSpeed = 1.4f; e.chaseSpeed = 1.9f;
-                e.aggroRange = 7.5f; e.attackRange = 1.1f; e.attackCooldown = 1.3f; e.heavyChance = 0.35f; e.xpReward = 50;
+                e.aggroRange = 7.5f; e.attackRange = 2.3f; e.attackCooldown = 1.6f; e.heavyChance = 0.35f; e.xpReward = 50;
                 e.ranged = true; e.rangedMin = 2.2f; e.rangedMax = 8f; e.rangedCooldown = 2.2f; e.rangedDamage = 2;
                 e.coins = 0; e.potionChance = 0; e.arrowChance = 0;
                 go.AddComponent<SummonerBoss>();
-                var col = go.GetComponent<CircleCollider2D>(); col.radius = 0.55f; col.offset = new Vector2(0, 0.6f);
-                go.GetComponent<EnemyController>().bodyHeight = 1.3f;
-                LightGlow.Attach(go.transform, new Vector2(0, 0.6f), 2.6f, new Color(0.65f, 0.3f, 1f), 0.8f, true);
+                var col = go.GetComponent<CircleCollider2D>(); col.radius = 1.05f; col.offset = new Vector2(0, 0.95f);
+                e.bodyHeight = 1.5f; go.AddComponent<SummonerPose>(); go.AddComponent<SummonerRites>();
+                LightGlow.Attach(go.transform, new Vector2(0, 2f), 4.2f, new Color(0.65f, 0.3f, 1f), 0.8f, true);
             });
         }
 

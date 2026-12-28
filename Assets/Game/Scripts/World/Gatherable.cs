@@ -16,7 +16,7 @@ namespace WoodsGame
         public string MatId => CraftDB.GatherKinds[Mathf.Clamp(kind, 0, CraftDB.GatherKinds.Length - 1)];
         string Key => $"gath_{Mathf.RoundToInt(transform.position.x * 2)}_{Mathf.RoundToInt(transform.position.y * 2)}";
         bool NightOnly => MatId == "flor_luna";
-        bool Mineral => kind >= 5;
+        bool Mineral => kind >= 5 && MatId != "flor_ceniza";
 
         /// <summary>Picked on day N (stored as a flag "gath_x_y:N"); ready again two days later.</summary>
         public bool Ready
@@ -48,6 +48,7 @@ namespace WoodsGame
         {
             if (!CanInteract) return;
             var s = GameManager.State;
+            if (s.Room(MatId) <= 0) { Pickup.SayFull(); Sfx.Play("error", 0.6f); return; }
             s.flags.RemoveAll(f => f.StartsWith(Key + ":"));
             s.flags.Add(Key + ":" + s.day);
             int n = amount + (Mineral ? 0 : Random.Range(0, 2)) + (s.Skill("looter") ? 1 : 0);   // skill tree: Saqueador

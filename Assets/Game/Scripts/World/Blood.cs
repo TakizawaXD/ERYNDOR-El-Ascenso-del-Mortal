@@ -46,7 +46,8 @@ namespace WoodsGame
         public static Color? ColorOf(EnemyController e)
         {
             if (!e) return null;
-            string id = e.typeId ?? "";
+            string id = CaveForms.Base(e.typeId) ?? "";
+            if (JefeDB.Get(id) is JefeDB.Row j) return j.dry ? (Color?)null : j.id == "JefeReinaEscarabajo" ? Green : j.kind == EnemyKind.Demon ? Dark : Red;
             if (id == HeroSoul.TypeId) return null;                                                        // a spirit
             if (id.StartsWith("Skeleton") || id.StartsWith("Lich") || id == "DemonWraith" || id == "FrostColossus" ||
                 id == "FlameSkull" || id == "LavaGolem") return null;                                  // bone, spirit, ice, rock

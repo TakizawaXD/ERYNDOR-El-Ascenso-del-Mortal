@@ -46,6 +46,7 @@ namespace WoodsGame
             var s = GameManager.State;
             bool poison = _id == "bomba_veneno";
             Fx.Spawn(poison ? FxKind.Splash : FxKind.Explosion, _to);
+            WeaponFx.ElementBurst(_to, poison ? Element.Venom : Element.Fire, 1.8f); if (!poison) TerrainFx.Crack(_to, 1.6f);
             if (poison) { Fx.Spawn(FxKind.Poof, _to + Vector2.left * 0.5f); Fx.Spawn(FxKind.Poof, _to + Vector2.right * 0.5f); }
             Sfx.PlayAt("bomb", transform.position);
             CameraFollow.Shake(0.2f, 0.1f);

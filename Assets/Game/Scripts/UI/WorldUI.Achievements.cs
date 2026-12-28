@@ -52,7 +52,7 @@ namespace WoodsGame
                 };
             }).ToList();
             ShowBook(b);
-            b.coins.text = "";
+            b.coins.text = ""; Head(b);
         }
 
         void AchievementsInput() => BookInput(_ach, AchTabs.Length, RefreshAchievements);

@@ -16,6 +16,10 @@ namespace WoodsGame
         public string keyName;
         [Tooltip("the treasure of a dungeon master: random loot, see Treasure()")]
         public bool treasure;
+        [Tooltip("a treasure opened once per save (the summit of a mountain)")]
+        public string onceKey;
+        [Tooltip("the title card of a summit treasure")]
+        public string summitName;
         bool _open;
         SpriteRenderer _sr;
 
@@ -29,15 +33,16 @@ namespace WoodsGame
         void Start()
         {
             // opened in this save already: show it open and empty
-            if (!treasure && GameManager.State.Has(Id)) { _open = true; if (frames != null && frames.Length > 0) _sr.sprite = frames[frames.Length - 1]; }
+            if ((!treasure || !string.IsNullOrEmpty(onceKey)) && GameManager.State.Has(string.IsNullOrEmpty(onceKey) ? Id : onceKey)) { _open = true; if (frames != null && frames.Length > 0) _sr.sprite = frames[frames.Length - 1]; }
         }
 
         public override void Interact(PlayerController p)
         {
             if (_open) return;
             _open = true;
-            GameManager.State.Set(Id);
+            GameManager.State.Set(string.IsNullOrEmpty(onceKey) ? Id : onceKey);
             GameManager.State.chestsOpened++;
+            Farming.Daily(GameManager.State);                    // daily challenges (Farming)
             Quests.Refresh();
             Sfx.Play("chest");
             StartCoroutine(OpenRoutine());
@@ -63,8 +68,12 @@ namespace WoodsGame
                 Random.state = old;
                 if (item != null) Pickup.DropItem(item, transform.position + Vector3.down * 0.5f);
             }
-            if (HellDimension.Contains(transform.position)) { Pickup.DropMat("brasa", transform.position + Vector3.down * 0.4f, 2); Pickup.DropMat("pocion_ignifuga", transform.position + Vector3.down * 0.4f, 1); }
+            // a golden seed (2026-12-07): one chest in six, the same ones in every game; a villager turns it into a flask
+            if (seed % 6 == 3) Pickup.DropMat(CraftDB.Seed, transform.position + Vector3.down * 0.4f, 1);
+            if (VoidDimension.Contains(transform.position)) { var down = transform.position + Vector3.down * 0.4f; Pickup.DropMat(seed % 3 == 0 ? "cristal_oscuridad" : seed % 3 == 1 ? "mineral_abismal" : "fragmento_realidad", down, 2); Pickup.DropMat(seed % 2 == 0 ? "farol_bolsillo" : "elixir_vacio", down, 1); if (seed % 5 == 0) Pickup.DropMat("nucleo_dimensional", down, 1); }
+            if (HellDimension.Contains(transform.position)) { Pickup.DropMat("brasa", transform.position + Vector3.down * 0.4f, 2); Pickup.DropMat("pocion_ignifuga", transform.position + Vector3.down * 0.4f, 1); Pickup.DropMat(seed % 3 == 0 ? "cristal_demonio" : seed % 3 == 1 ? "hierro_abismo" : "alma_perdida", transform.position + Vector3.down * 0.4f, 1 + seed % 2); }
             Fx.Spawn(FxKind.Sparkle, transform.position + Vector3.up * 0.5f);
+            if (!string.IsNullOrEmpty(keyId)) KeyItems.NameKey(keyId, keyName);
             if (!string.IsNullOrEmpty(keyId) && GameManager.State.Set(keyId))
                 UIRoot.TitleCard("OBTIENES: " + keyName, "ABRE UN PASO CERRADO DEL MUNDO");
         }
@@ -106,7 +115,16 @@ namespace WoodsGame
                 if (CraftDB.Get(id) != null) Pickup.DropMat(id, at, Random.Range(1, 3));
             }
             if (s.Class.UsesBow) { var pk = Pickup.Drop(a.arrowsPickupPrefab, at); if (pk) pk.amount = Random.Range(15, 31); }
-            UIRoot.TitleCard("¡TESORO DE LA MAZMORRA!", $"+{gold} MONEDAS Y BOTÍN");
+            Pickup.DropMat(CraftDB.Seed, at, 1);                             // every dungeon master guards a golden seed (2026-12-07)
+            if (!string.IsNullOrEmpty(summitName))
+            {
+                // the summit pays for the climb: a second seed and a lasting blessing on top of the treasure
+                Pickup.DropMat(CraftDB.Seed, at, 1);
+                s.summits++;
+                s.RecalcHP(true);
+                UIRoot.TitleCard("¡CUMBRE DE " + summitName + "!", $"+{gold} MONEDAS, BOTÍN, DOS SEMILLAS DORADAS Y +5 VIDA MÁXIMA");
+            }
+            else UIRoot.TitleCard("¡TESORO DE LA MAZMORRA!", $"+{gold} MONEDAS, BOTÍN Y UNA SEMILLA DORADA");
             SaveSystem.Save(s);
         }
 

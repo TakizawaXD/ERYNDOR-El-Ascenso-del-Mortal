@@ -9,9 +9,11 @@ namespace WoodsGame
     {
         static readonly List<Interactable> All = new List<Interactable>();
         public float promptHeight = 1.2f;
-        SpriteRenderer _prompt;
+        SpriteRenderer _prompt; static int _frame = -1; static Vector2 _hero;
 
         public virtual bool CanInteract => true;
+        /// <summary>Extra distance when choosing what E uses: your own cat (always at your feet) yields to anything else close.</summary>
+        public virtual float NearBias => 0f;
         public abstract void Interact(PlayerController p);
 
         /// <summary>Static kinds (chests, signs, doors, herbs...) let the PerfCuller put them to sleep off screen.</summary>
@@ -23,20 +25,23 @@ namespace WoodsGame
 
         public static Interactable Nearest(Vector2 at, float radius)
         {
-            Interactable best = null; float bd = radius;
+            Interactable best = null; float bd = float.MaxValue;
             foreach (var i in All)
             {
                 if (!i.CanInteract) continue;
                 float d = Vector2.Distance(at, i.transform.position);
-                if (d <= bd) { bd = d; best = i; }
+                if (d > radius) continue;
+                d += i.NearBias;
+                if (d < bd) { bd = d; best = i; }
             }
             return best;
         }
 
         protected virtual void Update()
         {
-            var p = PlayerController.Current;
-            bool show = p != null && CanInteract && Vector2.Distance(p.transform.position, transform.position) < 1.4f;
+            // where the hero is, asked once a frame for all of them; the far ones end here (2026-12-26)
+            if (_frame != Time.frameCount) { _frame = Time.frameCount; var h = PlayerController.Current; _hero = h != null ? (Vector2)h.transform.position : new Vector2(1e7f, 1e7f); }
+            bool show = (_hero - (Vector2)transform.position).sqrMagnitude < 1.96f && CanInteract; if (!show && _prompt == null) return;
             if (show && _prompt == null)
             {
                 var go = new GameObject("prompt");

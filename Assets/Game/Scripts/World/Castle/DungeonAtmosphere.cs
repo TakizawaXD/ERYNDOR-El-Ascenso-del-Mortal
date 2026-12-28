@@ -39,8 +39,9 @@ namespace WoodsGame
                 _inside = p != null && wi != null && Interior.Current == null && IsCastleRegion(wi.RegionAt(p.transform.position));
                 _boss = _inside && BossArena.Fighting == null && AnyBossNear(p.transform.position);
                 if (_inside && !was) _nextSound = Time.time + Random.Range(2f, 5f);
+                if (_inside) CastleDecor.DressNear(p.transform.position);          // 2026-12-06: torches, candles, cobwebs, bones
             }
-            float want = _inside ? (_boss ? 0.92f : 0.78f) : 0f;
+            float want = _inside ? (_boss ? 0.8f : 0.55f) : 0f;          // 2026-12-06: lighter, the rooms are lit now
             _alpha = Mathf.MoveTowards(_alpha, want, Time.unscaledDeltaTime * 0.6f);
             Vignette();
             if (_inside && !GameManager.Paused && Time.time >= _nextSound) Sound();

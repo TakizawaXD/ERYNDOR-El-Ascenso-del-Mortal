@@ -209,6 +209,7 @@ if __name__ == '__main__':
     only = sys.argv[1:]          # e.g. "python variants.py Npc" builds only the names starting with Npc
     for n, (base, ramps) in VARIANTS.items():
         if only and not any(n.startswith(o) for o in only): continue
+        if n.startswith('Npc') and not only: continue      # los aldeanos los pinta vecinos.py (2026-12-28); con 'Npc' se rehace la base y hay que pasar vecinos.py despues
         print(n, make(n, base, ramps), 'clips')
     docs = os.path.join(ROOT, '..', '..', '..', 'Documentation', 'CharacterPreviews')
     preview(['Soldier', 'KnightPaladin', 'KnightDark', 'KnightRanger', 'KnightSamurai', 'KnightFallen'], os.path.join(docs, 'knight_classes.png'))

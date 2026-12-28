@@ -39,6 +39,16 @@ namespace WoodsGame
             inner.gameObject.AddComponent<Image>().color = new Color32(0x1c, 0x14, 0x3c, 0xff);
             inner.gameObject.AddComponent<RectMask2D>();
             _sheetPortrait = UIRoot.Img(inner, null, false); _sheetPortrait.rectTransform.sizeDelta = new Vector2(64, 64);
+            // the hero's look is changed from here (2026-12-07; it was a row of the pause menu): a plate over the portrait
+            var look = UIRoot.Rect(frame, "Look", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 1), new Vector2(62, 13));
+            look.pivot = new Vector2(0.5f, 0);
+            var lookBg = look.gameObject.AddComponent<Image>(); lookBg.color = new Color32(0x12, 0x0c, 0x24, 0xd8); lookBg.raycastTarget = true;
+            var lookTxt = Label(look, "Aspecto (R)", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, SheetGold);
+            var lookTrig = look.gameObject.AddComponent<EventTrigger>();
+            AddTrigger(lookTrig, EventTriggerType.PointerEnter, () => { lookBg.color = new Color32(0x3a, 0x28, 0x10, 0xf0); lookTxt.color = Color.white; });
+            AddTrigger(lookTrig, EventTriggerType.PointerExit, () => { lookBg.color = new Color32(0x12, 0x0c, 0x24, 0xd8); lookTxt.color = SheetGold; });
+            AddTrigger(lookTrig, EventTriggerType.PointerClick, OpenLookFromSheet);
+            _sheetLevel = Label(frame, "", new Vector2(0, 1), new Vector2(4, -2), TextAnchor.UpperLeft, SheetGold);
             _sheetName = Label(box, "", new Vector2(0, 1), new Vector2(7, -83), TextAnchor.UpperLeft, Ink);
             _sheetClass = Label(box, "", new Vector2(0, 1), new Vector2(7, -94), TextAnchor.UpperLeft, Ink2);
             _sheetPower = Label(box, "", new Vector2(0, 1), new Vector2(7, -105), TextAnchor.UpperLeft, SheetGold);
@@ -153,11 +163,11 @@ namespace WoodsGame
             bool points = s.attrPoints > 0;
 
             _sheetName.text = string.IsNullOrWhiteSpace(s.heroName) ? UIRoot.Pretty(k.name) : s.heroName.Trim();
-            _sheetClass.text = $"{UIRoot.Pretty(k.shortName)} · Nv {s.level}";
+            _sheetClass.text = UIRoot.Pretty(k.shortName); _sheetLevel.text = "Nv " + s.level;
             _sheetPower.text = $"Poder {Power(s)}";
             bool maxed = s.level >= PlayerState.MaxLevel;
             _sheetXp.sizeDelta = new Vector2(Mathf.Round(64 * (maxed ? 1f : Mathf.Clamp01(s.xp / (float)Mathf.Max(1, s.XpToNext)))), 0);
-            _sheetPerk.text = UIRoot.Pretty(k.perk);
+            var cp = ClassPassives.Of(k.id); _sheetPerk.text = UIRoot.Pretty(k.perk) + " · " + UIRoot.Pretty(cp.name); if (_sheetPerk.preferredHeight > 34f) _sheetPerk.text = UIRoot.Pretty(k.perk);
             _sheetPointsBadge.text = points ? (s.attrPoints == 1 ? "1 punto" : $"{s.attrPoints} puntos") : "";
 
             for (int i = 0; i < AttrN; i++)
@@ -191,6 +201,8 @@ namespace WoodsGame
             _sheetHelp.text = points ? "W/S elegir · Enter o clic: subir · H habilidades · C cerrar" : "Subes de nivel para ganar puntos · H habilidades · C cerrar";
         }
 
+        void OpenLookFromSheet() { Sfx.Play("select", 0.6f); OpenCustomize(); }
+
         static string Format(float v, bool percent) => percent ? $"{Mathf.RoundToInt(v)}%" : Mathf.RoundToInt(v).ToString();
 
         void SpendPoint(int attr)
@@ -206,9 +218,10 @@ namespace WoodsGame
         void AnimateSheet()
         {
             _sheetAnim += Time.unscaledDeltaTime;
-            var f = GameAssets.I ? GameAssets.I.ClassIdle(GameManager.State.classId) : null;
-            if (f != null && f.Length > 0) { UIRoot.ShowCharacter(_sheetPortrait, f[(int)(_sheetAnim * 6) % f.Length], new Vector2(0, -20)); _sheetPortrait.color = Color.white; }
+            var f = GameAssets.I ? GameAssets.I.ClassIdle(GameManager.State.Look) : null;
+            if (f != null && f.Length > 0) { UIRoot.ShowCharacter(_sheetPortrait, f[(int)(_sheetAnim * 6) % f.Length], new Vector2(0, -18)); _sheetPortrait.rectTransform.localScale = new Vector3(2, 2, 1); _sheetPortrait.color = Color.white; }
             if (_sheetAnim < 0.15f) return;                        // the key that opened the sheet
+            if (GameInput.Cycle) { OpenLookFromSheet(); return; }
             if (GameInput.Up) SelectAttr(_attrSel - 1, true);
             else if (GameInput.Down) SelectAttr(_attrSel + 1, true);
             else if (GameInput.Confirm || GameInput.Right) SpendPoint(_attrSel);

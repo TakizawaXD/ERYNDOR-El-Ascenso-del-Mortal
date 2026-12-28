@@ -12,7 +12,6 @@ namespace WoodsGame
         /// <summary>The bosses of the Earth, in the order the story meets them.</summary>
         public static readonly Boss[] Earth =
         {
-            new Boss { flag = "boss_I", name = "El Invocador", soul = "ALMA DEL INVOCADOR" },
             new Boss { flag = "boss_K", name = "Gorgrak el Caudillo", soul = "ALMA DE GORGRAK" },
             new Boss { flag = "boss_Q", name = "La Madre de Sangre", soul = "ALMA DE LA MADRE DE SANGRE" },
             new Boss { flag = "boss_F", name = "El Coloso de Escarcha", soul = "ALMA DEL COLOSO" },

@@ -16,7 +16,7 @@ import soundfile as sf
 
 SR = 44100
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-OUT = os.path.join(ROOT, 'Assets', 'Game', 'Audio', 'Music')
+OUT = os.environ.get('MUSIC_OUT') or os.path.join(ROOT, 'Assets', 'Game', 'Audio', 'Music')
 
 MODES = {
     'minor': [0, 2, 3, 5, 7, 8, 10], 'harmonic': [0, 2, 3, 5, 7, 8, 11], 'dorian': [0, 2, 3, 5, 7, 9, 10],
@@ -38,6 +38,13 @@ BOSSES = {
     'HZ': (64, 'minor', 180, [0, 0, 5, 6], 21, 'brutal'),         # Minotauro del Abismo
     'LichInferno': (59, 'phrygian', 186, [0, 1, 6, 1], 22, 'brutal'),
     'D': (69, 'harmonic', 172, [0, 5, 3, 4], 23, 'heroic'),       # El Diablo
+    # the lords of the Void (2026-12-25)
+    'V_B': (57, 'minor', 126, [0, 3, 5, 0], 31, 'eerie'),         # El Árbol que Recuerda
+    'V_A': (65, 'harmonic', 152, [0, 5, 0, 4], 32, 'icy'),        # La que Repite
+    'V_C': (58, 'phrygian', 118, [0, 1, 5, 0], 33, 'eerie'),      # El Sepulturero de Mundos
+    'V_F': (60, 'phrygdom', 164, [0, 1, 6, 0], 34, 'brutal'),     # El Carcelero del Olvido
+    'V_M': (55, 'minor', 140, [0, 6, 3, 4], 35, 'icy'),           # El Leviatán sin Orilla
+    'V_N': (62, 'harmonic', 178, [0, 5, 1, 4], 36, 'heroic'),     # Nadie
 }
 
 

@@ -105,6 +105,7 @@ namespace WoodsGame.EditorTools
             if (isWorld && !one) BuildTownSkylines(d, world, houses);           // houses of the towns stay as scenery
             var interiors = isWorld && !one ? new Dictionary<Vector2Int, Interior>()                  // house foot (x,row) -> its room
                                             : BuildInteriors(houses, world, HouseLines(lines), d.w + 40);
+            if (one) BuildSouthInteriors(world, d.w + 40 + 4 * 34 + 12);     // the houses of the Southern Lands (2026-12-07)
             if (!isWorld || one) PlaceTownNpcs(lines, d, world, interiors, id);
             BuildRpgExtras(id, d, world, lines, regionRows, isWorld && !one ? SkipInWorld(d) : null);
             if (one) BuildTownsInWorld(d, world, lines);
@@ -150,20 +151,22 @@ namespace WoodsGame.EditorTools
             var grid = new GameObject("Grid", typeof(Grid)).transform;
             var block = Layer(grid, "Collision", 0, render: false);
             var t = BlockTile();
-            const string solid = "wOcCLsk";
+            const string solid = "wOcCLk";                  // the swamp (s) is waded through, see WorldInfo.SolidTerrain
             const int M = 4;
+            // the shallows of lakes and the sea are open: you wade there (WorldInfo.ShoreCell, 2026-12-07)
+            bool Hard(int x, int row) => solid.IndexOf(d.T(x, row)) >= 0 && !WorldInfo.ShoreCell(d.T, x, row);
             for (int row = -M; row < d.h + M; row++)
                 for (int x = -M; x < d.w + M; x++)
                 {
                     bool outside = x < 0 || row < 0 || x >= d.w || row >= d.h;
-                    if (outside || solid.IndexOf(d.T(x, row)) >= 0 || (extraSolid != null && extraSolid.Contains(new Vector2Int(x, row))))
+                    if (outside || Hard(x, row) || (extraSolid != null && extraSolid.Contains(new Vector2Int(x, row))))
                     {
                         // deep rock / open sea (every neighbour solid too) never touches the player: leave it out, the
                         // composite collider of the one big map stays small
                         bool deep = !outside;
                         for (int dy = -1; dy <= 1 && deep; dy++)
                             for (int dx = -1; dx <= 1 && deep; dx++)
-                                if (solid.IndexOf(d.T(x + dx, row + dy)) < 0) deep = false;
+                                if (!Hard(x + dx, row + dy)) deep = false;
                         if (deep && x > 1 && row > 1 && x < d.w - 2 && row < d.h - 2) continue;
                         block.SetTile(new Vector3Int(x, d.h - 1 - row, 0), t);
                     }

@@ -21,7 +21,7 @@ namespace WoodsGame
             _sr = GetComponent<SpriteRenderer>();
             _base = _sr ? _sr.color : Color.white;
             _home = transform.localPosition;
-            _seed = Random.value * 10f;
+            _seed = Random.value * 10f; PerfCuller.Register(this);          // asleep off screen (2026-12-26)
         }
 
         void Update()

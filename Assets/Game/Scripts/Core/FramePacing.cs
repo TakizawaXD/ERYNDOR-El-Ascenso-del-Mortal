@@ -3,7 +3,7 @@ using UnityEngine;
 namespace WoodsGame
 {
     /// <summary>The frame rate (2026-11-28; 120 fps and the "FPS máx" option since 2026-12-05). The cap is a setting
-    /// (60, 120, 144 or none; 120 by default). When the screen refreshes at exactly the cap, the GPU syncs to it (vSync:
+    /// (60, 120, 144 or none; 60 by default). When the screen refreshes at exactly the cap, the GPU syncs to it (vSync:
     /// smooth, no tearing); otherwise the frame rate is capped at the setting so the game runs evenly and the GPU and
     /// CPU rest between frames. Movement is interpolated between the 50 Hz physics steps, so every rate looks fluid.
     /// Also turns off the 3D features a 2D pixel game never uses (shadows, realtime reflection probes, soft particles),
@@ -11,8 +11,10 @@ namespace WoodsGame
     public static class FramePacing
     {
         const string Pref = "fps_max";
-        public static readonly int[] Choices = { 60, 120, 144, 0 };      // 0 = no limit
-        public const int Default = 120;
+        static readonly int[] PcChoices = { 60, 120, 144, 0 };          // 0 = no limit
+        static readonly int[] PhoneChoices = { 30, 60 };                 // phones: 30 saves battery and heat
+        public static int[] Choices => Application.isMobilePlatform ? PhoneChoices : PcChoices;
+        public static int Default => 60;          // 2026-12-26: a steady 60 everywhere; 120, 144 and no limit are still in the options
 
         /// <summary>The chosen cap (0 = no limit).</summary>
         public static int Target
@@ -27,7 +29,7 @@ namespace WoodsGame
         public static void Step(int d)
         {
             int i = System.Array.IndexOf(Choices, Target);
-            if (i < 0) i = 1;
+            if (i < 0) i = Choices.Length - 1;
             Target = Choices[(i + d + Choices.Length) % Choices.Length];
         }
 

@@ -19,7 +19,14 @@ namespace WoodsGame
             public bool online;
         }
         [Serializable] class FriendWorldList { public FriendWorld[] items; }
-        [Serializable] class WorldRow { public string hero, class_id, place; public int level, players, max_players; public bool open; }
+        /// <summary>A public room anyone can enter (list_public_worlds).</summary>
+        [Serializable] public class PublicWorld
+        {
+            public string code, host_name, hero, class_id, place;
+            public int level, players, max_players;
+        }
+        [Serializable] class PublicWorldList { public PublicWorld[] items; }
+        [Serializable] class WorldRow { public string hero, class_id, place; public int level, players, max_players; public bool open, is_public; }
 
         const string PFriend = "eryndor_acc_friend", PRecent = "eryndor_friends_recent";
 
@@ -27,6 +34,12 @@ namespace WoodsGame
         public static string FriendCode { get; private set; } = "";
         /// <summary>True while your world is open to your friends (a heartbeat keeps it alive).</summary>
         public static bool WorldOpen { get; private set; }
+        /// <summary>Public: your open world shows in «Salas abiertas» and anyone can enter. Otherwise only with your code.</summary>
+        public static bool WorldPublic
+        {
+            get => PlayerPrefs.GetInt("eryndor_world_public", 1) == 1;
+            set { PlayerPrefs.SetInt("eryndor_world_public", value ? 1 : 0); PlayerPrefs.Save(); if (WorldOpen) Run(BeatCo(null)); Changed?.Invoke(); }
+        }
         public const float WorldBeatEvery = 30f;
 
         static string Normal(string code)
@@ -77,6 +90,22 @@ namespace WoodsGame
             done(list[0], null);
         }
 
+        /// <summary>The public rooms alive right now (not yours). done(list or null, error message).</summary>
+        public static void ListPublicWorlds(Action<List<PublicWorld>, string> done) => Run(ListPublicCo(done));
+
+        static IEnumerator ListPublicCo(Action<List<PublicWorld>, string> done)
+        {
+            bool ok = false;
+            yield return EnsureToken(o => ok = o);
+            if (!ok) { done(null, "Inicia sesión para ver las salas abiertas."); yield break; }
+            long code = 0; string text = null;
+            yield return Send("POST", "/rest/v1/rpc/list_public_worlds", "{}", true, (c, t) => { code = c; text = t; });
+            if (code == 0) { done(null, "Sin conexión. Revisa tu internet."); yield break; }
+            if (code == 404) { done(null, "Falta preparar las salas públicas en el servidor."); yield break; }
+            if (code != 200) { done(null, "El servidor no respondió. Prueba de nuevo."); yield break; }
+            done(new List<PublicWorld>(ParseArray<PublicWorld, PublicWorldList>(text, l => l.items)), null);
+        }
+
         // ------------------------------------------------------------------ your world
         /// <summary>Opens (or closes) your world to your friends. While open, a heartbeat every 30 s keeps it visible.</summary>
         public static void SetWorldOpen(bool open, Action<bool, string> done = null)
@@ -110,7 +139,7 @@ namespace WoodsGame
             var row = new WorldRow
             {
                 hero = s != null ? s.DisplayName : DisplayName, class_id = s != null ? s.classId : "", level = s != null ? s.level : 1,
-                place = s != null ? s.map ?? "" : "", players = Mathf.Clamp(WorldPlayers, 1, Coop.MaxPlayers), max_players = Coop.MaxPlayers, open = WorldOpen,
+                place = s != null ? s.map ?? "" : "", players = Mathf.Clamp(WorldPlayers, 1, Coop.MaxPlayers), max_players = Coop.MaxPlayers, open = WorldOpen, is_public = WorldPublic,
             };
             long code = 0; string text = null;
             yield return Send("POST", "/rest/v1/worlds?on_conflict=host_id", JsonUtility.ToJson(row), true, (c, t) => { code = c; text = t; }, null, "resolution=merge-duplicates,return=minimal");

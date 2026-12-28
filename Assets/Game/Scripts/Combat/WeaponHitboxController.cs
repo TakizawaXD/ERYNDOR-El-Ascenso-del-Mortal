@@ -54,7 +54,7 @@ namespace WoodsGame
         {
             pts.Clear();
             float s = _owner ? _owner.Scale : 1f;
-            Vector2 body = _owner ? _owner.Body : (Vector2)transform.position;
+            Vector2 body = _owner ? _owner.StrikeFrom : (Vector2)transform.position;
             Vector2 f = _owner ? _owner.facing : Vector2.down;
             var shape = _d ? _d.shape : HitShape.Arc;
             r = _radius * s;
@@ -81,19 +81,23 @@ namespace WoodsGame
             }
         }
 
-        readonly List<Vector2> _pts = new List<Vector2>(4);
+        readonly List<Vector2> _pts = new List<Vector2>(4); static int _sweeping;
 
         void Sweep()
         {
             Shape(_pts, out float r);
             LastRadius = r;
             LastCenter = _pts.Count > 0 ? _pts[0] : (Vector2)transform.position;
-            foreach (var c in _pts)
+            int points = _pts.Count; System.Span<Vector2> at = stackalloc Vector2[points]; for (int k = 0; k < points; k++) at[k] = _pts[k];
+            Collider2D[] found = _sweeping == 0 ? Buf : new Collider2D[Buf.Length]; _sweeping++;      // a counter can strike back in the middle of this blow
+            try
             {
-                int n = Physics2D.OverlapCircle(c, r, ContactFilter2D.noFilter, Buf);
+            for (int k = 0; k < points; k++)
+            {
+                int n = Physics2D.OverlapCircle(at[k], r, ContactFilter2D.noFilter, found);
                 for (int i = 0; i < n; i++)
                 {
-                    var col = Buf[i];
+                    var col = found[i];
                     if (col == null || col.transform.IsChildOf(transform)) continue;
                     var h = col.GetComponentInParent<Health>();
                     if (h != null)
@@ -125,6 +129,8 @@ namespace WoodsGame
                     }
                 }
             }
+            }
+            finally { _sweeping--; }
         }
 
         void OnDrawGizmos()

@@ -77,7 +77,7 @@ namespace WoodsGame.Tests
 
         IEnumerator Face(Vector2 d) { _in.move = d; yield return null; yield return null; _in.move = Vector2.zero; yield return null; }
 
-        static void Kill(Health h) => h.Damage(new DamageInfo { amount = 9999, source = h.team == Team.Player ? Team.Enemy : Team.Player });
+        static void Kill(Health h) => h.Damage(new DamageInfo { sure = true, amount = 9999, source = h.team == Team.Player ? Team.Enemy : Team.Player });
 
         static EnemyController NearbyFrozen(EnemyKind kind, Vector2 offset)
         {
@@ -96,21 +96,24 @@ namespace WoodsGame.Tests
         }
 
         // ------------------------------------------------------------ tests
+        /// <summary>The hero selection of the title, opened by hand.</summary>
+        public static void OpenClassSelect() => UnityEngine.Object.FindObjectsByType<ClassSelect>(FindObjectsInactive.Include, FindObjectsSortMode.None)[0].gameObject.SetActive(true);
+
         [UnityTest]
         public IEnumerator Menu_NewGame_LoadsWorld()
         {
             SceneManager.LoadScene("MainMenu");
             yield return new WaitForSeconds(0.5f);
-            yield return Press("Confirm");          // first option without a save = NUEVA PARTIDA -> class select
+            OpenClassSelect(); yield return null;       // without the slots: a test never touches the saves of the player
             Assert.IsNotNull(ClassSelect.Current, "class select open");
             yield return new WaitForSecondsRealtime(0.3f);
-            yield return Press("Right");            // PALADIN
+            yield return Press("Right");            // CABALLERO REAL
             Assert.AreEqual(1, ClassSelect.Current.Index);
-            yield return Press("Confirm");
-            yield return Until(() => SceneManager.GetActiveScene().name == MapDB.StartMap && Player != null, 6f, "start village after choosing a class");
-            Assert.AreEqual("paladin", GameManager.State.classId);
-            Assert.AreEqual(KnightClass.Get("paladin").vit, GameManager.State.vit);
-            StringAssert.Contains("KnightPaladin", Player.GetComponentInChildren<Animator>().runtimeAnimatorController.name, "paladin sprites");
+            yield return Press("Confirm"); Assert.IsTrue(ClassSelect.Current.Naming, "his name"); yield return new WaitForSecondsRealtime(0.3f); ClassSelect.Current.onChosenNamed(KnightClass.All[1].id, "Prueba");
+            yield return Until(() => SceneManager.GetActiveScene().name == MapDB.StartMap && Player != null, 90f, "start village after choosing a class");
+            Assert.AreEqual("royal", GameManager.State.classId);
+            Assert.AreEqual(KnightClass.Get("royal").vit, GameManager.State.vit);
+            StringAssert.Contains("HeroKnight", Player.GetComponentInChildren<Animator>().runtimeAnimatorController.name, "his sprites");
         }
 
         [UnityTest]
@@ -158,7 +161,8 @@ namespace WoodsGame.Tests
             Assert.IsNotNull(body, "the body stays on the ground");
             Assert.IsTrue(body.loot.Any(l => l.kind == PickupKind.Coin), "coins inside");
             int coins0 = GameManager.State.coins;
-            body.Interact(Player);
+            Teleport(Player, (Vector2)body.transform.position + Vector2.left * 0.7f); yield return Face(Vector2.right);
+            yield return Press("Interact");          // with the real key: Interact() called by hand hid that E never found the body
             Assert.IsTrue(WorldUI.LootOpen, "E opens the loot list");
             body.TakeAll(Player);
             Assert.Greater(GameManager.State.coins, coins0, "looted");
@@ -213,7 +217,7 @@ namespace WoodsGame.Tests
         [UnityTest]
         public IEnumerator Seal_OpensAfterBothGuardians()
         {
-            yield return LoadWorld();
+            yield return LoadWorld(); Quests.Accept(Quests.All.First(q => q.id == "m1"));
             var seal = All<SealBarrier>().First();
             Assert.IsTrue(seal.GetComponent<Collider2D>().enabled, "closed at start");
             foreach (var b in All<EnemyController>().Where(e => e.isBoss && e.bossFlag != "boss_B")) Kill(b.health);

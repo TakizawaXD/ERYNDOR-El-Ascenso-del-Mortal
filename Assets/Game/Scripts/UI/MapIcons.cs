@@ -8,7 +8,7 @@ namespace WoodsGame
     /// map tints them (a cave is cyan, a boss red...).</summary>
     public static class MapIcons
     {
-        public enum Icon { Town, Fire, Cave, Boss, Quest, Ready, Elite, Enemy, Chest, Player, Pin, Exit, Shop, Built, Volcano, Cursor, Dot, Bed, Npc, Arrow }
+        public enum Icon { Town, Fire, Cave, Boss, Quest, Ready, Elite, Enemy, Chest, Player, Pin, Exit, Shop, Built, Volcano, Cursor, Dot, Bed, Npc, Portal, Dungeon, Ore, Soul, Lock, Roof, Arrow, Castle, Fish, Job }
 
         static readonly Dictionary<Icon, string[]> Patterns = new Dictionary<Icon, string[]>
         {
@@ -31,6 +31,15 @@ namespace WoodsGame
             [Icon.Dot] = new[] { "         ", "         ", "         ", "   ...   ", "   .#.   ", "   ...   ", "         ", "         ", "         " },
             [Icon.Bed] = new[] { "         ", "         ", ".+.      ", ".+.......", ".+#######", ".+#######", ".........", ".       .", "         " },
             [Icon.Arrow] = new[] { "    .    ", "   .#.   ", "  .###.  ", " .#####. ", ".#######.", "...###...", "  .###.  ", "  .###.  ", "  .....  " },
+            [Icon.Portal] = new[] { "  .....  ", " .##### .", ".##...##.", ".#.+++.#.", ".#.+++.#.", ".#.+++.#.", ".#.+++.#.", ".##...##.", "...   ..." },
+            [Icon.Dungeon] = new[] { ".........", ".#######.", ".#######.", ".....###.", "    .###.", "  ...###.", "  .#####.", "....#####", "........." },
+            [Icon.Ore] = new[] { "    .    ", "   .+.   ", "  .+#.   ", "  .+#..  ", ".. .#.+. ", ".+..#.#. ", ".+#.#.#. ", ".+####.. ", " ......  " },
+            [Icon.Soul] = new[] { "  ....   ", " .####.  ", ".######. ", ".#.##.#. ", ".######. ", ".#####.  ", " .###.   ", "  .##.   ", "   ...   " },
+            [Icon.Roof] = new[] { "    .    ", "   .#.   ", "  .###.  ", " .##+##. ", ".#######.", ".........", " .#. .#. ", " .#. .#. ", " ... ... " },
+            [Icon.Lock] = new[] { "  .....  ", " .#...#. ", " .#. .#. ", ".........", ".#######.", ".##.+.##.", ".###+###.", ".#######.", "........." },
+            [Icon.Castle] = new[] { ".#. . .#.", ".##.#.##.", ".#######.", ".##+#+##.", ".##+#+##.", ".#######.", ".##...##.", ".##. .##.", "....  ..." },
+            [Icon.Fish] = new[] { "         ", "  ....  .", " .####..#", ".#+####.#", ".########", ".#####.##", " .###. .#", "  ...   .", "         " },
+            [Icon.Job] = new[] { ".........", ".#######.", ".#.....#.", ".#######.", ".#....##.", ".#######.", ".........", "   .#.   ", "   ...   " },
             [Icon.Npc] = new[] { "   ...   ", "  .###.  ", "  .###.  ", "   ...   ", "  .###.  ", " .#####. ", " .#####. ", " .#####. ", " ....... " },
         };
 

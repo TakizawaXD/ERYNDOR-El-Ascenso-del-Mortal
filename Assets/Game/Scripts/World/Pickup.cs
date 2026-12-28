@@ -44,6 +44,7 @@ namespace WoodsGame
             var sr = p.GetComponentInChildren<SpriteRenderer>();
             if (sr) sr.sprite = a.ItemIcon(item.icon);
             LightGlow.Attach(p.transform, new Vector2(0, 0.3f), item.rarity >= Rarity.Epic ? 1.6f : 1.1f, item.RarityColor, 0.7f, true);
+            if (item.rarity >= Rarity.Epic) LootBeam.Attach(p.transform, item.RarityColor, item.rarity == Rarity.Legendary);
             return p;
         }
 
@@ -89,7 +90,7 @@ namespace WoodsGame
             if (p != null && !p.health.IsDead && Time.time > _scatterUntil)
             {
                 float d = Vector2.Distance(p.transform.position, transform.position);
-                if (d < magnetRadius) transform.position = Vector2.MoveTowards(transform.position, p.transform.position, (5f - d * 2f) * Time.deltaTime);
+                if (d < magnetRadius && (kind != PickupKind.Material || GameManager.State.Room(itemId) > 0)) transform.position = Vector2.MoveTowards(transform.position, p.transform.position, (5f - d * 2f) * Time.deltaTime);
                 if (d < 0.35f) Collect(p);
             }
         }
@@ -139,7 +140,7 @@ namespace WoodsGame
         {
             var room = Interior.At(_origin);
             if (room != null && !room.bounds.Contains(p)) return true;
-            if (HellDimension.InLava(p)) return true;
+            if (Beyond.NoFloor(p)) return true;
             int n = Physics2D.OverlapCircle(p, 0.12f, ContactFilter2D.noFilter, Hits);
             for (int i = 0; i < n; i++)
             {
@@ -157,6 +158,23 @@ namespace WoodsGame
             int stored = s.Give(id, n);
             Sfx.Play("gather", 0.7f);
             UIRoot.MatToast(m, n, stored);
+        }
+
+        static float _fullSaid;
+        public static void SayFull()
+        {
+            if (Time.unscaledTime < _fullSaid) return;
+            _fullSaid = Time.unscaledTime + 4f;
+            UIRoot.Toast(GameManager.State.StoreSlots > 0 ? "BOLSA LLENA · GUARDA COSAS EN TU BAÚL" : "BOLSA LLENA · CONSTRUYE UN BAÚL (B) PARA GUARDAR COSAS", 2.6f);
+        }
+
+        /// <summary>Into the bag what fits; the rest falls to the ground, waiting for you.</summary>
+        public static void GrantOrDrop(string id, int n, Vector2 at)
+        {
+            var m = CraftDB.Get(id); if (m == null || n <= 0) return;
+            int k = GameManager.State.Take(id, n);
+            if (k > 0) { Sfx.Play("gather", 0.7f); UIRoot.MatToast(m, k, 0); }
+            if (k < n) { DropMat(id, at, n - k); SayFull(); }
         }
 
         /// <summary>Gives loot to the hero: used by pickups on the ground and by looted corpses.</summary>
@@ -186,12 +204,20 @@ namespace WoodsGame
         public static int CoinValue(int n)
         {
             var s = GameManager.State;
-            return Mathf.RoundToInt((s.classId == "merc" ? n + (n + 1) / 2 : n) * (1f + s.Mods.coinPct));
+            return Mathf.RoundToInt((s.classId == "merc" ? n + (n + 1) / 2 : n) * (1f + s.Mods.coinPct) * ExoticPets.CoinMul * WorldEvents.CoinMul);
         }
 
         void Collect(PlayerController p)
         {
-            Grant(kind, itemId, amount, p);
+            if (kind == PickupKind.Material)
+            {
+                int k = GameManager.State.Take(itemId, amount);
+                if (k <= 0) { SayFull(); return; }
+                Sfx.Play("gather", 0.7f); UIRoot.MatToast(CraftDB.Get(itemId), k, 0);
+                amount -= k;
+                if (amount > 0) return;
+            }
+            else Grant(kind, itemId, amount, p);
             Fx.Spawn(FxKind.Sparkle, transform.position + Vector3.up * 0.3f);
             Destroy(gameObject);
         }

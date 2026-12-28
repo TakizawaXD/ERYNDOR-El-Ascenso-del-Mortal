@@ -19,21 +19,27 @@ namespace WoodsGame
 
         readonly RectTransform _content;
         readonly RawImage _painted, _fog;
-        readonly RectTransform _groundRoot, _decorRoot, _markerRoot;
+        readonly RectTransform _groundRoot, _decorRoot, _markerRoot, _clip, _clipInner;
         readonly List<Image> _ground = new List<Image>(), _decor = new List<Image>(), _marks = new List<Image>();
-        int _markN;
+        int _markN; readonly Image _back; static readonly Color Unknown = new Color32(0x0e, 0x0b, 0x16, 0xff), Ocean = new Color32(28, 72, 108, 0xff);
+        /// <summary>Beyond the painted map: open sea around the Earth, darkness anywhere else.</summary>
+        public void Sea(bool on) => _back.color = on ? Ocean : Unknown;
 
         public MapView(Transform parent, string name, Vector2 size)
         {
             Root = UIRoot.Rect(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
-            var bg = Root.gameObject.AddComponent<Image>(); bg.color = new Color32(0x0e, 0x0b, 0x16, 0xff);   // the unknown
+            var bg = Root.gameObject.AddComponent<Image>(); _back = bg; bg.color = Unknown;   // the unknown
             bg.raycastTarget = false;                                       // the map screen turns it on for its clicks
             Root.gameObject.AddComponent<RectMask2D>();
             Size = size;
             _content = UIRoot.Rect(Root, "Content", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            _painted = NewRaw(_content, "Painted");
-            _groundRoot = UIRoot.Rect(_content, "Ground", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            _decorRoot = UIRoot.Rect(_content, "Decor", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            // the pictures sit inside a clip: in a cave only the cave shows, never the next cave's ground (2026-12-07)
+            _clip = UIRoot.Rect(_content, "Clip", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1e6f, 1e6f));
+            _clip.gameObject.AddComponent<RectMask2D>();
+            _clipInner = UIRoot.Rect(_clip, "In", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            _painted = NewRaw(_clipInner, "Painted");
+            _groundRoot = UIRoot.Rect(_clipInner, "Ground", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            _decorRoot = UIRoot.Rect(_clipInner, "Decor", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             _fog = NewRaw(_content, "Fog");
             _markerRoot = UIRoot.Rect(_content, "Markers", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
         }
@@ -79,6 +85,14 @@ namespace WoodsGame
         Rect LayoutView => Grow(WorldView, Mathf.Min(Size.x, Size.y) * 0.35f / Ppu + 1f);
 
         // ------------------------------------------------------------------ layers
+        /// <summary>Only this world area shows its pictures (null: everything). Call after Layout.</summary>
+        public void Clip(Rect? world)
+        {
+            if (world.HasValue) Place(_clip, world.Value);
+            else { _clip.sizeDelta = new Vector2(1e6f, 1e6f); _clip.anchoredPosition = Vector2.zero; }
+            _clipInner.anchoredPosition = -_clip.anchoredPosition;
+        }
+
         public void Painted(Texture tex, Rect world)
         {
             bool on = tex != null;
@@ -97,6 +111,14 @@ namespace WoodsGame
             Place(_fog.rectTransform, world);
         }
 
+        /// <summary>More painted pieces over the map: the lands of the kingdoms (null: none).</summary>
+        public void Patches(IEnumerable<(Texture2D tex, Rect rect)> list)
+        {
+            int n = 0; if (list != null) foreach (var (tex, rect) in list) { if (!rect.Overlaps(LayoutView)) continue; if (n == _patches.Count) { var r = NewRaw(_clipInner, "Patch"); r.transform.SetSiblingIndex(_groundRoot.GetSiblingIndex() + 1); _patches.Add(r); } var im = _patches[n++]; im.gameObject.SetActive(true); im.texture = tex; Place(im.rectTransform, rect); }
+            for (int i = n; i < _patches.Count; i++) _patches[i].gameObject.SetActive(false);
+        }
+        readonly List<RawImage> _patches = new List<RawImage>();
+
         void Place(RectTransform rt, Rect world)
         {
             rt.sizeDelta = world.size * Ppu;
@@ -109,7 +131,7 @@ namespace WoodsGame
             int n = 0;
             if (on)
             {
-                var view = LayoutView;
+                var view = LayoutView; SceneryStore.Want(view);
                 foreach (var c in WorldPictures.Ground)
                 {
                     if (!c.rect.Overlaps(view)) continue;
@@ -197,6 +219,10 @@ namespace WoodsGame
 
         public static List<Chunk> Ground { get { Ensure(); return _ground; } }
 
+        /// <summary>Ground streamed in at runtime (the Southern Lands): shown on the map while it is loaded.</summary>
+        public static void AddGround(Sprite s, Rect r) { Ensure(); _ground.Add(new Chunk { sprite = s, rect = r }); }
+        public static void RemoveGround(Sprite s) { Ensure(); _ground.RemoveAll(c => c.sprite == s); }
+
         static long Key(int x, int y) => ((long)x << 32) ^ (uint)y;
 
         static void Ensure()
@@ -216,7 +242,7 @@ namespace WoodsGame
             foreach (var sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None))
             {
                 if (sr.sprite == null || sr.sortingOrder <= -60 || sr.sortingOrder >= DayNightLighting.OverlayOrder - 20) continue;
-                if (groundRoot != null && sr.transform.IsChildOf(groundRoot.transform)) continue;
+                if (groundRoot != null && sr.transform.IsChildOf(groundRoot.transform) || SceneryStore.Owns(sr.transform)) continue;
                 var r = LocalRect(sr);
                 if (r.width > 16f || r.height > 16f) continue;                 // overlays, backdrops
                 if (r.width < 0.9f && r.height < 1.2f) continue;              // grass tufts, flowers, pebbles
@@ -230,6 +256,13 @@ namespace WoodsGame
                 var k = Key(Mathf.FloorToInt(r.center.x / Cell), Mathf.FloorToInt(r.center.y / Cell));
                 if (!_decor.TryGetValue(k, out var l)) _decor[k] = l = new List<Piece>();
                 l.Add(piece);
+            }
+            if (!SceneryStore.I) return;                                    // the scenery that only exists near the hero (SceneryStore)
+            foreach (var (look, at, scale, flip, tint) in SceneryStore.I.Pieces())
+            {
+                if (!look || !look.sprite || look.sortingOrder <= -60 || tint.a < 128) continue; var b = look.sprite.bounds; Vector2 size = new Vector2(b.size.x * scale.x, b.size.y * scale.y); if (size.x < 0.9f && size.y < 1.2f) continue;
+                var mid = at + new Vector2(b.center.x * scale.x * (flip ? -1 : 1), b.center.y * scale.y); var k = Key(Mathf.FloorToInt(mid.x / Cell), Mathf.FloorToInt(mid.y / Cell)); if (!_decor.TryGetValue(k, out var l)) _decor[k] = l = new List<Piece>();
+                l.Add(new Piece { sprite = look.sprite, center = mid, size = size, flipX = flip, color = tint, sortY = at.y, order = look.sortingOrder });
             }
         }
 
