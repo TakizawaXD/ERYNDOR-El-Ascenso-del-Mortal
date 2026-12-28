@@ -32,7 +32,10 @@
   function errorText(d, status) {
     const raw = (d && (d.msg || d.error_description || d.message || d.error)) || '';
     const m = String(raw).toLowerCase();
-    if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
+    if (m.includes('nombre ocupado')) return 'Ese nombre ya tiene dueño. Elige otro.';
+    if (m.includes('should be different')) return 'Esa ya es tu contraseña. Escribe otra o pulsa «Ahora no».';
+    if (m.includes('reauthentication')) return 'Por seguridad, vuelve a entrar con Google y prueba otra vez.';
+    if (m.includes('invalid login')) return 'Correo o contraseña incorrectos. Si creaste la cuenta con Google, entra con el botón de Google.';
     if (m.includes('email not confirmed')) return 'Todavía no confirmaste tu correo: abre el enlace que te enviamos.';
     if (m.includes('already registered') || m.includes('already been registered')) return 'Ya existe una cuenta con ese correo.';
     if (m.includes('password should be') || m.includes('weak')) return 'La contraseña es demasiado débil (mínimo 8 caracteres).';
@@ -61,12 +64,14 @@
 
   // ------------------------------------------------------------------ vistas
   const views = $$('[data-view]');
+  let googleOn = false;
   function show(name, focus = true) {
     views.forEach((v) => { v.hidden = v.dataset.view !== name; });
     const tabbed = name === 'login' || name === 'register';
     $('[data-tabs]').hidden = !tabbed;
+    $('[data-google]').hidden = !(tabbed && googleOn);
     $$('[data-tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
-    $('[data-title]').textContent = { login: 'Entrar', register: 'Crear cuenta', forgot: 'Recuperar acceso', reset: 'Contraseña nueva', notice: 'ERYNDOR', authorized: '¡Cuenta autorizada!', profile: 'Tu cuenta' }[name] || 'Tu cuenta';
+    $('[data-title]').textContent = { login: 'Entrar', register: 'Crear cuenta', forgot: 'Recuperar acceso', reset: 'Contraseña nueva', welcome: 'Te damos la bienvenida', notice: 'ERYNDOR', authorized: '¡Cuenta autorizada!', profile: 'Tu cuenta' }[name] || 'Tu cuenta';
     $('[data-lead]').hidden = !tabbed;
     $$('[data-msg]').forEach((m) => { m.textContent = ''; m.className = 'account__msg'; });
     sprite(name === 'register' ? 'mage' : name === 'profile' || name === 'authorized' ? 'samurai' : 'knight');
@@ -118,7 +123,7 @@
   function bad(f, name, text) { f[name].classList.add('is-bad'); f[name].focus(); return msg(f, text); }
 
   // ------------------------------------------------------------------ crear cuenta
-  const NAME_OK = /^[A-Za-z0-9_ÁÉÍÓÚáéíóúÑñ]{3,16}$/;
+  const NAME_OK = /^[A-Za-z0-9_]{3,16}$/;
   let nameTimer = 0;
   const regForm = $('[data-view="register"]');
   regForm.username.addEventListener('input', () => {
@@ -129,7 +134,7 @@
     if (!NAME_OK.test(v)) { hint.textContent = v.length < 3 ? '' : 'Solo letras, números o _ (de 3 a 16).'; if (hint.textContent) hint.classList.add('is-bad'); return; }
     nameTimer = setTimeout(async () => {
       try {
-        const free = await call('/rest/v1/rpc/username_available', { method: 'POST', body: { p_name: v } });
+        const free = await call('/rest/v1/rpc/username_available', { method: 'POST', body: { p_username: v } });
         if (regForm.username.value.trim() !== v) return;
         hint.textContent = free ? `«${v}» está libre.` : `«${v}» ya tiene dueño. Prueba otro.`;
         hint.classList.add(free ? 'is-ok' : 'is-bad');
@@ -148,7 +153,7 @@
     busy(f, true);
     try {
       try {
-        const free = await call('/rest/v1/rpc/username_available', { method: 'POST', body: { p_name: username } });
+        const free = await call('/rest/v1/rpc/username_available', { method: 'POST', body: { p_username: username } });
         if (free === false) { msg(f, `«${username}» ya tiene dueño. Elige otro nombre.`); return; }
       } catch { /* si la comprobación falla, el servidor pondrá un nombre libre parecido */ }
       const d = await call(`/auth/v1/signup?redirect_to=${encodeURIComponent(HERE + '#confirmada')}`, {
@@ -157,6 +162,45 @@
       f.reset();
       if (d && d.access_token) { save(fromAuth(d)); await profile(); return; }   // sin confirmación por correo
       notice(`¡Cuenta forjada, ${username}! Te enviamos un correo a ${email}: abre el enlace para confirmarla y luego entra aquí o en el juego.`);
+    } catch (err) { msg(f, err.message); } finally { busy(f, false); }
+  });
+
+  // ------------------------------------------------------------------ con Google (OAuth de Supabase)
+  // el botón sale solo cuando el servidor tiene Google activado: así nunca lleva a una página de error
+  call('/auth/v1/settings').then((s) => {
+    googleOn = Boolean(s && s.external && s.external.google);
+    const v = views.find((x) => !x.hidden);
+    $('[data-google]').hidden = !(googleOn && v && (v.dataset.view === 'login' || v.dataset.view === 'register'));
+  }).catch(() => { /* sin conexión: queda el correo */ });
+  $('[data-google-go]').addEventListener('click', () => {
+    location.assign(`${API}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(HERE)}`);
+  });
+
+  /** Primera vuelta desde Google: el juego entra con correo y contraseña, así que se elige aquí. */
+  async function welcome(s) {
+    const f = $('[data-view="welcome"]'), meta = s.user.user_metadata || {};
+    let name = '';
+    try { const p = await call(`/rest/v1/profiles?select=username&id=eq.${encodeURIComponent(s.user.id)}`, { token: s.access }); name = (p && p[0] && p[0].username) || ''; } catch { /* se queda sin nombre a la vista */ }
+    const temporary = /^heroe_[0-9a-f]/.test(name);
+    $('[data-welcome-name]').hidden = !temporary;
+    f.username.value = temporary ? String(meta.given_name || meta.full_name || meta.name || '').normalize('NFD').replace(/[^A-Za-z0-9_]/g, '').slice(0, 16) : '';
+    f.email.value = s.user.email || '';
+    show('welcome');
+  }
+  $('[data-later]').addEventListener('click', () => profile());
+  $('[data-view="welcome"]').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, rename = !$('[data-welcome-name]').hidden, username = f.username.value.trim(), password = f.password.value;
+    if (rename && !NAME_OK.test(username)) return bad(f, 'username', 'El nombre debe tener de 3 a 16 letras, números o _.');
+    if (password.length < 8) return bad(f, 'password', 'La contraseña necesita al menos 8 caracteres.');
+    busy(f, true);
+    try {
+      const s = await session();
+      if (!s) throw new Error('La sesión caducó. Vuelve a entrar con Google.');
+      if (rename) await call('/rest/v1/rpc/choose_username', { method: 'POST', token: s.access, body: { p_username: username } });
+      const u = await call('/auth/v1/user', { method: 'PUT', token: s.access, body: { password, data: { game_password: true, ...(rename ? { username } : {}) } } });
+      s.user = u; save(s); f.reset();
+      await profile();
     } catch (err) { msg(f, err.message); } finally { busy(f, false); }
   });
 
@@ -253,10 +297,12 @@
         show('authorized');
         return;
       }
+      const s = load(), app = (s.user && s.user.app_metadata) || {};
+      if (s.user && (app.providers || [app.provider]).includes('google') && !(app.providers || []).includes('email') && !(s.user.user_metadata || {}).game_password) { await welcome(s); return; }
       await profile();
       return;
     }
-    if (h.get('error_description')) { history.replaceState(null, '', location.pathname); notice(`El enlace no funcionó: ${h.get('error_description')}. Pide uno nuevo.`); return; }
+    if (h.get('error_description')) { history.replaceState(null, '', location.pathname); notice(`No se pudo entrar: ${h.get('error_description')}. Prueba de nuevo.`); return; }
     if (await session()) { await profile(); return; }
     show(location.hash === '#registro' ? 'register' : 'login', false);
   })();

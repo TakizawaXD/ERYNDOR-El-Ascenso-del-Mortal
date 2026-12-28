@@ -1,0 +1,47 @@
+/* ERYNDOR · teléfonos y tabletas: se carga la última y solo ajusta lo que cambia en pantallas pequeñas */
+.sound { right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)) !important; }
+.bar { padding-left: max(1.25rem, env(safe-area-inset-left), (100vw - 1240px) / 2); padding-right: max(1.25rem, env(safe-area-inset-right), (100vw - 1240px) / 2); }
+.wrap { width: min(100% - max(2.5rem, env(safe-area-inset-left) + env(safe-area-inset-right) + 1rem), 1240px); }
+.bar__brand { min-height: 44px; } a, button { -webkit-tap-highlight-color: #ffc97833; }
+
+/* las escenas que giran al bajar, más cortas: menos dedo para llegar a lo siguiente */
+@media (max-width: 860px), (max-height: 500px) { .voyage:not(.is-flat) { height: 420vh; } .seasons { height: 270vh; } .ring { height: 300vh; } }
+
+@media (max-width: 620px) {
+  .wrap { width: calc(100% - 2rem); }
+  .head { margin-bottom: 1.6rem; } .head p, .opening p, .void__head p { font-size: 1.12rem; }
+  .ledger li { grid-template-columns: 3.4rem 1fr; } .ledger b { font-size: 2.1rem; }
+  blockquote { font-size: 1.18rem; }
+
+  /* héroes: una fila que se desliza, con los nombres a un tamaño que se lee */
+  .roster { display: flex; overflow-x: auto; scroll-snap-type: x proximity; margin-inline: -1rem; padding: 0 1rem .5rem; scrollbar-width: thin; scrollbar-color: var(--gold-dk) transparent; }
+  .roster button { flex: 0 0 98px; scroll-snap-align: center; font-size: .95rem; } .roster button i { width: 78px; } .roster button u { margin-left: 0; }
+  .hero-sheet { gap: 1.2rem; }
+
+  /* botones a todo lo ancho, fáciles de acertar */
+  .hero-sheet .btn, .support .btn { width: 100%; } .support .btn + .btn { margin-top: .6rem; }
+  .fold summary { padding: 1.05rem 0; } .foot a { display: inline-block; padding: .55rem 0; }
+  .filters { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: 0 1rem .5rem; scrollbar-width: none; } .filters button { flex: none; }
+  .get .btn--xl, .guild .btn--xl { font-size: 1.25rem; padding-inline: .8rem; }
+  table { min-width: 0; font-size: 1rem; } th, td { padding-right: .5rem; }
+  .keys { columns: 1; }
+  .ring__in { top: -7vh; }
+}
+@media (max-width: 380px) { .menu a { font-size: 1.22rem; } .bar__brand { font-size: 1.05rem; } .lords { gap: 1.6rem .7rem; } .lords h3 { font-size: 1.08rem; } }
+
+/* tabletas en vertical: el menú, un poco más grande */
+@media (min-width: 621px) and (max-aspect-ratio: 1/1) { .menu { width: 360px; } .menu a { min-height: 48px; font-size: 1.5rem; } .roster { grid-template-columns: repeat(5, 1fr); } }
+
+/* teléfono tumbado: poca altura */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .cover { min-height: 340px; }
+  .menu { grid-template-columns: 1fr 1fr; width: min(500px, 66vw); left: max(1.2rem, env(safe-area-inset-left)); top: auto; bottom: .6rem; }
+  .menu a, .menu a.is-on { min-height: 42px; padding-left: 38px; font-size: 1.15rem; } .menu a::before { left: 14px; } .menu a.is-on::before { left: 8px; } .menu a.is-on::after { inset: 3px 0 3px 12px; }
+  .cover::after { height: 60%; background: linear-gradient(transparent, #0d0710cc 70%, var(--night)); }
+  .cover__foot { bottom: 1.8rem; right: 5.2rem; }
+  .stop { bottom: 1.4rem; width: min(400px, 52vw); } .stop h3 { font-size: 2.2rem !important; margin-bottom: .5rem; } .stop p { font-size: 1.05rem; margin-bottom: .7rem; }
+  .rail { top: 56%; } .rail button { min-height: 36px; } .rail button span { display: none; }
+  .seasons__pin { padding-top: 56px; } .seasons__grid { grid-template-columns: minmax(220px, .8fr) 1.2fr; gap: 1.4rem; } .seasons__text { order: 0; min-height: 230px; } .seasons h2 { font-size: 1.6rem; margin-bottom: .8rem; } [data-estacion] h3 { font-size: 1.8rem !important; } [data-estacion] p { font-size: 1.05rem; } .cube__in { width: min(94%, 62svh * 1.7778); }
+  .ring header { padding-top: 66px; } .ring header p { display: none; } .ring__in { width: 78svh; top: -2vh; }
+  .pit__stage { height: 340px; } .lightbox { width: min(96vw, 130svh); } .lightbox img { max-height: 74svh; }
+}

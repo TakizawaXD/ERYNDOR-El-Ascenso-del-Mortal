@@ -12,7 +12,6 @@
     knight: 'Caballero', royal: 'Caballero Real', crusader: 'Cruzado', dark: 'Guerrero del Hacha', merc: 'Mercenario',
     mage: 'Mago', blade: 'Espadachina', paladin: 'Sacerdotisa', ranger: 'Arquera', samurai: 'Samurái',
   };
-  const BOSSES = ['boss_I', 'boss_K', 'boss_Q', 'boss_F', 'boss_D'];
   const KINDS = { main: 'Historia', side: 'Secundarias', contract: 'Encargos de los aldeanos' };
 
   // ------------------------------------------------------------------ API y sesión (la misma que la página de cuenta)
@@ -46,15 +45,25 @@
   const toLogin = () => location.replace('cuenta.html#entrar');
 
   // ------------------------------------------------------------------ dibujo
-  function sprite(id) {
-    const node = $('[data-sprite]');
-    const url = `assets/img/classes/${CLASSES[id] ? id : 'knight'}.png`;
-    const img = new Image();
-    img.onload = () => {
-      node.style.setProperty('--frames', String(Math.max(1, Math.round(img.naturalWidth / img.naturalHeight))));
-      node.style.backgroundImage = `url("${url}")`;
-    };
-    img.src = url;
+  let bosses = null;
+  const roster = () => (bosses = bosses || fetch('assets/data/jefes.json?v=33').then((r) => r.json()));
+  /** Todos los jefes del juego, por lugares: a color los que han caído, en silueta los que siguen en pie. */
+  async function trophies(g) {
+    const flags = g.flags || [], hunt = g.huntKills || [], root = $('[data-trophies]'), d = await roster();
+    const won = (f) => (f.startsWith('caza:') ? hunt.some((h) => h.id === f.slice(5) && h.n > 0) : flags.includes(f));
+    const all = d.groups.flatMap((x) => x[1]), down = all.filter((x) => won(x[0])).length;
+    $('[data-boss-total]').textContent = `${down} de ${all.length} vencidos`;
+    document.querySelectorAll('[data-boss-count]').forEach((e) => { e.textContent = `${down}/${all.length}`; });
+    root.replaceChildren(...d.groups.map(([title, list]) => {
+      const part = el('div', 'realm'), head = el('h3', null, title), ul = el('ul');
+      head.append(el('span', null, `${list.filter((x) => won(x[0])).length}/${list.length}`));
+      ul.append(...list.map(([flag, name, place, i]) => {
+        const [x, y, w, h] = d.pics[i], k = h > 90 ? 1 : Math.min(112 / h, 140 / w, 4.6), li = el('li', won(flag) ? 'is-won' : ''), box = el('div', 'trophy'), pic = el('i');
+        Object.assign(pic.style, { width: `${w * k}px`, height: `${h * k}px`, left: `calc(50% - ${Math.round(w * k / 2)}px)`, backgroundImage: 'url("assets/img/jefes.webp?v=33")', backgroundSize: `${d.size[0] * k}px ${d.size[1] * k}px`, backgroundPosition: `${-x * k}px ${-y * k}px` });
+        box.append(pic); li.append(box, el('b', null, name), el('small', null, place), el('em', null, won(flag) ? 'Vencido' : 'En pie')); return li;
+      }));
+      part.append(head, ul); return part;
+    }));
   }
 
   function bar(n, goal) {
@@ -72,42 +81,38 @@
     const nav = $('[data-slots]');
     nav.replaceChildren();
     for (let i = 0; i < 3; i++) {
-      const r = saves.find((x) => x.slot === i);
-      const b = el('button', 'slot');
+      const r = saves.find((x) => x.slot === i), on = Boolean(r) && i === current, b = el('button', 'slot');
       b.type = 'button';
       b.disabled = !r;
-      b.setAttribute('aria-pressed', String(i === current));
+      b.setAttribute('aria-pressed', String(on));
       const face = el('span', 'slot__face');
-      if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png")`;
+      if (r && CLASSES[r.class_id]) face.style.backgroundImage = `url("assets/img/classes/${r.class_id}-idle.png?v=33")`;
       const txt = el('span', 'slot__txt');
-      txt.append(el('b', null, r ? (r.hero || CLASSES[r.class_id] || 'Héroe') : 'Ranura vacía'),
-        el('small', null, r ? `${CLASSES[r.class_id] || 'Héroe'} · Nv ${r.level}` : `Ranura ${i + 1}`));
+      txt.append(el('b', null, r ? (r.hero || CLASSES[r.class_id] || 'Héroe') : 'Pedestal libre'), el('small', null, r ? `${CLASSES[r.class_id] || 'Héroe'}, nivel ${r.level}` : `Ranura ${i + 1}`));
       b.append(face, txt);
-      if (r) b.addEventListener('click', () => { current = i; slots(); detail(); });
+      if (r) b.addEventListener('click', () => { if (i === current) { window.Sala.hit(); return; } current = i; slots(); detail(); });
       nav.append(b);
     }
+    window.Sala.set([0, 1, 2].map((i) => { const r = saves.find((x) => x.slot === i); return r ? (CLASSES[r.class_id] ? r.class_id : 'knight') : null; }), current);
   }
 
   function detail() {
     const r = saves.find((x) => x.slot === current);
-    $('[data-detail]').hidden = !r;
+    document.querySelectorAll('[data-detail]').forEach((e) => { e.hidden = !r; });
     if (!r) return;
     const g = r.game || {};
-    sprite(r.class_id);
 
     // resumen
     const flags = g.flags || [];
     const regions = flags.filter((f) => f.startsWith('region_')).length;
-    const bosses = BOSSES.filter((b) => flags.includes(b)).length;
     const ach = g.achView || [];
-    const when = new Date(r.updated_at).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
-    const stats = [
-      ['Clase', CLASSES[r.class_id] || '—'], ['Nivel', r.level], ['Día', r.day], ['Monedas', g.coins ?? '—'],
-      ['Enemigos', g.kills ?? '—'], ['Jefes', `${bosses}/${BOSSES.length}`], ['Cofres', g.chestsOpened ?? '—'],
-      ['Regiones', `${regions}/10`], ['Logros', ach.length ? `${ach.filter((a) => a.got).length}/${ach.length}` : '—'], ['Guardada', when],
-    ];
-    const ul = $('[data-stats]');
-    ul.replaceChildren(...stats.map(([k, v]) => { const li = el('li', 'stat'); li.append(el('span', 'stat__k', k), el('b', 'stat__v', String(v))); return li; }));
+    const when = new Date(r.updated_at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' });
+    $('[data-hero-name]').textContent = r.hero || CLASSES[r.class_id] || 'Héroe';
+    $('[data-hero-line]').textContent = `${CLASSES[r.class_id] || 'Héroe'} de nivel ${r.level}. Guardada el ${when}.`;
+    const stats = [['Días vividos', r.day], ['Enemigos', g.kills], ['Monedas', g.coins], ['Cofres abiertos', g.chestsOpened], ['Regiones', `${Math.min(10, regions)}/10`]];
+    $('[data-stats]').replaceChildren(...stats.map(([k, v]) => { const li = el('li'); li.append(el('b', null, typeof v === 'number' ? v.toLocaleString('es') : String(v ?? '—')), el('span', null, k)); return li; }));
+    const li = el('li'), link = el('a'); link.href = '#jefes'; link.append(el('b'), el('span', null, 'Jefes vencidos')); link.firstChild.dataset.bossCount = ''; li.append(link); $('[data-stats]').append(li);
+    trophies(g).catch(() => {});
 
     // misiones
     const box = $('[data-quests]');
@@ -160,6 +165,20 @@
 
   function empty(text) { const p = $('[data-empty]'); p.textContent = text; p.hidden = false; }
 
+  /** Quien entró con Google y saltó ese paso aún no tiene contraseña con la que entrar en el juego. */
+  function gamePass(user, s) {
+    const app = user.app_metadata || {}, from = app.providers || [app.provider], f = $('[data-gamepass]'), msg = $('[data-gamepass-msg]');
+    if (!from.includes('google') || from.includes('email') || (user.user_metadata || {}).game_password) return;
+    f.hidden = false;
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault(); const password = f.password.value, b = $('button', f); if (password.length < 8) { msg.textContent = 'Usa al menos 8 caracteres.'; return; }
+      b.disabled = true; msg.textContent = 'Guardando…';
+      try { const u = await call('/auth/v1/user', { method: 'PUT', token: s.access, body: { password, data: { game_password: true } } }); s.user = u; save(s); f.reset(); $('.gamepass__row', f).hidden = true; msg.textContent = 'Listo. Ya puedes entrar en el juego con tu correo y esa contraseña.'; } catch { msg.textContent = 'No se pudo guardar. Prueba con otra contraseña, más larga y con números.'; }
+      b.disabled = false;
+    });
+  }
+  $('[data-copy]').addEventListener('click', async () => { const l = $('[data-copy-label]'); try { await navigator.clipboard.writeText($('[data-friend]').textContent); l.textContent = 'Copiado'; } catch { l.textContent = 'Cópialo a mano'; } setTimeout(() => { l.textContent = 'Copiar'; }, 1800); });
+
   // ------------------------------------------------------------------ al abrir
   $('[data-logout]').addEventListener('click', async () => {
     const s = load();
@@ -174,7 +193,8 @@
     if (!s) { toLogin(); return; }
     let user = s.user || {};
     try { user = await call('/auth/v1/user', { token: s.access }); s.user = user; save(s); } catch (e) { if (e.status === 401) { forget(); toLogin(); return; } }
-    $('[data-email]').textContent = user.email || '—';
+    document.querySelectorAll('[data-email]').forEach((e) => { e.textContent = user.email || '—'; });
+    gamePass(user, s);
     $('[data-since]').textContent = user.created_at ? new Date(user.created_at).toLocaleDateString('es', { dateStyle: 'long' }) : '—';
     let name = (user.user_metadata && user.user_metadata.username) || 'Aventurero';
     try {
@@ -184,7 +204,7 @@
     $('[data-username]').textContent = name;
     try {
       const code = await call('/rest/v1/rpc/my_friend_code', { method: 'POST', body: {}, token: s.access });
-      if (code) $('[data-friend]').textContent = code;
+      if (code) { $('[data-friend]').textContent = code; $('[data-copy]').disabled = false; }
     } catch { /* aún sin códigos de amigo en el servidor */ }
     document.title = `${name} · ERYNDOR`;
 
@@ -197,8 +217,9 @@
       const newest = [...saves].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))[0];
       current = newest.slot;
     } else {
-      sprite('knight');
-      if ($('[data-empty]').hidden) empty('Aún no tienes partidas en la nube. Inicia sesión en el juego (Opciones → Cuenta) con este correo y guarda: tu héroe, sus misiones y sus logros aparecerán aquí.');
+current = 1;
+      $('[data-begin]').hidden = !$('[data-empty]').hidden;
+      trophies({}).catch(() => {});
     }
     slots();
     detail();

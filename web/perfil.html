@@ -5,82 +5,78 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mi perfil · ERYNDOR: El Ascenso del Mortal</title>
   <meta name="description" content="Tu cuenta de ERYNDOR: tus héroes, misiones pendientes y logros.">
-  <meta name="theme-color" content="#0b0820">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://upanuojuzcwpgtrnawrf.supabase.co; base-uri 'self'; form-action 'none'">
+  <meta name="theme-color" content="#0d0710">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://iftkeqcejulgmbdyiyli.supabase.co; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="robots" content="noindex">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
   <link rel="preload" href="assets/fonts/eryndor-pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/css/main.css?v=13">
-  <link rel="stylesheet" href="assets/css/cuenta.css?v=4">
-  <link rel="stylesheet" href="assets/css/perfil.css?v=2">
-  <script src="assets/js/config.js?v=1" defer></script>
-  <script src="assets/js/perfil.js?v=2" defer></script>
+  <link rel="stylesheet" href="assets/css/main.css?v=34">
+  <link rel="stylesheet" href="assets/css/cuenta.css?v=34">
+  <link rel="stylesheet" href="assets/css/perfil.css?v=34">
+  <script src="assets/js/config.js?v=34" defer></script>
+  <script src="assets/js/vox.js?v=34" defer></script>
+  <script src="assets/js/sala.js?v=34" defer></script>
+  <script src="assets/js/perfil.js?v=34" defer></script>
 </head>
-<body class="account-page">
-  <div class="account-bg" aria-hidden="true"></div>
-
+<body class="account-page profile-page">
   <header class="account-top">
-    <a class="nav__brand" href="./" aria-label="Volver a la portada de ERYNDOR">
-      <img src="icon-32.png" width="32" height="32" alt="">
-      <span>ERYNDOR</span>
-    </a>
-    <a class="account-top__back" href="./">← Volver a la web</a>
+    <a class="nav__brand" href="./" aria-label="Volver a la portada de ERYNDOR"><img src="icon-32.png" width="32" height="32" alt=""><span>ERYNDOR</span></a>
+    <nav class="account-top__nav" aria-label="Tu cuenta"><a class="account-top__back" href="./">Volver a la web</a><button class="account-top__back" type="button" data-logout>Cerrar sesión</button></nav>
   </header>
 
-  <main class="profile" id="contenido" aria-busy="true">
-    <!-- la cuenta -->
-    <section class="profile__card profile__head panel" aria-labelledby="profile-name">
-      <div class="profile__avatar" aria-hidden="true"><span class="profile__sprite" data-sprite></span></div>
-      <div class="profile__who">
-        <p class="profile__kicker">Aventurero</p>
-        <h1 id="profile-name" class="profile__name" data-username>…</h1>
-        <dl class="profile__facts">
-          <div><dt>Correo</dt><dd data-email>—</dd></div>
-          <div><dt>Miembro desde</dt><dd data-since>—</dd></div>
-          <div><dt>Partidas en la nube</dt><dd data-count>—</dd></div>
-          <div><dt>Código de amigo</dt><dd class="profile__code" data-friend>—</dd></div>
-        </dl>
-      </div>
-      <div class="profile__actions">
-        <a class="btn btn--gold" href="./#descargar">Descargar el juego</a>
-        <button class="btn btn--ghost" type="button" data-logout>Cerrar sesión</button>
-      </div>
+  <main id="contenido" aria-busy="true">
+    <!-- la sala: tres pedestales, uno por ranura -->
+    <section class="hall" data-sala aria-labelledby="profile-name">
+      <canvas aria-hidden="true"></canvas>
+      <div class="hall__who"><p>La sala de</p><h1 id="profile-name" data-username>…</h1></div>
+      <nav class="hall__slots" aria-label="Tus partidas en la nube" data-slots></nav>
     </section>
 
-    <!-- héroes (las 3 ranuras) -->
-    <nav class="profile__slots" aria-label="Tus héroes" data-slots></nav>
+    <!-- la cuenta, en una tira -->
+    <section class="ident" aria-label="Datos de la cuenta">
+      <div class="ident__code"><span>Código de amigo</span><button type="button" data-copy disabled><b data-friend>—</b><small data-copy-label>Copiar</small></button></div>
+      <dl><div><dt>Correo</dt><dd data-email>—</dd></div><div><dt>Miembro desde</dt><dd data-since>—</dd></div><div><dt>Partidas en la nube</dt><dd data-count>—</dd></div></dl>
+      <a class="btn btn--gold" href="./#descargar">Descargar el juego</a>
+    </section>
 
-    <p class="profile__empty panel" data-empty hidden></p>
+    <!-- cuentas de Google que aún no tienen contraseña para el juego -->
+    <form class="gamepass" data-gamepass hidden novalidate>
+      <div><h2>Te falta la contraseña del juego</h2><p>Entraste con Google, pero en PC y en el teléfono el juego pide correo y contraseña. Elige una aquí.</p></div>
+      <div class="gamepass__row"><label for="gp">Contraseña nueva</label><input id="gp" name="password" type="password" autocomplete="new-password" minlength="8" required><button class="btn btn--gold" type="submit">Guardar</button></div>
+      <p class="gamepass__msg" data-gamepass-msg role="status"></p>
+    </form>
 
-    <div class="profile__grid" data-detail hidden>
-      <!-- resumen del héroe -->
-      <section class="profile__card panel" aria-labelledby="stats-title">
-        <h2 id="stats-title" class="profile__title">Tu héroe</h2>
-        <ul class="stats" data-stats></ul>
-      </section>
+    <p class="notice" data-empty hidden></p>
 
-      <!-- misiones pendientes -->
-      <section class="profile__card panel" aria-labelledby="quests-title">
-        <h2 id="quests-title" class="profile__title">Misiones pendientes</h2>
-        <div data-quests></div>
-      </section>
+    <!-- todavía sin partidas -->
+    <section class="begin" data-begin hidden aria-labelledby="t-begin">
+      <h2 id="t-begin">Los tres pedestales te esperan</h2>
+      <ol>
+        <li><h3>Abre el juego</h3><p>En PC o en Android. Si aún no lo tienes, <a href="./#descargar">descárgalo gratis</a>.</p></li>
+        <li><h3>Inicia sesión</h3><p>Entra en Opciones y luego en Cuenta, con <b data-email>tu correo</b>.</p></li>
+        <li><h3>Guarda la partida</h3><p>Tu héroe subirá a su pedestal, con sus jefes, misiones y logros.</p></li>
+      </ol>
+    </section>
 
-      <!-- logros -->
-      <section class="profile__card profile__card--wide panel" aria-labelledby="ach-title">
-        <div class="profile__row">
-          <h2 id="ach-title" class="profile__title">Logros</h2>
-          <p class="ach-total" data-ach-total></p>
-        </div>
-        <div class="ach-bar" aria-hidden="true"><span data-ach-bar></span></div>
-        <div data-achievements></div>
-      </section>
+    <div class="tale" data-detail hidden>
+      <header class="tale__head"><h2 data-hero-name></h2><p data-hero-line></p></header>
+      <ul class="tale__stats" data-stats></ul>
+
+      <div class="tale__cols">
+        <section aria-labelledby="quests-title"><h2 id="quests-title">Misiones pendientes</h2><div data-quests></div></section>
+        <section aria-labelledby="ach-title"><div class="tale__row"><h2 id="ach-title">Logros</h2><p class="ach-total" data-ach-total></p></div><div class="ach-bar" aria-hidden="true"><span data-ach-bar></span></div><div data-achievements></div></section>
+      </div>
     </div>
+
+    <!-- todos los jefes del juego -->
+    <section class="trophies" id="jefes" aria-labelledby="t-tro">
+      <div class="tale__row"><h2 id="t-tro">Todos los jefes</h2><p class="ach-total" data-boss-total></p></div>
+      <div data-trophies></div>
+    </section>
   </main>
 
-  <footer class="account-foot">
-    <p>Tus misiones y logros se actualizan cada vez que guardas en el juego con la sesión iniciada · <a href="./">Volver a la web</a></p>
-  </footer>
+  <footer class="account-foot"><p>Todo esto se actualiza cada vez que guardas en el juego con la sesión iniciada.</p></footer>
 </body>
 </html>

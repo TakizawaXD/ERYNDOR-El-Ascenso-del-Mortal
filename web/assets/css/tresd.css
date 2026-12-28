@@ -1,0 +1,58 @@
+/* ERYNDOR · lo que tiene profundidad: el viaje, el cubo de las estaciones, el anillo de capturas y las arenas en 3D */
+main { overflow-x: clip; }
+
+/* ---- el viaje */
+.voyage canvas, [data-hero-3d], [data-pit-3d] { opacity: 0; transition: opacity .4s; } canvas.is-drawn { opacity: 1 !important; }
+.voyage { height: 620vh; background: var(--night); }
+.voyage__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.voyage canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.voyage__pin::before { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: min(62vw, 900px); background: linear-gradient(90deg, #0d0710d9, #0d071000); }
+.voyage__pin::after { content: ""; position: absolute; z-index: 1; inset: auto 0 0; height: 12%; background: linear-gradient(transparent, var(--night)); opacity: 0; } .voyage[data-en="0"] .voyage__pin::after, .voyage[data-en="4"] .voyage__pin::after { opacity: 1; }
+.stop { position: absolute; z-index: 2; left: max(1.25rem, (100vw - 1240px) / 2); bottom: clamp(5rem, 24vh, 15rem); width: min(440px, 84vw); transform-origin: 0 100%; will-change: transform, opacity; }
+.stop h3 { font-size: clamp(2.8rem, 6.4vw, 5.6rem) !important; line-height: .95; color: #fff; text-shadow: 0 4px 0 #0009; margin-bottom: 1rem; }
+.stop p { font-size: 1.3rem; line-height: 1.45; text-shadow: 0 2px 0 #000a; margin-bottom: 1.4rem; }
+.rail { position: absolute; z-index: 3; right: 1.4rem; top: 50%; translate: 0 -50%; display: grid; gap: .2rem; justify-items: end; }
+.rail button { display: flex; align-items: center; gap: .8rem; min-height: 44px; padding: 0 .4rem; border: 0; background: none; color: #fff; font: 400 1.05rem/1 var(--pixel); text-shadow: 0 2px 0 #000a; }
+.rail button::after { content: ""; width: 11px; height: 11px; rotate: 45deg; background: #0008; box-shadow: 0 0 0 2px #fff; } .rail button span { opacity: 0; transition: opacity .2s; }
+.rail button:hover span, .rail button:focus-visible span, .rail [aria-current="true"] span { opacity: 1; } .rail [aria-current="true"]::after { background: var(--gold); box-shadow: 0 0 0 2px #1a0e1c, 0 0 0 4px var(--gold); }
+@media (max-aspect-ratio: 1/1) { .voyage__pin::before { inset: auto 0 0; width: auto; height: 62%; background: linear-gradient(0deg, #0d0710f0 30%, #0d071000); } .stop { left: 1.25rem; bottom: 5.6rem; width: calc(100vw - 5.6rem); } .stop p { font-size: 1.12rem; margin-bottom: 1rem; } .rail { right: .5rem; } .rail button span { display: none; } }
+/* sin WebGL2: las mismas paradas, con capturas */
+.voyage.is-flat { height: auto; } .is-flat .voyage__pin { position: static; height: auto; } .is-flat canvas, .is-flat .rail, .is-flat .voyage__pin::before { display: none; }
+.is-flat .stop { position: relative; left: 0; bottom: 0; width: 100%; padding: 9rem max(1.25rem, (100vw - 1240px) / 2) 2.4rem; opacity: 1 !important; visibility: visible !important; transform: none !important; background: linear-gradient(90deg, #0d0710e6, #0d071033), var(--p) center / cover; } .is-flat .stop p { max-width: 440px; }
+.stop--valle { --p: url("../img/capturas/aldea.webp"); } .stop--reinos { --p: url("../img/capturas/valtherion-castillo.webp"); } .stop--mar { --p: url("../img/capturas/barco.webp"); } .stop--infierno { --p: url("../img/capturas/infierno.webp"); } .stop--vacio { --p: url("../img/capturas/vacio.webp"); }
+
+/* ---- reinos: más capturas */
+.realm__pics { min-width: 0; display: grid; gap: 4px; align-content: start; } .realm__pics .realm__pic { aspect-ratio: 16 / 9; } .realm__more { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .realm__more .shot { aspect-ratio: 16 / 9; } .realm__more .shot__cap { font-size: .85rem; padding: .35rem .5rem; }
+
+/* ---- héroes y arena en 3D */
+.hero-sheet__stage canvas, .pit__foe canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.hero-sheet__stage { min-height: 420px; touch-action: pan-y; user-select: none; } .hero-sheet__stage small { z-index: 2; padding: 0 .6rem; line-height: 1.2; color: #fff; text-shadow: 0 2px 0 #000; } .pit__foe { touch-action: pan-y; user-select: none; }
+.hero-sprite { translate: none; } .hero-sheet { grid-template-columns: 340px minmax(230px, 1fr) minmax(270px, 1.25fr); } .hero-sheet .btn { margin: .3rem 0 .4rem; }
+.roster button i { position: relative; width: 78px; background: none; overflow: hidden; } .roster button u { image-rendering: pixelated; pointer-events: none; }
+.combo { position: absolute; z-index: 2; right: 7%; top: 9%; font: 400 2.6rem/1 var(--pixel); color: var(--gold); text-shadow: 0 3px 0 #3b1408, 0 0 14px #ff5b34; opacity: 0; } .combo.is-on { opacity: 1; animation: combo .22s steps(4); } @keyframes combo { from { scale: 1.9; } } .pit .combo { top: 24%; }
+.num { position: absolute; z-index: 2; font: 400 2rem/1 var(--pixel); color: #fff; text-shadow: 0 3px 0 #000; animation: num .9s forwards; pointer-events: none; } .num--bad { color: var(--red); } @keyframes num { to { translate: 0 -70px; opacity: 0; } }
+.pit__bar, .pit__phase { z-index: 3; pointer-events: none; } .pit__phase { text-shadow: 0 2px 0 #000; color: var(--cream); padding: 0 1rem; }
+.walker { width: 120px; bottom: -8px; } .walker i { image-rendering: pixelated; pointer-events: none; } .walker span { top: 34px; }
+.maker__face i { translate: none; }
+@media (max-width: 1040px) { .hero-sheet { grid-template-columns: 300px 1fr; } } @media (max-width: 620px) { .hero-sheet { grid-template-columns: 1fr; } .hero-sheet__stage { min-height: 360px; } .roster button i { width: 62px; height: 72px; background-position: 0 0; } .roster button u { margin-left: -8px; } }
+
+/* ---- las estaciones */
+.seasons { height: 420vh; background: linear-gradient(var(--night), #11200f); } .seasons__pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; display: grid; align-items: center; transition: background .5s; }
+[data-en="0"] .seasons__pin { background: #1c3318; } [data-en="1"] .seasons__pin { background: #3a3512; } [data-en="2"] .seasons__pin { background: #43230d; } [data-en="3"] .seasons__pin { background: #1f3040; }
+.seasons__grid { display: grid; grid-template-columns: minmax(260px, .7fr) minmax(0, 1.6fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: center; } .seasons__text { position: relative; min-height: 330px; } .seasons h2 { font-size: clamp(2rem, 3.4vw, 3rem); margin-bottom: 2rem; }
+[data-estacion] { position: absolute; opacity: 0; transition: opacity .12s; } [data-estacion].is-on { opacity: 1; } [data-estacion] h3 { font-size: clamp(2.2rem, 4vw, 3.4rem) !important; color: var(--gold); margin-bottom: .5rem; } [data-estacion] p { font-size: 1.25rem; }
+.cube { perspective: 1700px; } .cube__in { position: relative; width: 88%; margin: 0 auto; aspect-ratio: 16 / 9; transform-style: preserve-3d; } .face { position: absolute; inset: 0; margin: 0; backface-visibility: hidden; box-shadow: inset 0 0 0 4px #0b0610; } .face img { width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 860px) { .seasons__grid { grid-template-columns: 1fr; gap: 1.6rem; } .seasons__text { order: 2; min-height: 270px; } .cube__in { width: 94%; } }
+
+/* ---- el anillo de capturas */
+.gallery { padding-top: 0; } .ring { height: 460vh; } .ring__pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; overflow: hidden; background: radial-gradient(ellipse 70% 40% at 50% 88%, #4b1f3a, transparent), var(--night); } .ring header { padding-top: clamp(4.6rem, 11vh, 7rem); text-align: center; } .ring header p { margin: .7rem 0 0; color: var(--soft); }
+.ring__view { flex: 1; display: grid; place-items: center; perspective: 1500px; } .ring__in { position: relative; width: min(700px, 74vw, 92vh); top: -12vh; aspect-ratio: 16 / 9; transform-style: preserve-3d; will-change: transform; } .ring__card { position: absolute; inset: 0; height: 100%; backface-visibility: hidden; box-shadow: 0 0 0 4px #0b0610, 0 0 0 7px var(--gold-dk); } .ring__card:hover { box-shadow: 0 0 0 4px #0b0610, 0 0 0 8px var(--gold); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 2.4rem 0 1rem; } .filters button { min-height: 44px; padding: .6rem 1.1rem; border: 0; background: #ffffff12; color: var(--cream); font: 400 1.05rem/1 var(--pixel); } .filters button:hover { background: #ffffff24; } .filters [aria-pressed="true"] { background: var(--gold); color: #26120a; }
+.shots { grid-auto-flow: dense; }
+
+/* ---- preguntas */
+.faq { padding: clamp(2.5rem, 6vw, 5rem) 0; } .faq__grid { display: grid; grid-template-columns: 1fr 2fr; gap: 1.5rem clamp(2rem, 5vw, 5rem); } .faq h2 { font-size: clamp(2rem, 3.6vw, 3rem); } @media (max-width: 860px) { .faq__grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .voyage, .ring, .seasons { height: 380vh; } }
+
+/* ---- teléfono */
+@media (max-width: 620px) { .ring__in { width: 86vw; } .realm__more .shot__cap { display: none; } .hero-sheet__stage small { font-size: .82rem; } }

@@ -2,590 +2,448 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ERYNDOR: El Ascenso del Mortal · Action-RPG en pixel art</title>
-  <meta name="description" content="Action-RPG de mundo abierto en pixel art. Elige uno de diez héroes, sube hasta el nivel 80 con su propio árbol de habilidades, recorre la Tierra y el Infierno, vence a los señores de las mazmorras y al Diablo. Gratis para Windows.">
-  <meta name="theme-color" content="#0b0820">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ERYNDOR: El Ascenso del Mortal · Action-RPG en pixel art para PC y Android</title>
+  <meta name="description" content="Action-RPG de mundo abierto en pixel art. Seis reinos con su corona, dos continentes, el Infierno y el Vacío. Juega solo o en línea con hasta 8 personas entre PC y Android. Gratis.">
+  <meta name="theme-color" content="#0d0710">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'self' https://api.github.com; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <link rel="canonical" href="https://eryndor-mu.vercel.app/">
-
+  <link rel="canonical" href="https://eryndorgame.netlify.app/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
   <meta property="og:site_name" content="ERYNDOR">
   <meta property="og:title" content="ERYNDOR: El Ascenso del Mortal">
-  <meta property="og:description" content="Action-RPG de mundo abierto en pixel art. Diez héroes con árbol de habilidades, la Tierra y el Infierno, jefes con su propio estilo de combate. Gratis para Windows.">
-  <meta property="og:url" content="https://eryndor-mu.vercel.app/">
-  <meta property="og:image" content="https://eryndor-mu.vercel.app/og.jpg">
+  <meta property="og:description" content="Seis reinos, el Infierno y el Vacío. Action-RPG en pixel art, solo o en línea entre PC y Android. Gratis.">
+  <meta property="og:url" content="https://eryndorgame.netlify.app/">
+  <meta property="og:image" content="https://eryndorgame.netlify.app/og.jpg?v=120">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="assets/fonts/eryndor-pixel.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/img/title.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="assets/css/main.css?v=13">
-  <link rel="stylesheet" href="assets/css/news.css?v=1">
-  <link rel="stylesheet" href="assets/css/comunidad.css?v=2">
-  <script src="assets/js/main.js?v=14" defer></script>
-
+  <link rel="preload" href="assets/img/portada/quieta.webp" as="image" media="not all and (max-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="preload" href="assets/img/portada/quieta-vertical.webp" as="image" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
+  <link rel="stylesheet" href="assets/css/main.css?v=34">
+  <link rel="stylesheet" href="assets/css/inicio.css?v=34">
+  <link rel="stylesheet" href="assets/css/tresd.css?v=34">
+  <link rel="stylesheet" href="assets/css/movil.css?v=34">
+  <script src="assets/js/portada.js?v=34" defer></script>
+  <script src="assets/js/vox.js?v=34" defer></script>
+  <script src="assets/js/viaje.js?v=34" defer></script>
+  <script src="assets/js/main.js?v=34" defer></script>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "VideoGame",
-    "name": "ERYNDOR: El Ascenso del Mortal",
-    "description": "Action-RPG de mundo abierto en pixel art con vista superior.",
-    "genre": ["Action RPG", "Mundo abierto"],
-    "gamePlatform": "Windows",
-    "operatingSystem": "Windows 10, Windows 11",
-    "applicationCategory": "Game",
-    "inLanguage": "es",
-    "author": [{ "@type": "Person", "name": "AndresTaki" }, { "@type": "Person", "name": "Etho" }],
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-    "image": "https://eryndor-mu.vercel.app/og.jpg"
-  }
+  {"@context":"https://schema.org","@type":"VideoGame","name":"ERYNDOR: El Ascenso del Mortal","description":"Action-RPG de mundo abierto en pixel art con vista superior, para uno o hasta ocho jugadores en línea.","genre":["Action RPG","Mundo abierto"],"gamePlatform":["Windows","Android"],"operatingSystem":"Windows 10, Windows 11, Android 8","applicationCategory":"Game","playMode":["SinglePlayer","CoOp"],"inLanguage":"es","author":[{"@type":"Person","name":"AndresTaki"},{"@type":"Person","name":"Etho"}],"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"image":"https://eryndorgame.netlify.app/og.jpg"}
   </script>
 </head>
-<body>
+<body class="home">
   <a class="skip" href="#contenido">Saltar al contenido</a>
-  <canvas class="fx" id="fx" aria-hidden="true"></canvas>
 
-  <!-- ============================================================ navegación -->
-  <header class="nav" id="nav">
-    <div class="nav__inner">
-      <a class="nav__brand" href="#inicio" aria-label="ERYNDOR, inicio">
-        <img src="icon-32.png" width="32" height="32" alt="">
-        <span>ERYNDOR</span>
-      </a>
-      <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Abrir menú">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="nav__links" id="nav-links" aria-label="Secciones">
-        <a href="#novedades">Novedades</a>
-        <a href="#habilidades">Habilidades</a>
-        <a href="#mundo">El mundo</a>
-        <a href="#heroes">Héroes</a>
-        <a href="#jefes">Jefes</a>
-        <a href="#galeria">Galería</a>
-        <a href="cuenta.html" class="nav__account" data-account-link>Iniciar sesión</a>
-        <a href="#apoyar" class="nav__support"><span aria-hidden="true">♥</span> Apoyar</a>
-        <a href="#descargar" class="nav__cta">Descargar</a>
-      </nav>
-    </div>
+  <header class="bar" data-bar>
+    <a class="bar__brand" href="#inicio" aria-label="ERYNDOR, volver a la portada"><img src="icon-32.png" width="28" height="28" alt=""><span>ERYNDOR</span></a>
+    <button type="button" class="bar__toggle" aria-expanded="false" aria-controls="bar-links"><span class="visually-hidden">Menú</span><i></i><i></i><i></i></button>
+    <nav class="bar__links" id="bar-links" aria-label="Secciones">
+      <a href="#viaje">El viaje</a><a href="#reinos">Reinos</a><a href="#mapa">Mapa</a><a href="#online">En línea</a><a href="#heroes">Héroes</a><a href="#jefes">Jefes</a><a href="#galeria">Galería</a><a href="https://discord.gg/ZSVQQ26pX9" target="_blank" rel="noopener noreferrer">Discord</a><a href="cuenta.html" data-account-link>Iniciar sesión</a><a class="bar__cta" href="#descargar">Descargar</a>
+    </nav>
   </header>
 
+  <!-- la portada del juego, con su menú -->
+  <section class="cover" id="inicio" data-music="heroica" aria-label="Portada">
+    <div class="cover__still" aria-hidden="true"></div>
+    <canvas class="cover__live" data-cover aria-hidden="true"></canvas>
+    <h1 class="visually-hidden">ERYNDOR: El Ascenso del Mortal</h1>
+    <nav class="menu" data-menu aria-label="Menú de la portada">
+      <a class="is-on" href="#descargar">Descargar</a>
+      <a href="#novedades">Novedades</a>
+      <a href="#reinos">Los reinos</a>
+      <a href="#online">Jugar en línea</a>
+      <a href="#heroes">Elegir héroe</a>
+      <a href="cuenta.html" data-account-link>Iniciar sesión</a>
+      <a href="https://discord.gg/ZSVQQ26pX9" target="_blank" rel="noopener noreferrer">Discord</a>
+    </nav>
+    <p class="cover__foot"><span data-release-version>Gratis</span> · PC y Android</p>
+  </section>
+
   <main id="contenido">
-    <!-- ============================================================ pantalla de título -->
-    <section class="title-screen" id="inicio" data-music="menu" aria-label="Portada">
-      <div class="title-screen__backdrop" aria-hidden="true"></div>
-      <div class="title-screen__stage">
-        <div class="title-screen__art" aria-hidden="true">
-          <img src="assets/img/title.webp" width="1672" height="941" alt="">
-          <svg class="runes" viewBox="0 0 200 200" aria-hidden="true">
-            <circle cx="100" cy="100" r="92" />
-            <circle cx="100" cy="100" r="78" class="runes__inner" />
-            <path class="runes__marks" d="M100 4v10M100 186v10M4 100h10M186 100h10M32 32l7 7M161 161l7 7M32 168l7-7M161 39l7-7"/>
-          </svg>
+    <!-- ===== el viaje en 3D: cambia de isla al bajar ===== -->
+    <section class="voyage" id="viaje" data-viaje data-music="heroica" aria-labelledby="t-via">
+      <div class="voyage__pin">
+        <canvas aria-hidden="true"></canvas>
+        <h2 class="visually-hidden" id="t-via">Un viaje por Eryndor</h2>
+        <article class="stop stop--valle" data-parada data-musica="heroica"><h3>El valle</h3><p>Aquí te despiertas. Una herrería, una posada, un molino y nadie que sepa tu nombre.</p><a class="btn btn--gold" href="#mapa">Ver el mapa</a></article>
+        <article class="stop stop--reinos" data-parada data-musica="heroica"><h3>Las seis capitales</h3><p>Murallas, mercado y un trono con alguien sentado encima. Se entra andando por la puerta.</p><a class="btn btn--gold" href="#reinos">Conocer los reinos</a></article>
+        <article class="stop stop--mar" data-parada data-musica="reinos"><h3>El mar</h3><p>Seis rutas que se navegan de verdad. Bajo el casco, algo hace la misma ruta que tú.</p><a class="btn btn--gold" href="#mapa">Ver las rutas</a></article>
+        <article class="stop stop--infierno" data-parada data-musica="infierno"><h3>El Infierno</h3><p>Cuatro almas abren la puerta. Al otro lado espera el Diablo.</p><a class="btn btn--gold" href="#infierno">Bajar al Infierno</a></article>
+        <article class="stop stop--vacio" data-parada data-musica="vacio"><h3>El Vacío</h3><p>Después del Infierno no hay nada. Y en esa nada vive Nadie.</p><a class="btn btn--gold" href="#vacio">Mirar dentro</a></article>
+        <nav class="rail" aria-label="Paradas del viaje"><button type="button" data-ir="0" aria-current="true"><span>El valle</span></button><button type="button" data-ir="1" aria-current="false"><span>Las seis capitales</span></button><button type="button" data-ir="2" aria-current="false"><span>El mar</span></button><button type="button" data-ir="3" aria-current="false"><span>El Infierno</span></button><button type="button" data-ir="4" aria-current="false"><span>El Vacío</span></button></nav>
+      </div>
+    </section>
+
+    <section class="opening" id="novedades" data-music="menu" aria-labelledby="t-nov">
+      <div class="wrap opening__grid">
+        <div class="opening__lead">
+          <p class="tag" data-next>Versión 1.2.0</p>
+          <h2 id="t-nov">Eres mortal. Por ahora.</h2>
+          <p>ERYNDOR es un action-RPG de mundo abierto en pixel art. Sales de una aldea con una espada y poco más, y el camino pasa por seis reinos, un mar, el Infierno y un lugar que no debería existir. La versión 1.2.0 es la mayor hasta hoy.</p>
         </div>
-        <h1 class="visually-hidden">ERYNDOR: El Ascenso del Mortal</h1>
-        <nav class="title-menu" aria-label="Menú principal">
-          <ul role="list">
-            <li><a href="#descargar" class="is-selected">Descargar</a></li>
-            <li><a href="#novedades">Novedades</a></li>
-            <li><a href="#heroes">Elegir héroe</a></li>
-            <li><a href="#jefes">Los jefes</a></li>
-            <li><a href="cuenta.html" data-account-link>Iniciar sesión</a></li>
+        <ul class="ledger">
+          <li><b>8</b><span>personas en el mismo mundo, mezclando PC y Android</span></li>
+          <li><b>6</b><span>capitales con su castillo, su corte y su música</span></li>
+          <li><b>3</b><span>mundos: la Tierra, el Infierno y el Vacío</span></li>
+          <li><b>10</b><span>fortalezas que se cruzan a pie, cada una con su reto</span></li>
+          <li><b>5</b><span>finales, y Partida nueva+ hasta +7</span></li>
+          <li><b>100</b><span>niveles, con diez clases y un árbol para cada una</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===== la Tierra ===== -->
+    <section class="realms" id="reinos" data-music="reinos" aria-labelledby="t-rei">
+      <div class="wrap">
+        <header class="head"><h2 id="t-rei">Seis coronas</h2><p>Son ciudades al aire libre: entras andando por la puerta. Dentro hay barrios, un castillo con salón del trono y alguien que manda, con sus manías.</p></header>
+        <div class="flags" role="tablist" aria-label="Reinos">
+          <button type="button" role="tab" class="flag flag--valtherion" id="flag-valtherion" aria-controls="reino-valtherion" aria-selected="true"><span>Valtherion</span></button>
+          <button type="button" role="tab" class="flag flag--aurelith" id="flag-aurelith" aria-controls="reino-aurelith" aria-selected="false"><span>Aurelith</span></button>
+          <button type="button" role="tab" class="flag flag--noxheim" id="flag-noxheim" aria-controls="reino-noxheim" aria-selected="false"><span>Noxheim</span></button>
+          <button type="button" role="tab" class="flag flag--valgrimm" id="flag-valgrimm" aria-controls="reino-valgrimm" aria-selected="false"><span>Valgrimm</span></button>
+          <button type="button" role="tab" class="flag flag--mirasol" id="flag-mirasol" aria-controls="reino-mirasol" aria-selected="false"><span>Mirasol</span></button>
+          <button type="button" role="tab" class="flag flag--ytzala" id="flag-ytzala" aria-controls="reino-ytzala" aria-selected="false"><span>Ytzalá</span></button>
+        </div>
+        <article class="realm realm--valtherion" id="reino-valtherion" role="tabpanel" aria-labelledby="flag-valtherion">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/valtherion.webp"><img src="assets/img/capturas/valtherion.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Valtherion: La plaza mayor, con su fuente y sus puestos"><span class="shot__cap">La plaza mayor, con su fuente y sus puestos</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/valtherion-puerta.webp"><img src="assets/img/capturas/valtherion-puerta-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valtherion: llegando a la ciudad"><span class="shot__cap">Llegando a la ciudad</span></button><button type="button" class="shot" data-full="assets/img/capturas/valtherion-castillo.webp"><img src="assets/img/capturas/valtherion-castillo-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valtherion: el patio del castillo"><span class="shot__cap">El patio del castillo</span></button><button type="button" class="shot" data-full="assets/img/capturas/valtherion-trono.webp"><img src="assets/img/capturas/valtherion-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valtherion: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Valtherion</h3>
+            <blockquote>«Mi padre decía que el trono es la silla más incómoda del reino. Tenía razón.»<cite>Rey Aldric</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>El oeste del continente, junto a su río</dd></div><div><dt>Caballería</dt><dd>Orden del León Azul</dd></div><div><dt>Una de sus leyes</dt><dd>Nadie desenvaina en la plaza mayor.</dd></div></dl>
+          </div>
+        </article>
+        <article class="realm realm--aurelith" id="reino-aurelith" role="tabpanel" aria-labelledby="flag-aurelith">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/aurelith.webp"><img src="assets/img/capturas/aurelith.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Aurelith: El palacio y su guardia"><span class="shot__cap">El palacio y su guardia</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/aurelith-puerta.webp"><img src="assets/img/capturas/aurelith-puerta-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Aurelith: llegando a la ciudad"><span class="shot__cap">Llegando a la ciudad</span></button><button type="button" class="shot" data-full="assets/img/capturas/aurelith-plaza.webp"><img src="assets/img/capturas/aurelith-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Aurelith: la plaza mayor"><span class="shot__cap">La plaza mayor</span></button><button type="button" class="shot" data-full="assets/img/capturas/aurelith-trono.webp"><img src="assets/img/capturas/aurelith-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Aurelith: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Aurelith</h3>
+            <blockquote>«Siéntate. Las estrellas tardan mil años en contestar; yo procuro hacerlo antes.»<cite>Reina Elianne</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>La ciudad sagrada, sobre sus terrazas</dd></div><div><dt>Caballería</dt><dd>Orden del Alba Serena</dd></div><div><dt>Una de sus leyes</dt><dd>Está prohibido destruir un libro, aunque sea malo.</dd></div></dl>
+          </div>
+        </article>
+        <article class="realm realm--noxheim" id="reino-noxheim" role="tabpanel" aria-labelledby="flag-noxheim">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/noxheim.webp"><img src="assets/img/capturas/noxheim.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Noxheim: La puerta de la ciudad, al caer la tarde"><span class="shot__cap">La puerta de la ciudad, al caer la tarde</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/noxheim-plaza.webp"><img src="assets/img/capturas/noxheim-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Noxheim: la plaza mayor"><span class="shot__cap">La plaza mayor</span></button><button type="button" class="shot" data-full="assets/img/capturas/noxheim-castillo.webp"><img src="assets/img/capturas/noxheim-castillo-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Noxheim: el patio del castillo"><span class="shot__cap">El patio del castillo</span></button><button type="button" class="shot" data-full="assets/img/capturas/noxheim-trono.webp"><img src="assets/img/capturas/noxheim-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Noxheim: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Noxheim</h3>
+            <blockquote>«No te asustes de la oscuridad. Aquí es la que barre las calles.»<cite>Rey Casimir</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>Las tierras de sombras y sus faroles</dd></div><div><dt>Caballería</dt><dd>Orden del Velo</dd></div><div><dt>Una de sus leyes</dt><dd>No se apaga un farol ajeno.</dd></div></dl>
+          </div>
+        </article>
+        <article class="realm realm--valgrimm" id="reino-valgrimm" role="tabpanel" aria-labelledby="flag-valgrimm">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/valgrimm.webp"><img src="assets/img/capturas/valgrimm.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Valgrimm: Casas de madera junto a la muralla"><span class="shot__cap">Casas de madera junto a la muralla</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/valgrimm-plaza.webp"><img src="assets/img/capturas/valgrimm-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valgrimm: la plaza mayor"><span class="shot__cap">La plaza mayor</span></button><button type="button" class="shot" data-full="assets/img/capturas/valgrimm-castillo.webp"><img src="assets/img/capturas/valgrimm-castillo-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valgrimm: el patio del castillo"><span class="shot__cap">El patio del castillo</span></button><button type="button" class="shot" data-full="assets/img/capturas/valgrimm-trono.webp"><img src="assets/img/capturas/valgrimm-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valgrimm: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Valgrimm</h3>
+            <blockquote>«Acércate al fuego. Aquí nadie habla con frío.»<cite>Reina Ingrid</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>Las tierras heladas y sus fiordos</dd></div><div><dt>Caballería</dt><dd>Hermandad del Lobo</dd></div><div><dt>Una de sus leyes</dt><dd>A nadie se le niega techo en una tormenta.</dd></div></dl>
+          </div>
+        </article>
+        <article class="realm realm--mirasol" id="reino-mirasol" role="tabpanel" aria-labelledby="flag-mirasol">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/mirasol.webp"><img src="assets/img/capturas/mirasol.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Mirasol: Las afueras, bajo los estandartes"><span class="shot__cap">Las afueras, bajo los estandartes</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/mirasol-plaza.webp"><img src="assets/img/capturas/mirasol-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Mirasol: la plaza mayor"><span class="shot__cap">La plaza mayor</span></button><button type="button" class="shot" data-full="assets/img/capturas/mirasol-castillo.webp"><img src="assets/img/capturas/mirasol-castillo-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Mirasol: el patio del castillo"><span class="shot__cap">El patio del castillo</span></button><button type="button" class="shot" data-full="assets/img/capturas/mirasol-trono.webp"><img src="assets/img/capturas/mirasol-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Mirasol: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Mirasol</h3>
+            <blockquote>«Te doy la bienvenida a la sombra, que aquí es lo más caro.»<cite>Reina Samira</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>Las llanuras doradas del sur</dd></div><div><dt>Caballería</dt><dd>Orden del Girasol</dd></div><div><dt>Una de sus leyes</dt><dd>Pesar mal se castiga: un año pesando bien, gratis.</dd></div></dl>
+          </div>
+        </article>
+        <article class="realm realm--ytzala" id="reino-ytzala" role="tabpanel" aria-labelledby="flag-ytzala">
+          <div class="realm__pics"><button type="button" class="realm__pic shot" data-full="assets/img/capturas/ytzala.webp"><img src="assets/img/capturas/ytzala.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Ytzalá: Otoño en los arrabales"><span class="shot__cap">Otoño en los arrabales</span></button>
+            <div class="realm__more"><button type="button" class="shot" data-full="assets/img/capturas/ytzala-plaza.webp"><img src="assets/img/capturas/ytzala-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Ytzalá: la plaza mayor"><span class="shot__cap">La plaza mayor</span></button><button type="button" class="shot" data-full="assets/img/capturas/ytzala-castillo.webp"><img src="assets/img/capturas/ytzala-castillo-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Ytzalá: el patio del castillo"><span class="shot__cap">El patio del castillo</span></button><button type="button" class="shot" data-full="assets/img/capturas/ytzala-trono.webp"><img src="assets/img/capturas/ytzala-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Ytzalá: el salón del trono"><span class="shot__cap">El salón del trono</span></button></div></div>
+          <div class="realm__text">
+            <h3>Ytzalá</h3>
+            <blockquote>«La piedra recuerda tus pasos. Pisa con cuidado.»<cite>Rey Balam</cite></blockquote>
+            <dl><div><dt>Territorio</dt><dd>La selva del sur</dd></div><div><dt>Caballería</dt><dd>Orden del Jaguar</dd></div><div><dt>Una de sus leyes</dt><dd>Por cada árbol cortado, tres plantados.</dd></div></dl>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="atlas" id="mapa" data-music="reinos" aria-labelledby="t-map">
+      <div class="wrap atlas__grid">
+        <div class="atlas__side">
+          <header class="head"><h2 id="t-map">El mundo entero, a pie o en barco</h2><p>Este es el mapa real del juego: dos continentes, islas y seis rutas que se navegan de verdad. Elige un lugar para acercarte.</p></header>
+          <ul class="places" data-places>
+            <li><button type="button" data-goto="0"><b>Valtherion</b><i>Capital</i><span>El castillo de Aldric, tres barrios y arrabales que siguen el río.</span></button></li>
+            <li><button type="button" data-goto="1"><b>Aurelith</b><i>Capital</i><span>La cúpula, las academias y noventa mil libros para cuarenta sillas.</span></button></li>
+            <li><button type="button" data-goto="2"><b>Noxheim</b><i>Capital</i><span>Una grieta parte la ciudad en dos. Los faroles no se apagan nunca.</span></button></li>
+            <li><button type="button" data-goto="3"><b>Valgrimm</b><i>Capital</i><span>Clanes del hielo reunidos alrededor de una sola hoguera.</span></button></li>
+            <li><button type="button" data-goto="4"><b>Mirasol</b><i>Capital</i><span>El Gran Bazar no ha cerrado en dos siglos.</span></button></li>
+            <li><button type="button" data-goto="5"><b>Ytzalá</b><i>Capital</i><span>La pirámide estaba allí antes que la ciudad.</span></button></li>
+            <li><button type="button" data-goto="6"><b>Aldea del Valle</b><i>Aquí empiezas</i><span>La herrería de Bruna, la posada y los molinos.</span></button></li>
+            <li><button type="button" data-goto="7"><b>Puerto de las Ruinas</b><i>Embarcadero</i><span>De sus muelles salen los barcos hacia las islas y el sur.</span></button></li>
+            <li><button type="button" data-goto="8"><b>Monte Ceniza</b><i>Peligro</i><span>El altar de obsidiana que abre la Puerta del Infierno.</span></button></li>
+            <li><button type="button" data-goto="9"><b>Isla del Faro</b><i>Isla</i><span>Escala entre los dos continentes.</span></button></li>
+            <li><button type="button" data-goto="10"><b>Isla Calavera</b><i>Isla</i><span>Parada en la ruta de Noxheim a Ytzalá.</span></button></li>
           </ul>
-          <p class="title-menu__meta"><span data-release-version>Windows</span> · Gratis</p>
-        </nav>
-      </div>
-      <p class="title-screen__hint" aria-hidden="true"><span class="blink">▼</span> Usa ↑ ↓ y Enter, o el ratón</p>
-      <div class="title-screen__mobile">
-        <a class="btn btn--gold btn--lg" href="#descargar">
-          <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path d="M7 1h2v8h2v-2h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V7h2v2h2zM2 13h12v2H2z"/></svg>
-          <span>Descargar para Windows</span>
-        </a>
-        <a class="btn btn--ghost btn--lg" href="cuenta.html" data-account-link>Iniciar sesión</a>
-        <p class="title-menu__meta"><span data-release-version>Windows</span> · Gratis</p>
-      </div>
-    </section>
-
-    <!-- ============================================================ crónica -->
-    <section class="section chronicle" id="cronica" data-music="menu" aria-labelledby="chronicle-title">
-      <div class="container narrow">
-        <header class="section__head">
-          <p class="eyebrow">Capítulo I</p>
-          <h2 id="chronicle-title" class="title">El Señor Demonio ha corrompido el reino</h2>
-        </header>
-        <div class="dialog" data-typewriter>
-          <p class="dialog__name">Sabio Ilmaro</p>
-          <p class="dialog__text" data-typewriter-text>Escucha, viajero. El Sello de Drakmor se debilita y la oscuridad se extiende por Eryndor. Elige a tu héroe, dale un nombre y parte desde la Aldea del Valle. Derrota a Gorgrak el Caudillo y a la Madre de Sangre en sus guaridas: solo entonces caerá el sello. En lo alto del Monte Ceniza te espera el Señor Demonio. Y cuando caiga, las almas de los jefes abrirán la puerta del Infierno, donde el Diablo aguarda en su trono.</p>
-          <p class="dialog__next" aria-hidden="true">E / ENTER ▼</p>
+          <button type="button" class="link" data-map-all>Ver el mundo entero</button>
         </div>
-        <ul class="hud" aria-label="El juego en cifras">
-          <li><b data-count="10">10</b><span>biomas</span></li>
-          <li><b data-count="3">3</b><span>ciudades</span></li>
-          <li><b data-count="13">13</b><span>mazmorras</span></li>
-          <li><b data-count="10">10</b><span>héroes</span></li>
-          <li><b data-count="1719">1719</b><span>enemigos</span></li>
-          <li><b data-count="80">80</b><span>niveles</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================================================ el desfile de los héroes -->
-    <section class="parade" id="compania" aria-label="La compañía de héroes en marcha">
-      <div class="parade__sky" aria-hidden="true"></div>
-      <div class="parade__hills" aria-hidden="true"></div>
-      <div class="parade__road" data-parade>
-        <span class="prop prop--torch parade__torch parade__torch--a" aria-hidden="true"></span>
-        <span class="prop prop--torch parade__torch parade__torch--b" aria-hidden="true"></span>
-        <span class="prop prop--torch parade__torch parade__torch--c" aria-hidden="true"></span>
-      </div>
-      <p class="parade__hint"><span aria-hidden="true">▶</span> La compañía está en marcha · toca a un héroe</p>
-    </section>
-
-    <!-- ============================================================ características -->
-    <section class="section features" data-music="menu" aria-labelledby="features-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Qué te espera</p>
-          <h2 id="features-title" class="title">Explora, lucha y sobrevive</h2>
-        </header>
-        <div class="features__grid">
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">✦</span><h3>Un continente sin cortes</h3><p>Un solo mapa enorme de praderas, bosques, pantanos, nieve, desierto y lava. Entras a las ciudades caminando y bajas a las cuevas por su escalera.</p></article>
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">⚔</span><h3>Combate con peso</h3><p>Combos, golpes cargados, rodada con invulnerabilidad, escudo y parry en el momento justo. Ataca mientras te mueves, pero cuesta aguante. Cada arma tiene su ritmo.</p></article>
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">⌂</span><h3>Ciudades vivas</h3><p>Dieciocho casas que se pueden visitar y vecinos con rutina propia que recuerdan lo que les dices y te ofrecen encargos.</p></article>
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">☾</span><h3>Día, noche y clima</h3><p>De noche salen los hombres lobo y los espectros. Lluvia, nieve, tormentas de arena y ceniza cambian cada región.</p></article>
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">☠</span><h3>Mazmorras y castillos</h3><p>Catacumbas, criptas, minas, grutas, diez castillos oscuros y las mazmorras ardientes del Infierno, con su luz de antorchas, sus cofres y un señor que guarda el tesoro.</p></article>
-          <article class="feature reveal"><span class="feature__glyph" aria-hidden="true">↻</span><h3>Siempre al día</h3><p>El juego comprueba al abrirse si hay una versión nueva y se actualiza solo. Tus partidas se conservan.</p></article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================ novedades -->
-    <section class="section news" id="novedades" data-music="menu" aria-labelledby="news-title">
-      <div class="news__glow" aria-hidden="true"></div>
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Recién llegado al reino</p>
-          <h2 id="news-title" class="title">Novedades</h2>
-          <p class="section__sub">Lo que ya puedes jugar y lo que viene en camino. <span class="badge">Versión <span data-release-version>1.0.5</span></span></p>
-        </header>
-        <h3 class="news__group">Ya disponible</h3>
-        <div class="news__grid">
-          <article class="news-card reveal news-card--blue">
-            <span class="news-card__tag">Nuevo</span>
-            <span class="news-card__glyph" aria-hidden="true">☁</span>
-            <h3>Tu cuenta y tu partida en la nube</h3>
-            <p>Inicia sesión desde el título, las opciones o la pausa y tus héroes se guardan en la nube. Juega en otro ordenador y sigue donde lo dejaste. En la web, «Mi perfil» muestra tus héroes, misiones y logros.</p>
-          </article>
-          <article class="news-card reveal news-card--steel">
-            <span class="news-card__glyph" aria-hidden="true">⚱</span>
-            <h3>Cadáveres con botín</h3>
-            <p>Los enemigos caen y dejan su cuerpo con lo que llevaban encima. Pulsa E para tomar un objeto o todo de golpe.</p>
-          </article>
-          <article class="news-card reveal news-card--gold">
-            <span class="news-card__glyph" aria-hidden="true">✪</span>
-            <h3>27 logros</h3>
-            <p>Cinco grupos de hazañas, con aviso al conseguirlas y una pantalla propia en el menú de pausa.</p>
-          </article>
-          <article class="news-card reveal news-card--green">
-            <span class="news-card__glyph" aria-hidden="true">↻</span>
-            <h3>Actualizaciones sin tropiezos</h3>
-            <p>El actualizador ya no se bloquea, y el botín que cae tras una pared o un mueble vuelve a tu alcance.</p>
-          </article>
-          <article class="news-card reveal news-card--pink">
-            <span class="news-card__glyph" aria-hidden="true">✋</span>
-            <h3>Controles táctiles</h3>
-            <p>Joystick, botones y cruceta en los menús, listos para jugar ERYNDOR en pantallas táctiles.</p>
-          </article>
-          <article class="news-card reveal news-card--red">
-            <span class="news-card__glyph" aria-hidden="true">✉</span>
-            <h3>Reporta errores al momento</h3>
-            <p>Desde la pausa, «Reportar un error» abre tu correo con la versión, tu equipo, tu héroe y el lugar ya escritos.</p>
-          </article>
-        </div>
-        <h3 class="news__group">En la próxima versión</h3>
-        <div class="news__grid">
-          <article class="news-card reveal news-card--hero news-card--fire news-card--castle">
-            <span class="news-card__tag">Próximamente</span>
-            <span class="news-card__glyph" aria-hidden="true">♜</span>
-            <h3>Diez castillos oscuros</h3>
-            <p>Cada reino esconde un castillo más grande y más siniestro: cadenas, jaulas, antorchas temblorosas y salas manchadas de sangre. Gotea el agua, crujen las puertas, alguien susurra… y cerca de su señor la oscuridad se tiñe de rojo. Con música propia.</p>
-          </article>
-          <article class="news-card reveal news-card--teal">
-            <span class="news-card__tag">Próximamente</span>
-            <span class="news-card__glyph" aria-hidden="true">⚔</span>
-            <h3>Juega con amigos</h3>
-            <p>Invita a quien quieras a tu mundo con tu código de amigo. En línea el mundo no se detiene: el menú de pausa muestra cuántos aventureros hay contigo.</p>
-          </article>
-          <article class="news-card reveal news-card--violet">
-            <span class="news-card__glyph" aria-hidden="true">◎</span>
-            <h3>Una rodada de verdad</h3>
-            <p>Los diez héroes se hacen bola, dan una vuelta completa por el suelo y se levantan listos para el siguiente golpe.</p>
-          </article>
-          <article class="news-card reveal news-card--gold">
-            <span class="news-card__glyph" aria-hidden="true">⚡</span>
-            <h3>Hasta 120 fps</h3>
-            <p>El juego va a 120 imágenes por segundo de serie, y en las opciones puedes elegir 60, 120, 144 o sin límite.</p>
-          </article>
-          <article class="news-card reveal news-card--red">
-            <span class="news-card__glyph" aria-hidden="true">✦</span>
-            <h3>Golpes que se sienten</h3>
-            <p>Cada golpe salpica sangre que mancha el suelo. Los limos sangran verde y las criaturas de fuego, brasas. Los esqueletos y los espectros no sangran.</p>
-          </article>
-          <article class="news-card reveal news-card--steel">
-            <span class="news-card__glyph" aria-hidden="true">⚒</span>
-            <h3>Trofeos de cada enemigo</h3>
-            <p>Cada tipo de enemigo suelta su trofeo: orejas de goblin, pieles de lobo, cuernos de demonio, ectoplasma… y algunos se convierten en cuero o ceniza.</p>
-          </article>
-          <article class="news-card reveal news-card--green">
-            <span class="news-card__glyph" aria-hidden="true">♞</span>
-            <h3>Jabalíes en el Bosque del Oeste</h3>
-            <p>Pastan tranquilos, bufan para avisar y embisten. Dejan carne, cuero y colmillos.</p>
-          </article>
-          <article class="news-card reveal news-card--blue">
-            <span class="news-card__glyph" aria-hidden="true">❄</span>
-            <h3>La Fortaleza de Valgrimm</h3>
-            <p>Una ciudad amurallada en el norte helado, con el castillo de la reina, mercado, posada y herrería. Las montañas de nieve son ahora estanques helados, cristales y muñecos de nieve.</p>
-          </article>
-          <article class="news-card reveal news-card--violet">
-            <span class="news-card__glyph" aria-hidden="true">☠</span>
-            <h3>Nuevos enemigos</h3>
-            <p>El Lich de la Plaga y el Espectro fuego fatuo rondan las tierras oscuras.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================ el mundo -->
-    <section class="section world" id="mundo" data-music="world" aria-labelledby="world-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">El reino de Eryndor</p>
-          <h2 id="world-title" class="title">Diez tierras, un solo mapa</h2>
-          <p class="section__sub">Toca los lugares marcados para conocerlos.</p>
-        </header>
-        <figure class="map reveal">
-          <div class="map__view">
-            <img src="assets/img/mapa-mundo.webp" width="1400" height="933" loading="lazy" decoding="async"
-                 alt="Mapa del continente de Eryndor con sus diez regiones, sus tres ciudades y el Monte Ceniza.">
-            <button type="button" class="pin" data-x="15.1" data-y="31.9" data-pin="Ciudadela de Valtherion" data-text="Capital del reino: herrería real, cuartel, biblioteca del sabio y capilla." aria-label="Ciudadela de Valtherion"></button>
-            <button type="button" class="pin" data-x="26" data-y="50" data-pin="Aldea del Valle" data-text="Aquí empieza todo: la herrería de Bruna, la posada, la herbolaria y los molinos." aria-label="Aldea del Valle"></button>
-            <button type="button" class="pin" data-x="69.9" data-y="91.3" data-pin="Puerto de las Ruinas" data-text="La posada del Jabalí, el mercader de ultramar, los muelles y sus barcos." aria-label="Puerto de las Ruinas"></button>
-            <button type="button" class="pin pin--danger" data-x="79.9" data-y="26.7" data-pin="Monte Ceniza" data-text="La morada del Señor Demonio, sellada hasta que caigan dos guardianes." aria-label="Monte Ceniza"></button>
-            <div class="map__tip" role="status" aria-live="polite"><b></b><span></span></div>
-          </div>
-        </figure>
-        <ul class="biomes">
-          <li class="reveal" data-c="#7bd36b"><i></i><b>Valles de Valtherion</b><span>Praderas y granjas · lluvia</span></li>
-          <li class="reveal" data-c="#2f8f4e"><i></i><b>Bosque Eterno de Eldoria</b><span>El Gran Árbol y el lago · lluvia</span></li>
-          <li class="reveal" data-c="#e8d48a"><i></i><b>Aurelith, la Ciudad Sagrada</b><span>Templos en ruinas · lluvia</span></li>
-          <li class="reveal" data-c="#8d55a3"><i></i><b>Noxheim, Tierras de Sombras</b><span>Pantanos y cementerios · lluvia</span></li>
-          <li class="reveal" data-c="#dfe7ef"><i></i><b>Tierras Heladas de Valgrimm</b><span>Picos y castillo helado · nieve</span></li>
-          <li class="reveal" data-c="#d07a52"><i></i><b>Desierto de los Antiguos</b><span>Dunas y obeliscos · arena</span></li>
-          <li class="reveal" data-c="#ff7a2e"><i></i><b>Drakmor, Tierras de Fuego</b><span>Ríos de lava · ceniza</span></li>
-          <li class="reveal" data-c="#7a3d94"><i></i><b>La Torre Prohibida</b><span>Tierra corrupta · ascuas</span></li>
-          <li class="reveal" data-c="#c9c3d6"><i></i><b>Reino de Valtherion</b><span>La Ciudadela · lluvia</span></li>
-          <li class="reveal" data-c="#8aa7b8"><i></i><b>Ruinas Eternas</b><span>La costa y su faro · lluvia</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- ============================================================ héroes -->
-    <section class="section heroes" id="heroes" data-music="world" aria-labelledby="heroes-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Elige tu camino</p>
-          <h2 id="heroes-title" class="title">Diez héroes</h2>
-          <p class="section__sub">Cada uno con sus atributos, su arma y un talento propio. Usa ← → o pulsa un retrato.</p>
-        </header>
-        <div class="picker">
-          <div class="picker__stage panel" id="hero-panel" role="tabpanel" aria-live="polite">
-            <div class="picker__floor">
-              <span class="hero-sprite" data-hero-sprite role="img" aria-label=""></span>
-              <button type="button" class="btn btn--ghost picker__attack" data-hero-attack><span aria-hidden="true">⚔</span> Atacar</button>
-            </div>
-            <div class="picker__info">
-              <p class="picker__kicker" data-hero-weapon></p>
-              <h3 class="picker__name" data-hero-name></h3>
-              <p class="picker__perk" data-hero-perk></p>
-              <p class="picker__desc" data-hero-desc></p>
-              <dl class="stats" data-hero-stats></dl>
-            </div>
-          </div>
-          <div class="picker__roster" role="tablist" aria-label="Héroes" data-hero-roster></div>
-        </div>
-        <noscript><p class="center">Activa JavaScript para ver a los diez héroes en acción.</p></noscript>
-      </div>
-    </section>
-
-    <!-- ============================================================ habilidades -->
-    <section class="section skills" id="habilidades" data-music="world" aria-labelledby="skills-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">El árbol de cada héroe</p>
-          <h2 id="skills-title" class="title">Habilidades</h2>
-          <p class="section__sub">Cada clase tiene cinco técnicas propias en las teclas 1, 2 y 3, repartidas por la profundidad de su árbol. Elige un héroe.</p>
-        </header>
-        <div class="skills__tabs" role="tablist" aria-label="Clases" data-skill-tabs></div>
-        <div class="skills__stage panel" role="tabpanel" aria-live="polite" data-skill-panel>
-          <div class="skills__hero">
-            <span class="skills__sprite" data-skill-sprite role="img" aria-label=""></span>
-            <h3 class="skills__name" data-skill-name></h3>
-            <p class="skills__perk" data-skill-perk></p>
-          </div>
-          <div class="skills__tree">
-            <div class="skills__band"><p class="skills__band-name">Mesos <span>nivel 2</span></p><div class="skills__cards" data-band="Mesos"></div></div>
-            <div class="skills__band"><p class="skills__band-name">Termos <span>nivel 10</span></p><div class="skills__cards" data-band="Termos"></div></div>
-            <div class="skills__band"><p class="skills__band-name">Exos <span>nivel 20</span></p><div class="skills__cards" data-band="Exos"></div></div>
-            <p class="skills__passives-title">Pasivas de la clase</p>
-            <ul class="skills__passives" data-skill-passives></ul>
+        <div class="atlas__view" data-map>
+          <div class="atlas__paper">
+            <img src="assets/img/mapa-mundo.webp?v=120" width="960" height="1350" loading="lazy" decoding="async" alt="Mapa de los dos continentes de Eryndor, con sus seis capitales, sus islas y las rutas en barco.">
+            <button type="button" class="pin" data-x="18.6" data-y="27.9" data-place="0" aria-label="Valtherion"></button>
+            <button type="button" class="pin" data-x="62.6" data-y="11.3" data-place="1" aria-label="Aurelith"></button>
+            <button type="button" class="pin" data-x="19.7" data-y="45" data-place="2" aria-label="Noxheim"></button>
+            <button type="button" class="pin" data-x="38" data-y="10.8" data-place="3" aria-label="Valgrimm"></button>
+            <button type="button" class="pin" data-x="81.4" data-y="69.5" data-place="4" aria-label="Mirasol"></button>
+            <button type="button" class="pin" data-x="19.3" data-y="76" data-place="5" aria-label="Ytzalá"></button>
+            <button type="button" class="pin pin--small" data-x="44.5" data-y="34.8" data-place="6" aria-label="Aldea del Valle"></button>
+            <button type="button" class="pin pin--small" data-x="77.4" data-y="49.5" data-place="7" aria-label="Puerto de las Ruinas"></button>
+            <button type="button" class="pin pin--bad" data-x="84.9" data-y="26.5" data-place="8" aria-label="Monte Ceniza"></button>
+            <button type="button" class="pin pin--small" data-x="74" data-y="53.3" data-place="9" aria-label="Isla del Faro"></button>
+            <button type="button" class="pin pin--small" data-x="22.2" data-y="54" data-place="10" aria-label="Isla Calavera"></button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================ jefes -->
-    <section class="section bosses" id="jefes" data-music="boss" aria-labelledby="bosses-title">
-      <div class="bosses__glow" aria-hidden="true"></div>
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Los que custodian el sello</p>
-          <h2 id="bosses-title" class="title">Los jefes</h2>
-          <p class="section__sub">Cada jefe pelea en su guarida con tres fases: al perder vida estrena ataques y te da menos respiro. Y hay más: los liches de las mazmorras, los señores del Infierno y el propio Diablo, cada uno con su patrón y su música.</p>
-        </header>
-        <div class="arena">
-          <div class="arena__stage panel" id="boss-panel" role="tabpanel" aria-live="polite">
-            <div class="arena__boss"><span class="boss-sprite" data-boss-sprite role="img" aria-label=""></span></div>
-            <div class="arena__info">
-              <p class="arena__lair" data-boss-lair></p>
-              <h3 class="arena__name" data-boss-name></h3>
-              <div class="bossbar" aria-hidden="true"><span class="bossbar__fill" data-boss-bar></span><i class="bossbar__p1"></i><i class="bossbar__p2"></i></div>
-              <dl class="arena__stats">
-                <div><dt>Vida</dt><dd data-boss-hp></dd></div>
-                <div><dt>Daño</dt><dd data-boss-dmg></dd></div>
-                <div><dt>Fases</dt><dd>3</dd></div>
-              </dl>
-              <p class="arena__attacks" data-boss-attacks></p>
-            </div>
-          </div>
-          <div class="arena__roster" role="tablist" aria-label="Jefes" data-boss-roster></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================================================ galería -->
-    <section class="section gallery" id="galeria" data-music="camp" aria-labelledby="gallery-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Capturas del juego</p>
-          <h2 id="gallery-title" class="title">Galería</h2>
-        </header>
-        <ul class="shots">
-          <li class="shots__wide reveal"><button type="button" class="shot" data-full="assets/img/shot-guardian.webp"><img src="assets/img/shot-guardian-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La puerta norte de la aldea: un guardián ha caído y el Sello del Monte Ceniza se debilita"><span>Un guardián ha caído</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-ciudadela.webp"><img src="assets/img/shot-ciudadela-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La puerta sur de la Ciudadela de Valtherion, con sus torres azules"><span>Ciudadela de Valtherion</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-noche.webp"><img src="assets/img/shot-noche-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La aldea de noche, iluminada por faroles"><span>La noche en la aldea</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-aldea.webp"><img src="assets/img/shot-aldea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La plaza de la Aldea del Valle con su campamento y su hoguera"><span>Aldea del Valle</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-puerto.webp"><img src="assets/img/shot-puerto-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Los muelles del Puerto de las Ruinas"><span>Puerto de las Ruinas</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-posada.webp"><img src="assets/img/shot-posada-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El interior de la posada"><span>La posada</span></button></li>
-          <li class="shots__wide reveal"><button type="button" class="shot" data-full="assets/img/shot-demonio.webp"><img src="assets/img/shot-demonio-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La entrada al Monte Ceniza, morada del Señor Demonio"><span>Monte Ceniza</span></button></li>
-          <li class="reveal"><button type="button" class="shot" data-full="assets/img/shot-mapa.webp"><img src="assets/img/shot-mapa-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El mapa del mundo dentro del juego"><span>El mapa del mundo</span></button></li>
-        </ul>
-      </div>
-      <dialog class="lightbox" id="lightbox" aria-label="Captura ampliada">
-        <img alt="">
-        <p class="lightbox__caption"></p>
-        <button type="button" class="lightbox__nav lightbox__nav--prev" data-lb="-1" aria-label="Captura anterior">◀</button>
-        <button type="button" class="lightbox__nav lightbox__nav--next" data-lb="1" aria-label="Captura siguiente">▶</button>
-        <form method="dialog"><button class="lightbox__close" aria-label="Cerrar">×</button></form>
-      </dialog>
-    </section>
-
-    <!-- ============================================================ descargar: la hoguera -->
-    <section class="section download" id="descargar" data-music="camp" aria-labelledby="download-title">
-      <div class="container">
-        <div class="campfire" aria-hidden="true">
-          <span class="prop prop--torch"></span>
-          <span class="prop prop--bonfire"></span>
-          <span class="prop prop--torch"></span>
-        </div>
-        <header class="section__head">
-          <p class="eyebrow">Descansa junto a la hoguera</p>
-          <h2 id="download-title" class="title">Empieza tu aventura</h2>
-        </header>
-        <div class="download__card panel">
-          <div class="download__main">
-            <p class="download__status" data-release-status aria-live="polite">Buscando la última versión…</p>
-            <a class="btn btn--gold btn--xl" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases/latest" data-download-main rel="noopener">
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20"><path d="M7 1h2v8h2v-2h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V7h2v2h2zM2 13h12v2H2z"/></svg>
-              <span data-download-label>Descargar para Windows</span>
-            </a>
-            <p class="download__meta" data-release-meta>Windows 10 y 11 · 64 bits · Gratis</p>
-            <a class="btn btn--ghost btn--lg" href="#" data-download-android hidden rel="noopener">
-              <span>Descargar para Android (.apk)</span>
-            </a>
-            <p class="download__meta" data-android-meta></p>
-          </div>
+    <section class="online" id="online" data-music="reinos" aria-labelledby="t-onl">
+      <div class="wrap online__grid">
+        <div class="online__text">
+          <h2 id="t-onl">Tu hermana en el teléfono, tú en el PC, el mismo jabalí</h2>
+          <p>Hasta ocho personas en un mundo, da igual el aparato. Peleáis contra los mismos enemigos y cada quien recibe su experiencia y su botín. Tu historia y tu bolsa siguen siendo tuyas.</p>
           <ol class="steps">
-            <li><b>Descomprime</b> el .zip en una carpeta tuya, por ejemplo <code>C:\Juegos\ERYNDOR</code> (no dentro de «Archivos de programa»).</li>
-            <li><b>Abre</b> <code>ERYNDOR.exe</code>. Si Windows muestra «Windows protegió su PC», pulsa <em>Más información</em> y luego <em>Ejecutar de todas formas</em>: el juego aún no tiene firma digital.</li>
-            <li><b>Juega.</b> Cuando salga una versión nueva, el juego te avisará al abrirlo y se actualizará solo.</li>
+            <li><b>Crea tu cuenta</b> aquí o dentro del juego. <a href="cuenta.html" data-account-link>Ir a la cuenta</a></li>
+            <li><b>Inicia sesión en el juego</b> con ese correo, en PC y en Android.</li>
+            <li><b>Quien invita</b> abre su mundo: público, o solo con código de amigo.</li>
+            <li><b>Quien llega</b> entra en Cooperativo y escribe el código. Con la tecla <kbd>0</kbd> viaja a tu lado.</li>
           </ol>
         </div>
-
-        <div class="extras">
-          <details class="panel extras__item">
-            <summary>Requisitos del sistema</summary>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th scope="col"></th><th scope="col">Mínimo</th><th scope="col">Recomendado</th></tr></thead>
-                <tbody>
-                  <tr><th scope="row">Sistema</th><td>Windows 10 de 64 bits</td><td>Windows 11 de 64 bits</td></tr>
-                  <tr><th scope="row">Procesador</th><td>4 núcleos a 2,5 GHz (Core i5 4.ª gen. / Ryzen 3 1200)</td><td>6 núcleos a 3,0 GHz (Core i5-8400 / Ryzen 5 2600)</td></tr>
-                  <tr><th scope="row">Memoria</th><td>8 GB</td><td>16 GB</td></tr>
-                  <tr><th scope="row">Gráficos</th><td>DirectX 11, 2 GB (GTX 750 Ti / RX 460)</td><td>DirectX 12, 4 GB (GTX 1060 / RX 580)</td></tr>
-                  <tr><th scope="row">Espacio</th><td>2 GB</td><td>2 GB en SSD</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </details>
-          <details class="panel extras__item">
-            <summary>Controles</summary>
-            <ul class="keys">
-              <li><kbd>WASD</kbd><span>Moverse</span></li>
-              <li><kbd>Shift</kbd><span>Correr</span></li>
-              <li><kbd>J</kbd><span>Ataque ligero</span></li>
-              <li><kbd>K</kbd><span>Golpe fuerte</span></li>
-              <li><kbd>Espacio</kbd><span>Rodar</span></li>
-              <li><kbd>Ctrl</kbd><kbd>F</kbd><span>Bloquear y parry</span></li>
-              <li><kbd>E</kbd><span>Interactuar</span></li>
-              <li><kbd>Q</kbd><kbd>R</kbd><span>Usar y cambiar objeto</span></li>
-              <li><kbd>I</kbd><kbd>C</kbd><span>Bolsa y ficha</span></li>
-              <li><kbd>M</kbd><span>Mapa y diario</span></li>
-            </ul>
-          </details>
-        </div>
+        <button type="button" class="online__pic shot" data-full="assets/img/capturas/online.webp"><img src="assets/img/capturas/online.webp" width="1280" height="720" loading="lazy" decoding="async" alt="Dos jugadores en la misma aldea en otoño"><span class="shot__cap">Lyra acaba de entrar en tu mundo</span></button>
       </div>
+      <div class="march" data-march aria-label="La compañía en marcha. Pulsa a cada quien para que ataque."></div>
     </section>
-    <!-- ============================================================ los creadores -->
-    <section class="section creators" id="creadores" data-music="camp" aria-labelledby="creators-title">
-      <div class="container">
-        <header class="section__head">
-          <p class="eyebrow">Detrás de ERYNDOR</p>
-          <h2 id="creators-title" class="title">Los creadores</h2>
-          <p class="section__sub">Dos aventureros que se propusieron forjar un reino entero, píxel a píxel.</p>
-        </header>
-        <div class="creators__grid">
-          <article class="creator panel reveal">
-            <span class="creator__sprite" data-creator="knight" role="img" aria-label="Caballero, el héroe de Takizawa"></span>
-            <div>
-              <p class="creator__role">Programación · Guion</p>
-              <h3 class="creator__name">Takizawa</h3>
-              <p class="creator__alias">AndresTaki</p>
-              <p>Escribió la historia de ERYNDOR y programó todo lo que se mueve en él: el combate, los héroes y sus habilidades, los jefes, el mundo abierto con su clima y su día y noche, las misiones, el guardado y el actualizador del juego.</p>
-            </div>
-          </article>
-          <article class="creator panel reveal">
-            <span class="creator__sprite" data-creator="mage" role="img" aria-label="Mago, el héroe de Etho"></span>
-            <div>
-              <p class="creator__role">Diseño · Música · Arte</p>
-              <h3 class="creator__name">Etho</h3>
-              <p>Encargada del diseño, la música y el arte de ERYNDOR: el aspecto y el sonido de su mundo.</p>
-            </div>
-          </article>
+
+    <section class="heroes" id="heroes" data-music="camp" aria-labelledby="t-her">
+      <div class="wrap">
+        <header class="head"><h2 id="t-her">Diez maneras de empezar</h2><p>Cada clase tiene su arma, su don, su combo y unas treinta habilidades propias.</p></header>
+        <div class="roster" role="tablist" aria-label="Héroes" data-hero-roster></div>
+        <div class="hero-sheet box" id="hero-panel" role="tabpanel" aria-live="polite">
+          <button type="button" class="hero-sheet__stage" data-hero-attack aria-label="Golpear. Pulsa varias veces para encadenar el combo"><canvas data-hero-3d aria-hidden="true"></canvas><span class="hero-sprite" data-hero-sprite></span><b class="combo" data-hero-combo aria-hidden="true"></b><small>Pulsa seguido: 4 golpes. Arrastra para girar</small></button>
+          <div class="hero-sheet__who">
+            <h3 data-hero-name>Caballero</h3>
+            <p data-hero-desc></p>
+            <p class="hero-sheet__kit" data-hero-weapon></p>
+            <p class="hero-sheet__perk" data-hero-perk></p>
+            <button type="button" class="btn btn--gold" data-hero-full>Combo completo</button>
+            <dl class="stats" data-hero-stats></dl>
+          </div>
+          <div class="hero-sheet__skills"><h4>Habilidades activas</h4><ul data-hero-skills></ul><p data-hero-passives></p></div>
         </div>
       </div>
     </section>
 
-    <!-- ============================================================ apoyar -->
-    <section class="section support" id="apoyar" data-music="camp" aria-labelledby="support-title">
-      <div class="container narrow">
-        <div class="support__card panel reveal">
-          <div class="support__heart" aria-hidden="true">
-            <svg viewBox="0 0 13 12" width="78" height="72" shape-rendering="crispEdges"><path d="M2 0h3v1h1v1h1V1h1V0h3v1h1v1h1v4h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v-1H5v-1H4V9H3V8H2V7H1V6H0V2h1V1h1z" fill="#e0485a"/><path d="M2 1h2v1H2zM1 2h1v2H1z" fill="#ff9aa8"/><path d="M11 3h1v3h-1v1h-1V6h1zM6 10h1v1H6z" fill="#a22a3c"/></svg>
+    <section class="bosses" id="jefes" data-music="jefe" aria-labelledby="t-jef">
+      <div class="wrap">
+        <header class="head"><h2 id="t-jef">Cuatro que guardan la puerta</h2><p>Sus almas abren el Infierno. Pelean en tres fases y cada uno tiene un momento en que baja la guardia. Pégales con el héroe que elegiste: si encadenas los golpes, el cuarto duele más. Ellos también contestan.</p></header>
+        <div class="pit">
+          <div class="pit__tabs" role="tablist" aria-label="Jefes" data-boss-tabs></div>
+          <div class="pit__stage" id="boss-panel" role="tabpanel">
+            <div class="pit__bar"><b data-boss-name></b><span><i data-boss-bar></i></span></div>
+            <button type="button" class="pit__foe" data-boss-hit aria-label="Golpear al jefe. Pulsa seguido para encadenar el combo"><canvas data-pit-3d aria-hidden="true"></canvas><span class="foe" data-sprite></span><b class="combo" data-boss-combo aria-hidden="true"></b></button>
+            <p class="pit__phase" data-boss-phase role="status"></p>
           </div>
-          <div class="support__body">
-            <p class="eyebrow">Únete a la aventura</p>
-            <h2 id="support-title" class="title">Apoya a ERYNDOR</h2>
-            <p>ERYNDOR es <b>gratis</b> y lo hacemos solo dos personas, AndresTaki y Etho, a base de café y noches largas. Tu donación mantiene encendidos los servidores (tu partida en la nube y el juego con amigos), paga arte y música, y nos regala tiempo para forjar nuevos reinos, castillos y jefes. Cada moneda nos dice «¡sigan!», y eso vale más que todo el oro de Eryndor.</p>
-            <div class="support__actions">
-              <a class="btn btn--paypal btn--lg" href="https://paypal.me/takizawa23" target="_blank" rel="noopener noreferrer">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M3 1h2v1h2V1h2v1h1v2H9v1H8v1H7v1H6v1H5V7H4V6H3V5H2V3h1zM11 6h2v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H8v-1H7v-1h1v-1h1V9h1V8h1z"/></svg>
-                <span>Donar con PayPal</span>
-              </a>
-              <a class="btn btn--card btn--lg" href="https://www.paypal.com/donate/?business=andresmontalvo2222%40gmail.com&amp;item_name=Apoyo%20a%20ERYNDOR&amp;currency_code=USD" target="_blank" rel="noopener noreferrer">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M1 3h14v10H1zM2 4v2h12V4zM2 8v4h12V8zM3 10h4v1H3z"/></svg>
-                <span>Donar con tarjeta</span>
-              </a>
-              <p class="support__note">Desde cualquier país: con tu cuenta PayPal o con tarjeta de crédito o débito (Visa, Mastercard, American Express), sin necesidad de cuenta. Cualquier cantidad ayuda. Las donaciones son voluntarias y no dan ventajas dentro del juego.</p>
-            </div>
-          </div>
+          <div class="pit__text box"><p class="pit__lair" data-boss-lair></p><p data-boss-text></p><p class="pit__tip" data-boss-tip></p></div>
         </div>
-        <div class="bug community panel reveal" id="comunidad">
-          <div class="bug__icon community__icon" aria-hidden="true">
-            <svg viewBox="0 0 13 12" width="64" height="60" shape-rendering="crispEdges"><path d="M3 1h7v1h1v1h1v6h-1v1H9v1H8v-1H5v1H4v-1H2V9H1V3h1V2h1z" fill="#5865f2"/><path d="M4 5h2v2H4zM7 5h2v2H7z" fill="#fff"/></svg>
-          </div>
-          <div class="bug__body">
-            <h3 class="bug__title">Únete a la comunidad</h3>
-            <p>Entra a nuestro Discord para jugar con otros aventureros, enterarte antes que nadie de las novedades y darnos ideas. Si prefieres, escríbenos directo por WhatsApp.</p>
-            <div class="support__actions">
-              <a class="btn btn--discord" href="https://discord.gg/3n842dcyAB" target="_blank" rel="noopener noreferrer">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M4 2h8v1h1v1h1v7h-1v1h-2v1H9v-1H7v1H5v-1H3v-1H2V4h1V3h1zM5 7v2h2V7zM9 7v2h2V7z"/></svg>
-                <span>Entrar al Discord</span>
-              </a>
-              <a class="btn btn--whatsapp" href="https://wa.me/573152738241?text=Hola%2C%20vengo%20de%20la%20web%20de%20ERYNDOR" target="_blank" rel="noopener noreferrer">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M5 1h6v1h2v2h1v6h-1v2h-2v1H5v-1H4v1H1l1-3V4h1V2h2zM5 5v2h1v1h1v1h1v1h2V9H9V8H8V7H7V5z"/></svg>
-                <span>WhatsApp: 315 273 8241</span>
-              </a>
-            </div>
-          </div>
+      </div>
+    </section>
+
+    <!-- ===== el Infierno ===== -->
+    <section class="hell" id="infierno" data-music="infierno" aria-labelledby="t-inf">
+      <div class="wrap hell__grid">
+        <div class="hell__text">
+          <h2 id="t-inf">El Infierno</h2>
+          <p class="big">Un archipiélago de roca granate sobre un mar de lava.</p>
+          <p>Reúne las cuatro almas, ofrécelas en el altar de obsidiana del Monte Ceniza y la puerta se abre. Al otro lado hay cascadas de fuego, puentes que se hunden, meteoritos y el <b>Diablo</b>: tridentes que llueven, cadenas que te arrastran y un pacto en el que solo se salva quien sigue el sello dorado.</p>
+          <p>Cuando caiga, decides qué hacer con su trono. Hay cinco respuestas.</p>
+          <button type="button" class="hell__pic shot" data-full="assets/img/capturas/infierno.webp"><img src="assets/img/capturas/infierno-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El héroe ante un sello mágico, en las puertas del abismo"><span class="shot__cap">Las puertas del abismo</span></button>
         </div>
-        <div class="bug panel reveal" id="reportar">
-          <div class="bug__icon" aria-hidden="true">
-            <svg viewBox="0 0 13 13" width="64" height="64" shape-rendering="crispEdges"><path d="M5 1h3v1h1v1H4V2h1zM3 4h7v1h1v5h-1v1H9v1H4v-1H3v-1H2V5h1z" fill="#7bd36b"/><path d="M6 4h1v8H6z" fill="#2f6b2a"/><path d="M1 5h1v1H1zM11 5h1v1h-1zM0 8h2v1H0zM11 8h2v1h-2zM1 11h1v1H1zM11 11h1v1h-1z" fill="#7bd36b"/><path d="M4 6h1v1H4zM8 6h1v1H8z" fill="#ffe08a"/></svg>
-          </div>
-          <div class="bug__body">
-            <h3 class="bug__title">¿Encontraste un error?</h3>
-            <p>Escríbenos y cuéntanos qué pasó, qué estabas haciendo y si pasa siempre. Desde el juego también puedes hacerlo: <b>Pausa → Reportar un error</b> (el correo sale ya con tu versión y dónde estabas).</p>
-            <a class="btn btn--bug" href="mailto:andresmontalvo2222@gmail.com?subject=Error%20en%20ERYNDOR&amp;body=Hola%2C%20encontr%C3%A9%20un%20error%20en%20ERYNDOR.%0A%0A%C2%BFQu%C3%A9%20pas%C3%B3%3F%0A%0A%0A%C2%BFQu%C3%A9%20estabas%20haciendo%20justo%20antes%3F%0A%0A%0A%C2%BFPasa%20siempre%20o%20solo%20a%20veces%3F%0A%0A%0AVersi%C3%B3n%20del%20juego%3A%20%0AWindows%3A%20">
-              <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path d="M1 3h14v10H1zM2 4v1h1v1h1v1h1v1h1v1h4V8h1V7h1V6h1V5h1V4zM2 7v5h12V7h-1v1h-1v1h-1v1H5V9H4V8H3V7z"/></svg>
-              <span>Reportar un error</span>
-            </a>
-            <p class="bug__mail">andresmontalvo2222@gmail.com</p>
-          </div>
+        <button type="button" class="hell__devil" data-foe="diablo" aria-label="El Diablo: hacer que ataque"><span class="foe" data-sprite></span></button>
+      </div>
+    </section>
+
+    <!-- ===== el Vacío ===== -->
+    <section class="void" id="vacio" data-music="vacio" aria-labelledby="t-vac">
+      <div class="wrap">
+        <header class="void__head"><h2 id="t-vac">El Vacío</h2><p>Más allá del Infierno no hay nada. Son ocho regiones de nada, sobre un cielo sin fondo, con puentes que aparecen y desaparecen. Alguien te dará una pista para llegar. Quizá no convenga escucharla.</p></header>
+        <ul class="lords">
+          <li><button type="button" class="lord" data-foe="arbol" aria-label="El Árbol que Recuerda: hacer que ataque"><span class="foe" data-sprite></span></button><h3>El Árbol que Recuerda</h3><p>Cada hoja es el nombre de alguien. Hay una en blanco.</p></li>
+          <li><button type="button" class="lord" data-foe="eco" aria-label="La que Repite: hacer que ataque"><span class="foe" data-sprite></span></button><h3>La que Repite</h3><p>Todo lo que hagas lo hará ella. Después, mejor.</p></li>
+          <li><button type="button" class="lord" data-foe="sepulturero" aria-label="El Sepulturero de Mundos: hacer que ataque"><span class="foe" data-sprite></span></button><h3>El Sepulturero de Mundos</h3><p>Ya ha cavado tu tumba. Ha sido muy cuidadoso con las medidas.</p></li>
+          <li><button type="button" class="lord" data-foe="carcelero" aria-label="El Carcelero del Olvido: hacer que ataque"><span class="foe" data-sprite></span></button><h3>El Carcelero del Olvido</h3><p>No recuerda tu delito. La sentencia, sí.</p></li>
+          <li><button type="button" class="lord" data-foe="leviatan" aria-label="El Leviatán sin Orilla: hacer que ataque"><span class="foe" data-sprite></span></button><h3>El Leviatán sin Orilla</h3><p>La isla en la que estás de pie acaba de parpadear.</p></li>
+          <li><button type="button" class="lord" data-foe="nadie" aria-label="Nadie: hacer que ataque"><span class="foe" data-sprite></span></button><h3>Nadie</h3><p>No hay nadie. Míralo bien.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ===== las estaciones: un cubo que gira al bajar ===== -->
+    <section class="seasons" id="estaciones" data-cubo data-music="camp" aria-labelledby="t-est">
+      <div class="seasons__pin"><div class="wrap seasons__grid">
+        <div class="seasons__text"><h2 id="t-est">La misma plaza, cuatro veces</h2>
+          <div data-estacion><h3>Primavera</h3><p>Pétalos en el aire y lluvia buena para sembrar.</p></div>
+          <div data-estacion><h3>Verano</h3><p>El trigo madura antes. Al mediodía el sol castiga.</p></div>
+          <div data-estacion><h3>Otoño</h3><p>Hojas por todas partes y noches más largas.</p></div>
+          <div data-estacion><h3>Invierno</h3><p>Nieve en los tejados. Hay hierbas que solo brotan ahora.</p></div>
         </div>
+        <div class="cube"><div class="cube__in" data-cubo-in>
+            <figure class="face"><img src="assets/img/capturas/primavera.webp" width="1280" height="720" loading="lazy" decoding="async" alt="La misma aldea en primavera"></figure>
+            <figure class="face"><img src="assets/img/capturas/verano.webp" width="1280" height="720" loading="lazy" decoding="async" alt="La misma aldea en verano"></figure>
+            <figure class="face"><img src="assets/img/capturas/otono.webp" width="1280" height="720" loading="lazy" decoding="async" alt="La misma aldea en otoño"></figure>
+            <figure class="face"><img src="assets/img/capturas/invierno.webp" width="1280" height="720" loading="lazy" decoding="async" alt="La misma aldea en invierno"></figure>
+        </div></div>
+      </div></div>
+    </section>
+
+    <!-- ===== la vida entre batallas ===== -->
+    <section class="life" id="vida" data-music="camp" aria-labelledby="t-vid">
+      <div class="wrap life__grid">
+        <h2 id="t-vid">Y cuando no peleas</h2>
+        <dl class="notes">
+          <div><dt>Una base tuya</dt><dd>Construyes, siembras y pescas. Con doce piezas y una cama libre empiezan a llegar vecinos. Cada cuatro noches, también saqueadores.</dd></div>
+          <div><dt>Cuatro monturas</dt><dd>Caballo, jabalí de guerra, lobo terrible y ciervo de luna. Desde la silla no se pelea.</dd></div>
+          <div><dt>Gatos</dt><dd>Se ganan con carne. Te siguen y arañan a los monstruos.</dd></div>
+          <div><dt>Estaciones</dt><dd>Pétalos, luciérnagas, hojas y nieve. Cada una trae su clima y una hierba que solo brota entonces.</dd></div>
+          <div><dt>Ocho enfermedades</dt><dd>De la gripe al mal de ceniza. Hay médico en cada pueblo, y puedes aprender el oficio.</dd></div>
+          <div><dt>Encargos de la corona</dt><dd>Audiencias, desfiles, torneos, asedios y alguna conspiración.</dd></div>
+          <div><dt>Mazmorras que cambian</dt><dd>Se trazan con la semilla de tu mundo: otra partida, otras salas.</dd></div>
+          <div><dt>Música propia</dt><dd>Cada región suena distinta de día y de noche. Actívala aquí abajo: es la del juego.</dd></div>
+        </dl>
+        <details class="fold"><summary>Lo que trajo la 1.1.0</summary><p>Gatos compañeros, menú de gráficos para PC y teléfono, controles táctiles nuevos, montañas escalables con cumbres y cofres, y el editor de la barra rápida.</p></details>
+        <details class="fold"><summary>Lo que trajo la 1.0.8</summary><p>Las Tierras del Sur con 23 biomas, crecidas en el Delta, cacerías con recompensa, esqueletos que se levantan, el Pantano Venenoso y el Rey Aldric en su trono.</p></details>
+      </div>
+    </section>
+
+    <section class="gallery" id="galeria" data-music="reinos" aria-labelledby="t-gal">
+      <div class="ring" data-anillo><div class="ring__pin">
+        <header class="wrap"><h2 id="t-gal">Capturas del juego</h2><p>Gira al bajar. Pulsa una para verla entera.</p></header>
+        <div class="ring__view"><div class="ring__in" data-anillo-in>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/combate.webp"><img src="assets/img/capturas/combate.webp" width="640" height="360" loading="lazy" decoding="async" alt="Combate en el bosque"><span class="shot__cap">Combate en el bosque</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/aurelith-plaza.webp"><img src="assets/img/capturas/aurelith-plaza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La plaza de Aurelith"><span class="shot__cap">La plaza de Aurelith</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/diablo-tridentes.webp"><img src="assets/img/capturas/diablo-tridentes-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Diablo hace llover tridentes"><span class="shot__cap">El Diablo hace llover tridentes</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/barco.webp"><img src="assets/img/capturas/barco.webp" width="640" height="360" loading="lazy" decoding="async" alt="Travesía entre los dos continentes"><span class="shot__cap">Travesía entre los dos continentes</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/coloso-puas.webp"><img src="assets/img/capturas/coloso-puas-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Coloso levanta su hielo"><span class="shot__cap">El Coloso levanta su hielo</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/mirasol-trono.webp"><img src="assets/img/capturas/mirasol-trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El trono de Mirasol"><span class="shot__cap">El trono de Mirasol</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/leviatan.webp"><img src="assets/img/capturas/leviatan.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Leviatán sin Orilla"><span class="shot__cap">El Leviatán sin Orilla</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/valgrimm.webp"><img src="assets/img/capturas/valgrimm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Valgrimm bajo la nieve"><span class="shot__cap">Valgrimm bajo la nieve</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/montura.webp"><img src="assets/img/capturas/montura-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Un ciervo de luna en otoño"><span class="shot__cap">Un ciervo de luna en otoño</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/nadie-pelea.webp"><img src="assets/img/capturas/nadie-pelea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Nadie"><span class="shot__cap">Nadie</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/gorgrak-estandarte.webp"><img src="assets/img/capturas/gorgrak-estandarte-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Gorgrak planta su estandarte"><span class="shot__cap">Gorgrak planta su estandarte</span></button>
+          <button type="button" class="ring__card shot" data-full="assets/img/capturas/noche-noxheim.webp"><img src="assets/img/capturas/noche-noxheim-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Fiesta nocturna en Noxheim"><span class="shot__cap">Fiesta nocturna en Noxheim</span></button>
+        </div></div>
+      </div></div>
+      <div class="wrap"><div class="filters" role="group" aria-label="Filtrar capturas"><button type="button" data-filter="" aria-pressed="true">Todas</button><button type="button" data-filter="reinos" aria-pressed="false">Reinos</button><button type="button" data-filter="mundo" aria-pressed="false">Mundo</button><button type="button" data-filter="jefes" aria-pressed="false">Jefes</button><button type="button" data-filter="infierno" aria-pressed="false">Infierno</button><button type="button" data-filter="vacio" aria-pressed="false">Vacío</button></div>
+      <ul class="shots" data-shots>
+        <li data-g="jefes" class="wide"><button type="button" class="shot" data-full="assets/img/capturas/coloso-ventisca.webp"><img src="assets/img/capturas/coloso-ventisca.webp" width="640" height="360" loading="lazy" decoding="async" alt="La ventisca del Coloso"><span class="shot__cap">La ventisca del Coloso</span></button></li>
+        <li data-g="reinos"><button type="button" class="shot" data-full="assets/img/capturas/trono.webp"><img src="assets/img/capturas/trono-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Un salón del trono"><span class="shot__cap">Un salón del trono</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/fortaleza.webp"><img src="assets/img/capturas/fortaleza-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Una de las diez fortalezas"><span class="shot__cap">Una de las diez fortalezas</span></button></li>
+        <li data-g="reinos"><button type="button" class="shot" data-full="assets/img/capturas/audiencia.webp"><img src="assets/img/capturas/audiencia-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Audiencia con la reina Samira"><span class="shot__cap">Audiencia con la reina Samira</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/online.webp"><img src="assets/img/capturas/online-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Lyra, otra jugadora, en tu mundo"><span class="shot__cap">Lyra, otra jugadora, en tu mundo</span></button></li>
+        <li data-g="jefes"><button type="button" class="shot" data-full="assets/img/capturas/diablo-pacto.webp"><img src="assets/img/capturas/diablo-pacto-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El pacto: sigue el sello dorado"><span class="shot__cap">El pacto: sigue el sello dorado</span></button></li>
+        <li data-g="jefes"><button type="button" class="shot" data-full="assets/img/capturas/coloso-puas.webp"><img src="assets/img/capturas/coloso-puas-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Coloso levanta su hielo"><span class="shot__cap">El Coloso levanta su hielo</span></button></li>
+        <li data-g="jefes"><button type="button" class="shot" data-full="assets/img/capturas/gorgrak-estandarte.webp"><img src="assets/img/capturas/gorgrak-estandarte-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Gorgrak planta su estandarte"><span class="shot__cap">Gorgrak planta su estandarte</span></button></li>
+        <li data-g="reinos"><button type="button" class="shot" data-full="assets/img/capturas/comedor.webp"><img src="assets/img/capturas/comedor-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El comedor real de Valtherion"><span class="shot__cap">El comedor real de Valtherion</span></button></li>
+        <li data-g="vacio" class="wide"><button type="button" class="shot" data-full="assets/img/capturas/grietas.webp"><img src="assets/img/capturas/grietas.webp" width="640" height="360" loading="lazy" decoding="async" alt="El cielo del Vacío se agrieta"><span class="shot__cap">El cielo del Vacío se agrieta</span></button></li>
+        <li data-g="jefes"><button type="button" class="shot" data-full="assets/img/capturas/nadie-pelea.webp"><img src="assets/img/capturas/nadie-pelea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Nadie, al final del Vacío"><span class="shot__cap">Nadie, al final del Vacío</span></button></li>
+        <li data-g="jefes"><button type="button" class="shot" data-full="assets/img/capturas/diablo-tridentes.webp"><img src="assets/img/capturas/diablo-tridentes-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Llueven tridentes en el Trono del Diablo"><span class="shot__cap">Llueven tridentes en el Trono del Diablo</span></button></li>
+        <li data-g="reinos"><button type="button" class="shot" data-full="assets/img/capturas/biblioteca.webp"><img src="assets/img/capturas/biblioteca-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La biblioteca de Noxheim"><span class="shot__cap">La biblioteca de Noxheim</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/tormenta.webp"><img src="assets/img/capturas/tormenta-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Tormenta y remolinos en la costa"><span class="shot__cap">Tormenta y remolinos en la costa</span></button></li>
+        <li data-g="infierno"><button type="button" class="shot" data-full="assets/img/capturas/cristal.webp"><img src="assets/img/capturas/cristal-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Lluvia de cristal"><span class="shot__cap">Lluvia de cristal</span></button></li>
+        <li data-g="infierno"><button type="button" class="shot" data-full="assets/img/capturas/infierno.webp"><img src="assets/img/capturas/infierno-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Las puertas del abismo"><span class="shot__cap">Las puertas del abismo</span></button></li>
+        <li data-g="vacio"><button type="button" class="shot" data-full="assets/img/capturas/arbol-pelea.webp"><img src="assets/img/capturas/arbol-pelea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Árbol que Recuerda"><span class="shot__cap">El Árbol que Recuerda</span></button></li>
+        <li data-g="vacio"><button type="button" class="shot" data-full="assets/img/capturas/carcelero-pelea.webp"><img src="assets/img/capturas/carcelero-pelea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El Carcelero del Olvido"><span class="shot__cap">El Carcelero del Olvido</span></button></li>
+        <li data-g="reinos"><button type="button" class="shot" data-full="assets/img/capturas/noche-ytzala.webp"><img src="assets/img/capturas/noche-ytzala-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Luciérnagas en Ytzalá"><span class="shot__cap">Luciérnagas en Ytzalá</span></button></li>
+        <li data-g="reinos" class="wide"><button type="button" class="shot" data-full="assets/img/capturas/coronacion.webp"><img src="assets/img/capturas/coronacion.webp" width="640" height="360" loading="lazy" decoding="async" alt="Una coronación en Mirasol"><span class="shot__cap">Una coronación en Mirasol</span></button></li>
+        <li data-g="vacio"><button type="button" class="shot" data-full="assets/img/capturas/remolinos.webp"><img src="assets/img/capturas/remolinos-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El mar de oscuridad"><span class="shot__cap">El mar de oscuridad</span></button></li>
+        <li data-g="infierno"><button type="button" class="shot" data-full="assets/img/capturas/fisura.webp"><img src="assets/img/capturas/fisura-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Una fisura en el Infierno"><span class="shot__cap">Una fisura en el Infierno</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/mascotas.webp"><img src="assets/img/capturas/mascotas-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Mascotas y sus hechizos"><span class="shot__cap">Mascotas y sus hechizos</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/base.webp"><img src="assets/img/capturas/base-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Tu base, con vecinos y torres"><span class="shot__cap">Tu base, con vecinos y torres</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/costa.webp"><img src="assets/img/capturas/costa-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El muelle, antes de zarpar"><span class="shot__cap">El muelle, antes de zarpar</span></button></li>
+        <li data-g="vacio"><button type="button" class="shot" data-full="assets/img/capturas/portal-vacio.webp"><img src="assets/img/capturas/portal-vacio-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El portal de vuelta"><span class="shot__cap">El portal de vuelta</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/aldea.webp"><img src="assets/img/capturas/aldea-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="La aldea donde empiezas"><span class="shot__cap">La aldea donde empiezas</span></button></li>
+        <li data-g="vacio"><button type="button" class="shot" data-full="assets/img/capturas/vacio.webp"><img src="assets/img/capturas/vacio-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="Las Tierras Fragmentadas"><span class="shot__cap">Las Tierras Fragmentadas</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/arbol-habilidades.webp"><img src="assets/img/capturas/arbol-habilidades-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El árbol de habilidades del Caballero"><span class="shot__cap">El árbol de habilidades del Caballero</span></button></li>
+        <li data-g="mundo"><button type="button" class="shot" data-full="assets/img/capturas/mapa.webp"><img src="assets/img/capturas/mapa-sm.webp" width="640" height="360" loading="lazy" decoding="async" alt="El mapa del juego, con la tecla M"><span class="shot__cap">El mapa del juego, con la tecla M</span></button></li>
+      </ul></div>
+      <dialog class="lightbox" id="lightbox" aria-label="Captura ampliada"><img alt=""><p></p><button type="button" data-lb="-1" aria-label="Captura anterior">&lt;</button><button type="button" data-lb="1" aria-label="Captura siguiente">&gt;</button><form method="dialog"><button aria-label="Cerrar">X</button></form></dialog>
+    </section>
+
+    <section class="get" id="descargar" data-music="camp" aria-labelledby="t-des">
+      <div class="wrap">
+        <header class="head"><h2 id="t-des">Descarga ERYNDOR</h2><p data-release-status aria-live="polite">Gratis, sin anuncios y sin ventajas de pago.</p></header>
+        <div class="get__grid">
+          <article class="box get__pc">
+            <h3>Windows</h3>
+            <a class="btn btn--gold btn--xl" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases/latest" data-download-main rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path fill="currentColor" d="M7 1h2v8h2V7h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V7h2v2h2zM2 13h12v2H2z"/></svg><span data-download-label>Descargar para PC</span></a>
+            <p class="get__meta" data-release-meta>Windows 10 y 11 de 64 bits</p>
+            <ol><li>Descomprime el .zip en una carpeta tuya, no en «Archivos de programa».</li><li>Abre <code>ERYNDOR.exe</code>. Si sale «Windows protegió su PC», pulsa <em>Más información</em> y <em>Ejecutar de todas formas</em>: el juego aún no tiene firma digital.</li><li>Cuando haya versión nueva, el juego te avisa y se actualiza.</li></ol>
+          </article>
+          <article class="box get__phone">
+            <h3>Android</h3>
+            <a class="btn btn--gold btn--xl" href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases/latest" data-download-android rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18"><path fill="currentColor" d="M7 1h2v8h2V7h2v2h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4V9H3V7h2v2h2zM2 13h12v2H2z"/></svg><span>Descargar el .apk</span></a>
+            <p class="get__meta" data-android-meta>Android 8 o superior</p>
+            <ol><li>Abre el .apk desde Descargas.</li><li>Tu teléfono pedirá permiso para instalar apps de tu navegador: concédelo solo para este paso.</li><li>Entra con la misma cuenta que en el PC y tus partidas de la nube aparecen.</li></ol>
+          </article>
+        </div>
+        <details class="fold"><summary>Requisitos</summary>
+          <div class="scroll"><table><thead><tr><th scope="col">PC</th><th scope="col">Mínimo</th><th scope="col">Recomendado</th></tr></thead><tbody>
+            <tr><th scope="row">Procesador</th><td>4 núcleos a 2,5 GHz</td><td>6 núcleos a 3,0 GHz</td></tr>
+            <tr><th scope="row">Memoria</th><td>8 GB</td><td>16 GB</td></tr>
+            <tr><th scope="row">Gráficos</th><td>DirectX 11 con 2 GB</td><td>DirectX 12 con 4 GB</td></tr>
+            <tr><th scope="row">Espacio</th><td>2 GB</td><td>2 GB en SSD</td></tr></tbody></table></div>
+          <p>Son cifras estimadas a partir de lo que carga el juego. Para jugar en línea hace falta internet en los dos aparatos.</p></details>
+        <details class="fold"><summary>Controles en PC</summary>
+          <ul class="keys"><li><kbd>WASD</kbd> moverse</li><li><kbd>Shift</kbd> correr</li><li><kbd>J</kbd> atacar</li><li><kbd>K</kbd> golpe fuerte</li><li><kbd>Espacio</kbd> rodar</li><li><kbd>Ctrl</kbd> bloquear</li><li><kbd>F</kbd> parry</li><li><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> habilidades</li><li><kbd>E</kbd> hablar, abrir, recoger</li><li><kbd>Q</kbd> <kbd>R</kbd> usar y cambiar objeto</li><li><kbd>I</kbd> bolsa</li><li><kbd>C</kbd> ficha</li><li><kbd>H</kbd> árbol de habilidades</li><li><kbd>M</kbd> mapa</li><li><kbd>Tab</kbd> diario</li><li><kbd>T</kbd> ocultar misiones</li><li><kbd>N</kbd> montura</li><li><kbd>B</kbd> construir</li><li><kbd>Y</kbd> álbum</li></ul><p>En el teléfono todo está en pantalla, abajo, al alcance del pulgar. Hay modo zurdo.</p></details>
+      </div>
+    </section>
+
+    <section class="faq" id="preguntas" data-music="camp" aria-labelledby="t-faq">
+      <div class="wrap faq__grid"><h2 id="t-faq">Preguntas que nos hacen</h2><div>
+          <details class="fold"><summary>¿Cuánto cuesta?</summary><p>Nada. No tiene anuncios ni compras. Quien quiera puede donar, y donar no da ventajas.</p></details>
+          <details class="fold"><summary>¿Puedo jugar en PC con alguien que está en el teléfono?</summary><p>Sí. Hasta ocho personas en el mismo mundo, mezclando Windows y Android. Todos necesitan la misma versión del juego.</p></details>
+          <details class="fold"><summary>¿Necesito internet?</summary><p>Para jugar solo, no. Hace falta para jugar en línea, guardar en la nube y descargar versiones nuevas.</p></details>
+          <details class="fold"><summary>¿Mis partidas de versiones anteriores sirven?</summary><p>Sí, siguen funcionando en la 1.2.0.</p></details>
+          <details class="fold"><summary>¿Cómo paso mi partida del PC al teléfono?</summary><p>Inicia sesión con la misma cuenta en los dos y guarda en la nube. La partida aparece en el otro aparato.</p></details>
+          <details class="fold"><summary>¿Hay versión para iPhone o Mac?</summary><p>Por ahora no. ERYNDOR está en Windows y Android.</p></details>
+          <details class="fold"><summary>¿Cómo llego al Vacío?</summary><p>Primero hay que pasar por el Infierno. Hay gente en la Tierra que sabe más de lo que dice: habla con ella.</p></details>
+      </div></div>
+    </section>
+
+    <section class="guild" id="comunidad" data-music="camp" aria-labelledby="t-com">
+      <div class="wrap"><div class="box guild__box">
+        <div><h2 id="t-com">Hay sitio junto a la hoguera</h2><p>En el Discord encuentras compañía para jugar en línea, te enteras de las versiones nuevas y hablas con quienes hacemos el juego.</p></div>
+        <div class="guild__go"><a class="btn btn--discord btn--xl" href="https://discord.gg/ZSVQQ26pX9" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" fill-rule="evenodd" d="M4 2h8v1h1v1h1v7h-1v1h-2v1H9v-1H7v1H5v-1H3v-1H2V4h1V3h1zM5 7v2h2V7zM9 7v2h2V7z"/></svg><span>Entrar al Discord</span></a>
+          <a class="btn" href="https://wa.me/573152738241?text=Hola%2C%20vengo%20de%20la%20web%20de%20ERYNDOR" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a></div>
+      </div></div>
+    </section>
+
+    <section class="makers" id="creadores" data-music="camp" aria-labelledby="t-cre">
+      <div class="wrap makers__grid">
+        <div><h2 id="t-cre">Lo hacemos dos personas</h2>
+          <div class="maker"><span class="maker__face" aria-hidden="true"><i data-creator="knight"></i></span><p><b>Takizawa</b> (AndresTaki) escribió la historia y programó lo que se mueve: combate, héroes, jefes, mundo y juego en línea.</p></div>
+          <div class="maker"><span class="maker__face" aria-hidden="true"><i data-creator="mage"></i></span><p><b>Etho</b> lleva el diseño, la música y el arte: el aspecto y el sonido de Eryndor.</p></div></div>
+        <div class="box support" id="apoyar"><h3>Si quieres echar una mano</h3><p>El juego es gratis. Las donaciones pagan los servidores del juego en línea y las partidas en la nube, y nos dan tiempo para seguir. No dan ventajas dentro del juego.</p><a class="btn btn--gold" href="https://paypal.me/takizawa23" target="_blank" rel="noopener noreferrer">Donar con PayPal</a> <a class="btn" href="https://www.paypal.com/donate/?business=andresmontalvo2222%40gmail.com&amp;item_name=Apoyo%20a%20ERYNDOR&amp;currency_code=USD" target="_blank" rel="noopener noreferrer">Donar con tarjeta</a>
+          <h3 id="reportar">¿Algo falla?</h3><p>Desde el juego: <b>Pausa, Reportar un error</b>. O escríbenos y cuenta qué estabas haciendo.</p><a class="btn" href="mailto:andresmontalvo2222@gmail.com?subject=Error%20en%20ERYNDOR&amp;body=Hola%2C%20encontr%C3%A9%20un%20error%20en%20ERYNDOR.%0A%0A%C2%BFQu%C3%A9%20pas%C3%B3%3F%0A%0A%0A%C2%BFQu%C3%A9%20estabas%20haciendo%20justo%20antes%3F%0A%0A%0A%C2%BFPasa%20siempre%20o%20solo%20a%20veces%3F%0A%0A%0AVersi%C3%B3n%20del%20juego%3A%20%0AEquipo%20(PC%20o%20tel%C3%A9fono)%3A%20">Reportar un error</a></div>
       </div>
     </section>
   </main>
 
-  <!-- ============================================================ pie -->
-  <footer class="footer">
-    <div class="container footer__inner">
-      <div>
-        <p class="footer__brand">ERYNDOR</p>
-        <p>El Ascenso del Mortal · Creado por AndresTaki y Etho</p>
-      </div>
-      <p class="footer__credits">
-        Personajes base: Tiny RPG Character Asset Packs · Bosque: pixel_16 woods · Granja: Cute Fantasy · Catacumbas: Szadi art.
-        Música, efectos y el resto del arte, hechos para el juego.
-      </p>
-      <p class="footer__legal">© <span data-year>2026</span> AndresTaki y Etho · <a href="#reportar">Reportar un error</a> · <a href="https://discord.gg/3n842dcyAB" target="_blank" rel="noopener noreferrer">Discord</a> · <a href="https://wa.me/573152738241" target="_blank" rel="noopener noreferrer">WhatsApp</a> · <a href="https://paypal.me/takizawa23" target="_blank" rel="noopener noreferrer">♥ Apoyar con PayPal</a></p>
-    </div>
-  </footer>
+  <footer class="foot"><div class="wrap">
+    <p><b>ERYNDOR: El Ascenso del Mortal</b> · © <span data-year>2026</span> AndresTaki y Etho</p>
+    <p>Personajes base: Tiny RPG Character Asset Packs. Bosque: pixel_16 woods. Granja: Cute Fantasy. Catacumbas: Szadi art. El resto del arte, la música y los efectos se hicieron para el juego.</p>
+    <p><a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases" rel="noopener">Todas las versiones</a> · <a href="cuenta.html" data-account-link>Tu cuenta</a> · <a href="https://discord.gg/ZSVQQ26pX9" target="_blank" rel="noopener noreferrer">Discord</a> · <a href="#inicio">Volver arriba</a></p>
+  </div></footer>
 
-  <!-- ============================================================ sonido -->
-  <div class="sound" data-sound>
-    <button type="button" class="sound__btn" aria-pressed="false" data-sound-toggle>
-      <span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="sound__label" data-sound-label>Activar música</span>
-    </button>
-    <label class="sound__vol"><span class="visually-hidden">Volumen</span><input type="range" min="0" max="100" value="55" data-sound-volume></label>
-  </div>
+  <div class="sound" data-sound><button type="button" aria-pressed="false" data-sound-toggle><span class="sound__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span data-sound-label>Activar música</span></button><label><span class="visually-hidden">Volumen</span><input type="range" min="0" max="100" value="55" data-sound-volume></label></div>
   <p class="toast" data-toast role="status" aria-live="polite"></p>
 </body>
 </html>
