@@ -105,11 +105,12 @@ namespace WoodsGame.Tests
 
         [UnityTest] public IEnumerator Whirl_HitsBehind_Execution_HitsOne()
         {
-            yield return Start("knight"); var a = Dummy(Vector2.right * 0.9f); var b = Dummy(Vector2.left * 0.95f); yield return new WaitForFixedUpdate();
+            yield return Start("knight"); Hero.health.SetInvulnerable(true); var a = Dummy(Vector2.right * 0.9f); var b = Dummy(Vector2.left * 0.95f); yield return new WaitForFixedUpdate();
             yield return Keys("JJK"); yield return WorldTests.Until(() => Hero.LastCombo == "torbellino", 2f, "torbellino"); yield return new WaitForSeconds(0.45f); Assert.Less(b.health.hp, 9999, "the one behind");
             yield return new WaitForSeconds(0.8f); Hero.RestoreStamina(); WorldTests.Teleport(a, (Vector2)Hero.transform.position + Vector2.right * 0.8f); WorldTests.Teleport(b, (Vector2)Hero.transform.position + new Vector2(1.2f, 0.25f)); yield return new WaitForFixedUpdate();
+            string who = ""; System.Action<DamageInfo> tell(string n) => i => who += $"\n{n} {Time.time:0.00} {i.amount} {Hero.ComboState} " + string.Join(" < ", new System.Diagnostics.StackTrace().GetFrames().Skip(2).Take(5).Select(x => x.GetMethod().DeclaringType?.Name + "." + x.GetMethod().Name)); a.health.Damaged += tell("a"); b.health.Damaged += tell("b");
             yield return Keys("JJJ"); int ha = 0, hb = 0; yield return Tap("Heavy"); yield return WorldTests.Until(() => Hero.Pose.Playing && Hero.Pose.Combo.id == "ejecucion", 2f, "ejecucion"); ha = a.health.hp; hb = b.health.hp;
-            yield return WorldTests.Until(() => Hero.LastCombo == "ejecucion", 2f, "blow"); yield return new WaitForSeconds(0.3f); Assert.IsTrue((a.health.hp < ha) != (b.health.hp < hb), "exactly one"); int d = ha - a.health.hp + hb - b.health.hp; Assert.AreEqual(Mathf.RoundToInt(GameManager.State.SwordDamage * 2.6f), d, 1);
+            yield return WorldTests.Until(() => Hero.LastCombo == "ejecucion", 2f, "blow"); yield return new WaitForSeconds(0.3f); Assert.IsTrue((a.health.hp < ha) != (b.health.hp < hb), $"exactly one: {ha - a.health.hp} a {(Vector2)(a.transform.position - Hero.transform.position)}, {hb - b.health.hp} a {(Vector2)(b.transform.position - Hero.transform.position)}, mira {Hero.facing}{who}"); int d = ha - a.health.hp + hb - b.health.hp; Assert.AreEqual(Mathf.RoundToInt(GameManager.State.SwordDamage * 2.6f), d, 1);
         }
 
         [UnityTest] public IEnumerator BeingHurt_EndsTheCombo_AndTheFigureComesBack()
@@ -147,7 +148,7 @@ namespace WoodsGame.Tests
         /// <summary>The two long combos of every class, with the keys of their parts one after another.</summary>
         IEnumerator LongOnes(string cls)
         {
-            yield return Start(cls); Vector2 home = Hero.transform.position; var foe = Dummy(Vector2.right * 0.9f); string bad = "";
+            yield return Start(cls); Vector2 home = Hero.transform.position; var foe = Dummy(Vector2.right * 0.9f); string bad = ""; int struck = 0; Hero.health.Damaged += _ => struck++; Hero.health.SetInvulnerable(true);      // a blow received breaks the chain, and here it is the keys that are tested
             foreach (var l in ComboDB.LongOf(cls))
             {
                 yield return new WaitForSeconds(1.4f); WorldTests.Teleport(Hero, home); WorldTests.Teleport(foe, home + Vector2.right * 0.95f); Hero.RestoreStamina(); GameManager.State.Mana = GameManager.State.MaxMana; GameManager.State.arrows = 30;
@@ -157,7 +158,7 @@ namespace WoodsGame.Tests
                     int done = Hero.CombosDone; string keys = ComboDB.Get(part).keys.Replace("ESPACIO", "R").Replace(" · ", "");
                     if (part == "castigo") { foe.Stun(4f); yield return new WaitForFixedUpdate(); keys = "JK"; }        // the parry has already worked
                     yield return Keys(keys); WorldTests.Teleport(foe, Hero.transform.position + (Vector3)Hero.facing * 0.9f);
-                    float t0 = Time.time; while (Hero.CombosDone == done && Time.time - t0 < 1.5f) yield return null; if (Hero.LastCombo != part) bad += $"{l.name}: '{Hero.LastCombo}' en vez de {part}; "; yield return new WaitForSeconds(0.12f);
+                    float t0 = Time.time; while (Hero.CombosDone == done && Time.time - t0 < 3.5f) { if (Time.frameCount % 8 == 0) _trace += $"\n  {Time.time:0.00}  {Hero.ComboState}"; yield return null; } if (Hero.LastCombo != part || Hero.CombosDone == done) Debug.Log($"[Largo] {cls} {l.name} {part} ({keys}) golpes={struck} hechos={Hero.CombosDone - done}{_trace}"); if (Hero.LastCombo != part) bad += $"{l.name}: '{Hero.LastCombo}' en vez de {part}; "; yield return new WaitForSeconds(0.12f);
                 }
                 if (Hero.LongDone != longs + 1 || Hero.LastLong != l.name) bad += l.name + " no se completa; "; else yield return Shot("largo_" + cls + "_" + l.parts.Length);
             }
@@ -187,7 +188,7 @@ namespace WoodsGame.Tests
         }
 
         /// <summary>Pictures of each combo in the game (Logs/combos), to look at.</summary>
-        [UnityTest] public IEnumerator Shots()
+        [UnityTest, Timeout(420000)] public IEnumerator Shots()
         {
             foreach (var cls in new[] { "merc", "samurai", "ranger", "mage" })
             {

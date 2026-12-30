@@ -16,6 +16,7 @@ namespace WoodsGame
         public List<float> ties = new List<float>();                         // friendship with the other kingdoms, -100..100
         public List<string> homes = new List<string>(); public string room = ""; public int roomUntil;
         public int guard, guardDay, stipendDay, courtDay, siegeDay; public bool plot, plotTold; public int eventDay, events, crownDay, giftDay, tick;      // guard rounds served · the conspiracy
+        public bool banned, pass, told, wary; public int drawn, lawDay, killed;      // the law of the capitals (CityLaw): gates closed · fine paid · it wrote to the others · it has been told about you
     }
 
     /// <summary>The six kingdoms (2026-12-26): who rules, who whispers in their ear, what they are proud of. The cities themselves are in

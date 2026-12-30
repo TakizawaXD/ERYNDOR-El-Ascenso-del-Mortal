@@ -279,7 +279,7 @@ namespace WoodsGame
             PollKeyboard(cur);
             if (_working || !gameObject.activeSelf) return;
 
-            if ((Input.GetKeyDown(KeyCode.Escape) || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
+            if ((Input.GetKeyDown(KeyCode.Escape) || GameInput.RightClick || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Tab)) { Move(shift ? -1 : 1); return; }
             if (Input.GetKeyDown(KeyCode.UpArrow)) { Move(-1); return; }

@@ -43,6 +43,14 @@ namespace WoodsGame
             return p;
         }
 
+        [HideInInspector] public int bounces; MirrorCrystal _mirror; float _mirrorAt;
+        /// <summary>A mirror gives it back: it is the hero's now, whoever shot it, and a little stronger if it was not.</summary>
+        public void Bounce(Vector2 dir, MirrorCrystal by)
+        {
+            bounces++; _mirror = by; _mirrorAt = Time.time; _born = Time.time; float speed = Mathf.Max(5f, _rb.linearVelocity.magnitude); if (team == Team.Enemy) { team = Team.Player; damage = Mathf.CeilToInt(damage * 1.5f); var hero = PlayerController.Current; _owner = hero ? hero.transform : null; }
+            _rb.linearVelocity = dir * speed; if (rotateToDirection) transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+        }
+
         /// <summary>Every shot in the air.</summary>
         public static readonly System.Collections.Generic.List<Projectile> Live = new System.Collections.Generic.List<Projectile>();
         public Vector2 Velocity => _rb ? _rb.linearVelocity : Vector2.zero;
@@ -59,6 +67,7 @@ namespace WoodsGame
         {
             if (_owner != null && other.transform.IsChildOf(_owner)) return;
             if (other.GetComponentInParent<Projectile>() || other.GetComponentInParent<Pickup>() || other.GetComponentInParent<LevelExit>()) return;
+            if (other.TryGetComponent<MirrorCrystal>(out var mirror)) { if (mirror == _mirror && Time.time - _mirrorAt < 0.6f) return; if (!mirror.Turn(this)) Impact(); return; }
             var h = other.GetComponentInParent<Health>();
             if (h != null)
             {

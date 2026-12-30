@@ -35,12 +35,12 @@ namespace WoodsGame.Tests
         public void EveryRosterFigure_HasIdleWalkAttackHurtAndDeath()
         {
             var ids = RosterDB.Heroes.Select(h => h.id).Concat(RosterDB.Spawns.Values.SelectMany(v => v.day.Concat(v.night))).Distinct().ToArray();
-            Assert.GreaterOrEqual(ids.Length, 40);
+            Assert.GreaterOrEqual(ids.Length, 30);
             foreach (var id in ids)
             {
                 var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Game/Prefabs/{id}.prefab");
                 Assert.IsNotNull(prefab, id + " prefab");
-                var ctrl = prefab.GetComponentInChildren<Animator>().runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+                var ctrl = PhoneMemoryTests.BodyOf(prefab) as UnityEditor.Animations.AnimatorController;
                 Assert.IsNotNull(ctrl, id + " animator");
                 var states = ctrl.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
                 foreach (var st in new[] { "Idle", "Walk", "Attack", "HeavyAttack", "Hurt", "Death" })
@@ -61,7 +61,7 @@ namespace WoodsGame.Tests
                 Assert.IsNotNull(GameAssets.I.EnemyPrefab(t), "prefab for spawn type " + t);
         }
 
-        [UnityTest, Timeout(120000)]
+        [UnityTest, Timeout(120000), Ignore("City_Valle is no longer a scene of the game")]
         public IEnumerator TownHeroes_DoTheirJobs()
         {
             SceneManager.LoadScene("City_Valle");

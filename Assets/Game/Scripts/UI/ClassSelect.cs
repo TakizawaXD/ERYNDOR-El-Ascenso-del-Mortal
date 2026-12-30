@@ -255,7 +255,7 @@ namespace WoodsGame
             else if (v != 0) { if (Tab == Page.Sheet) Swap(v); else if (Tab == Page.Colors) { int n = Mathf.Max(1, Garments.Length); _garment = (_garment + v + n) % n; _color = -1; Sfx.Play("select", 0.4f); Refresh(); } else PickRow((_row + v + RowCount) % RowCount); }
             else if (wheel != 0 && RowCount > 0) PickRow(_row + wheel);
             else if (GameInput.Confirm) Choose();
-            else if (GameInput.Pause && Time.unscaledTime - _openedAt > 0.2f) Close();
+            else if (GameInput.Back && Time.unscaledTime - _openedAt > 0.2f) Close();
         }
 
         TouchScreenKeyboard _kb;

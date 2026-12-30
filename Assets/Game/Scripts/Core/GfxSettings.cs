@@ -80,6 +80,16 @@ namespace WoodsGame
             return 2;
         }
 
+        /// <summary>What the look at the phone found (DeviceCheck). What the player set by hand stays, unless the phone cannot carry it.</summary>
+        public static void Settle(int t) { if (Preset < 0 && t > 0 && Mathf.Max(Lights, Vegetation) <= t + 1) return; ApplyTier(t); FramePacing.Target = t == 0 ? 30 : 60; }
+
+        /// <summary>A phone with little memory: fewer things alive around the hero.</summary>
+        public static bool Weak => Mobile && SystemInfo.systemMemorySize < 3300;
+
+        static bool _short;
+        /// <summary>The phone is running out of memory: once, everything to the lowest.</summary>
+        public static void Short() { if (_short) return; _short = true; if (Preset != 0) ApplyTier(0); }
+
         public static string PresetLabel => Preset < 0 ? "Personalizada" : TierNames[Preset];
 
         /// <summary>The first run: write the detected tier so the menus show it.</summary>

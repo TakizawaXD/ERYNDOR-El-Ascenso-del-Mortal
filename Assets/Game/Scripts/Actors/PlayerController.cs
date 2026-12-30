@@ -125,7 +125,7 @@ namespace WoodsGame
         static readonly HashSet<string> _noTrigger = new HashSet<string>();
         public void AbilityLock(float seconds, string trigger)
         {
-            CancelAttackForAbility();
+            CancelAttackForAbility(); if (!string.IsNullOrEmpty(trigger) && trigger != "Interact" && trigger != "PickUp" && trigger != "Roll") Unsheathe();
             Lock(seconds); moveVel = Vector2.zero;
             if (!string.IsNullOrEmpty(trigger) && anim && !_noTrigger.Contains(trigger))
             {
@@ -194,13 +194,14 @@ namespace WoodsGame
                 if (Spend(mv ? rollCost : backstepCost)) { NoteRoll(); lockUntil = 0; Run(mv ? Roll(input) : Backstep()); }
             }
 
-            if (!Locked && BuildMode.Active) SetBlock(false);                  // building (B): the keys place pieces, no fighting
+            if (!Locked && (BuildMode.Active || Fishing.Active)) SetBlock(false);                  // building (B): the keys place pieces, no fighting
             else if (!Locked)
             {
                 bool wantBlock = GameInput.Block && Stamina > 0 && !_attacking;
                 SetBlock(wantBlock);
                 if (wantBlock) TurnToAim();
-                bool light = GameInput.Attack || Buffered('J') || (!_attacking && HoldAttack), strong = !light && (GameInput.Heavy || Buffered('K')); if (light || strong || GameInput.Special || GameInput.Parry || GameInput.AbilitySlot >= 0) TurnToAim();
+                bool rolls = RollAsked && !_attacking, live = !rolls && _keptAt != Time.frameCount;          // the roll he asked for goes first, and then the keys in the order he pressed them
+                bool light = !rolls && ((live && GameInput.Attack) || Buffered('J') || (!_attacking && !Pending && HoldAttack)), strong = !light && !rolls && ((live && GameInput.Heavy) || Buffered('K')); if (light || strong || GameInput.Special || GameInput.Parry || GameInput.AbilitySlot >= 0) TurnToAim();
                 if (light && !_attacking) { if (!TryRiposte() && !LightFollow() && Spend(RangerShoots() ? bowCost : AttackCost)) Run(AttackChain()); }   // Arquera: J shoots
                 else if (light) { }
                 else if (strong && !_attacking && HeavyFollow()) { }                                                           // the finishers (PlayerController.Combos)
@@ -233,7 +234,7 @@ namespace WoodsGame
                 if (moving && ride) Face(Mount.Look(input));
                 else if (moving && !_blocking) { if (!TouchControls.Active || Vector2.Dot(input.normalized, facing) < 0.6f) Face(input); }      // the thumb trembles on the diagonals; he does not
                 else if (moving && _blocking && (facing - Combat.Snap4(input)).sqrMagnitude > 3.5f) { }   // keep the shield up while backing off
-                else if (!moving && !ride) TurnToAim(true);
+                else if (!moving && !ride && !Fishing.Active) TurnToAim(true);
                 SetLocomotion(moving && !ride ? (running ? 1f : 0.5f) : 0f);
                 if (moving && Time.time > _nextStep) { Sfx.Step(transform.position, running ? 0.6f : 0.45f); Footprints.Step(transform.position, input); _nextStep = Time.time + (running ? 0.22f : 0.32f); }
             }
@@ -307,7 +308,7 @@ namespace WoodsGame
         {
             if (_blocking == on) return;
             _blocking = on;
-            if (anim) anim.SetBool(P_Block, on);
+            if (anim) anim.SetBool(P_Block, on); GuardField.Set(this, on);
         }
 
         // ------------------------------------------------------------ actions
@@ -745,6 +746,7 @@ namespace WoodsGame
                 Trigger("Interact");
                 it.Interact(this);
             }
+            else Fishing.Offer(this);                                        // by the water, with a rod
         }
 
         // ------------------------------------------------------------ quick items
@@ -964,7 +966,7 @@ namespace WoodsGame
         void OnAvoided(DamageInfo d)
         {
             if (_avoidKind == 1) return;    // parry: handled in Defend
-            if (_avoidKind == 2) { Trigger("BlockHit"); Sfx.Play("block"); UIRoot.Popup(Body + Vector2.up * 0.5f, "BLOQUEO", UIRoot.Cream); knockVel = d.direction * 2.5f; return; }
+            if (_avoidKind == 2) { Trigger("BlockHit"); if (GuardField.Of(S.Class) != null) GuardField.Struck(this, d.direction); else Sfx.Play("block"); UIRoot.Popup(Body + Vector2.up * 0.5f, "BLOQUEO", UIRoot.Cream); knockVel = d.direction * 2.5f; return; }
             UIRoot.Popup(Body + Vector2.up * 0.5f, "ESQUIVA", UIRoot.Cream);
         }
 
@@ -1005,7 +1007,7 @@ namespace WoodsGame
             // parry: a melee blow inside the window is turned aside and the attacker is stunned
             if (ParryActive && Frontal(d, -0.2f))
             {
-                _avoidKind = 1;
+                _avoidKind = 1; GuardField.Struck(this, d.direction);
                 var e = d.attacker != null ? d.attacker.GetComponentInParent<EnemyController>() : null;
                 if (!d.ranged && e != null) e.Parried(this);
                 Sfx.Play("parry");
@@ -1015,8 +1017,8 @@ namespace WoodsGame
                 StartCoroutine(HitStop(0.08f));
                 d.amount = 0; return d;
             }
-            // shield: frontal hits cost stamina instead of life; a hit you can't afford breaks the guard
-            if (_blocking && Frontal(d, 0.1f))
+            // shield, weapon or dome of force (which covers every side): hits cost stamina instead of life; a hit you can't afford breaks the guard
+            if (_blocking && (Frontal(d, 0.1f) || GuardField.Of(S.Class) != null))
             {
                 float cost = 6f + d.amount * 5f * (d.heavy ? 1.4f : 1f);
                 if (Stamina >= cost)

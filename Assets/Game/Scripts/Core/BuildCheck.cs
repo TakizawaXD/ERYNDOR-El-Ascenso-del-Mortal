@@ -32,9 +32,20 @@ namespace WoodsGame
             foreach (var a in Resources.FindObjectsOfTypeAll<Animator>())
             {
                 var c = a.runtimeAnimatorController; if (c == null) { if (a.gameObject.scene.IsValid() && a.enabled) empty.Add(a.transform.root.name + " (sin controlador)"); continue; }
-                int n = 0; foreach (var k in c.animationClips) if (k != null && k.length > 0f) n++; with++; clips += n; if (n == 0 && c.name != "JefeVacio") empty.Add(c.name);          // JefeVacio: bosses that draw themselves
+                int n = 0; foreach (var k in c.animationClips) if (k != null && k.length > 0f) n++; with++; clips += n; if (n == 0 && c.name != "JefeVacio" && c.name != "CuerpoVacio") empty.Add(c.name);          // JefeVacio: bosses that draw themselves
             }
             Say($"animadores {with}, clips {clips}, sin animaciones {empty.Count}: " + string.Join(", ", empty.Take(20)));
+
+            // and those that wait on the disk (BodyLook, JefeLook): every creature, villager, hero and boss is really inside the build, with its pictures
+            var lost = new List<string>(); int bodies = 0; var stage = new GameObject("Muestra"); stage.transform.position = new Vector3(0, -9000, 0); var show = stage.AddComponent<SpriteRenderer>(); stage.AddComponent<Animator>();
+            var names = new List<string>(); var written = Resources.Load<TextAsset>("Animaciones"); if (written == null) lost.Add("la lista Animaciones.txt"); else foreach (var line in written.text.Split('\n')) if (line.Trim() != "") names.Add(line.Trim());      // written by ReleaseBuilder.AnimationsReady
+            foreach (var n in names)
+            {
+                var q = Resources.LoadAsync<JefeRef>(n); yield return q; var r = q.asset as JefeRef; if (r == null || r.body == null) { lost.Add(n); continue; } bodies++; int good = 0, total = 0;
+                foreach (var k in r.body.animationClips.Distinct()) { total++; if (k == null || k.length <= 0f) continue; show.sprite = null; k.SampleAnimation(stage, 0f); if (show.sprite != null && show.sprite.texture != null) good++; }
+                clips += good; if (total == 0 || good < total) lost.Add($"{n} ({good} de {total})"); if (bodies % 10 == 0) yield return Resources.UnloadUnusedAssets();
+            }
+            Destroy(stage); yield return Resources.UnloadUnusedAssets(); Say($"cuerpos guardados {bodies} de {names.Count}, clips en total {clips}, con fallos {lost.Count}: " + string.Join(", ", lost.Take(20))); foreach (var l in lost) empty.Add(l);
 
             var spots = new List<(string n, Vector2 at)> { ("bosque", new Vector2(187, 239)), ("pueblo", WorldSim.Towns[0].Center) };
             foreach (var r in new[] { "valtherion", "aurelith", "noxheim", "valgrimm", "mirasol", "ytzala" }) { var l = RealmLand.Of(Realms.Get(r)); if (l != null) spots.Add((r, l.gate + Vector2.up * 24f)); }

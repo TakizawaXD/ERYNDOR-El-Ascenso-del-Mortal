@@ -223,7 +223,35 @@ namespace WoodsGame.EditorTools
                     var a = go.AddComponent<EnemyAura>(); a.color = c; a.motes = 5; a.eyeHeight = 0.9f; a.groundRadius = 0.9f; go.AddComponent<CaveForm>();
                 }));
             }
+            l.AddRange(CrystalPrefabs(made)); return l;
+        }
+
+        /// <summary>The creatures of the crystal plains (CaveForms.Crystal): a little sturdier than the common ones, never harder hitting.</summary>
+        static List<GameObject> CrystalPrefabs(List<GameObject> made)
+        {
+            var l = new List<GameObject>();
+            foreach (var (type, name, c) in CaveForms.Crystal)
+            {
+                var from = made.Find(p => p != null && p.name == type); string id = type + CaveForms.CrisTail;
+                if (from == null || !System.IO.File.Exists($"{ProjectRoot}/{Chars}/{id}/{id}_animations.json")) { Debug.LogError($"[GameBuilder] crystal form without base or art: {id} (python Tools/CharAnim/cristalinos.py)"); continue; }
+                l.Add(ActorPrefab(id, id, true, 1, go =>
+                {
+                    var e = go.AddComponent<EnemyController>(); EditorUtility.CopySerialized(from.GetComponent<EnemyController>(), e);
+                    e.typeId = id; e.displayName = name; e.maxHP = Mathf.CeilToInt(e.maxHP * 1.25f); e.xpReward = Mathf.CeilToInt(e.xpReward * 1.3f); e.activeAt = ActiveTime.Always;
+                    var body = from.GetComponent<CircleCollider2D>(); var mine = go.GetComponent<CircleCollider2D>(); mine.radius = body.radius; mine.offset = body.offset;
+                    var a = go.AddComponent<EnemyAura>(); a.color = c; a.motes = 2; a.eyeHeight = 0.9f; a.groundRadius = 0.7f;
+                }));
+            }
             return l;
+        }
+
+        /// <summary>Only the new crystal creatures, without building the world again: -executeMethod WoodsGame.EditorTools.GameBuilder.AddCrystal</summary>
+        public static void AddCrystal()
+        {
+            WoodsArt.EditorTools.CharacterAnimationBuilder.BuildMissing(); var a = AssetDatabase.LoadAssetAtPath<GameAssets>("Assets/Game/Resources/GameAssets.asset"); var all = new List<GameObject>(a.enemyPrefabs);
+            all.RemoveAll(p => p == null || CaveForms.IsCrystal(p.name)); var l = CrystalPrefabs(all);
+            foreach (var p in l) { string path = AssetDatabase.GetAssetPath(p); var g = PrefabUtility.LoadPrefabContents(path); foreach (var sr in g.GetComponentsInChildren<SpriteRenderer>(true)) sr.spriteSortPoint = SpriteSortPoint.Pivot; PrefabUtility.SaveAsPrefabAsset(g, path); PrefabUtility.UnloadPrefabContents(g); }
+            all.AddRange(l); a.enemyPrefabs = all.ToArray(); EditorUtility.SetDirty(a); AssetDatabase.SaveAssets(); Debug.Log($"[GameBuilder] CRISTAL {l.Count} prefabs, {all.Count} en total");
         }
 
         static GameObject HeroPrefab(string id)

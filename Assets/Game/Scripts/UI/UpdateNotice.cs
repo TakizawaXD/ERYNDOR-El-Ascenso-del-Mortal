@@ -6,10 +6,12 @@ namespace WoodsGame
 {
     /// <summary>Main-menu side of the auto-updater: shows the game version in a corner and, when GitHub has a newer
     /// release, a dialog that announces it ("Nueva versión disponible") and installs it on its own with a progress
-    /// bar; the game then restarts in the new version. Checks once per session, only in Windows builds.</summary>
+    /// bar; the game then restarts in the new version. On a phone it gives the link to the new .apk (Offer).</summary>
     public class UpdateNotice : MonoBehaviour
     {
-        static bool _checkedThisSession;
+        /// <summary>It asks again when the menu comes back after this long: on a phone the game stays open for days.</summary>
+        const float AskAgain = 3 * 3600f;
+        static float _askedAt = -AskAgain;
 
         GameObject _dim;
         Text _line1, _line2, _status;
@@ -53,10 +55,39 @@ namespace WoodsGame
 
         void Start()
         {
-            if (!GameUpdater.Supported || _checkedThisSession) return;
-            _checkedThisSession = true;
-            StartCoroutine(Run());
+            Ask();
         }
+        void OnApplicationPause(bool paused) { if (!paused) Ask(); }
+        void Ask()
+        {
+            if (!GameUpdater.Supported || Time.realtimeSinceStartup - _askedAt < AskAgain || _dim == null || _dim.activeSelf || _sheet) return;
+            _askedAt = Time.realtimeSinceStartup; StartCoroutine(Run());
+        }
+
+        GameObject _sheet;
+        /// <summary>The phone's notice (user, 2026-12-29): two buttons for the finger. The link is the .apk itself, so the download starts by itself;
+        /// then the same sheet says how to install it.</summary>
+        public void Offer(string version, string url, System.Action<string> open)
+        {
+            if (string.IsNullOrEmpty(url)) return;
+            Sheet("¡HAY UNA ACTUALIZACIÓN!", $"Tienes la {GameUpdater.CurrentVersion} y ya salió la {version}.\nSe instala encima: tus partidas se conservan.", "DESCARGAR", "AHORA NO", () =>
+            {
+                open(url);
+                Sheet("SE ESTÁ DESCARGANDO", "Mira las descargas de tu teléfono. Cuando termine, toca el archivo ERYNDOR y elige Instalar.", "DESCARGAR OTRA VEZ", "SEGUIR JUGANDO", () => open(url));
+            });
+            Sfx.Play("select", 0.8f);
+        }
+        void Sheet(string title, string body, string yes, string no, System.Action onYes)
+        {
+            const float W = 250, H = 124; CloseSheet();
+            var dim = UIRoot.Rect(transform, "UpdateSheet", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero); dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.07f, 0.82f);
+            var box = UIRoot.Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H)); UIRoot.Backing(box, new Vector2(W, H)); UIRoot.Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = new Vector2(W, H);
+            UIRoot.Label(box, title, new Vector2(0.5f, 1), new Vector2(0, -9), TextAnchor.UpperCenter, UIRoot.Gold);
+            var t = UIRoot.Label(box, body, new Vector2(0.5f, 1), new Vector2(0, -27), TextAnchor.UpperCenter, UIRoot.Cream); t.rectTransform.sizeDelta = new Vector2(W - 24, 40); t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            MenuList.Create(box, new[] { yes, no }, new System.Action[] { onYes, CloseSheet }, new Vector2(0, -H / 2f + 34), Soft, UIRoot.Gold, 14, 150);
+            _sheet = dim.gameObject; dim.SetAsLastSibling(); MenuList.Overlay = _sheet;
+        }
+        void CloseSheet() { if (!_sheet) return; if (MenuList.Overlay == _sheet) MenuList.Overlay = null; Destroy(_sheet); _sheet = null; }
 
         IEnumerator Run()
         {
@@ -64,27 +95,7 @@ namespace WoodsGame
             if (GameUpdater.State != GameUpdater.Phase.Available) yield break;    // up to date or offline: play as usual
 
             // a phone cannot replace itself: offer the new .apk (it installs over this one and keeps the saves)
-            if (!GameUpdater.CanSelfInstall)
-            {
-                _line1.text = $"v{GameUpdater.CurrentVersion}  >  v{GameUpdater.LatestVersion}";
-                _line2.text = "Hay una versión nueva. Descárgala e instálala encima: tus partidas se conservan.";
-                _line2.horizontalOverflow = HorizontalWrapMode.Wrap;
-                _line2.rectTransform.sizeDelta = new Vector2(200, 24);
-                _status.text = "OK: descargar · Atrás: jugar con esta versión";
-                MenuList.Overlay = _dim;
-                _dim.SetActive(true);
-                Sfx.Play("select", 0.8f);
-                yield return new WaitForSecondsRealtime(0.4f);
-                while (true)
-                {
-                    if (GameInput.Confirm || GameInput.Interact) { if (GameUpdater.DownloadUrl != null) Application.OpenURL(GameUpdater.DownloadUrl); break; }
-                    if (GameInput.Pause) break;
-                    yield return null;
-                }
-                _dim.SetActive(false);
-                if (MenuList.Overlay == _dim) MenuList.Overlay = null;
-                yield break;
-            }
+            if (!GameUpdater.CanSelfInstall) { Offer(GameUpdater.LatestVersion, GameUpdater.DownloadUrl, Application.OpenURL); yield break; }
 
             // announce it and update right away
             _line1.text = $"v{GameUpdater.CurrentVersion}  >  v{GameUpdater.LatestVersion}";

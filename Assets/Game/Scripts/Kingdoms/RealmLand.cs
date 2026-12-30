@@ -160,7 +160,7 @@ namespace WoodsGame
             if ((!nature || mill) && !wall && f.Length > 1) go.AddComponent<FrameLoop>().Init(f, 8f); float size = 1; if (tree) { sr.flipX = i % 2 == 0; size = 0.86f + (i * 37 % 29) / 100f; go.transform.localScale = Vector3.one * size; if (nature) go.transform.position = a.at - new Vector2(0, sr.sprite.bounds.min.y * size); }
             if (!wall && !house && !mill && Array.FindIndex(Soft, q => n.Contains(q)) < 0) { var b = go.AddComponent<BoxCollider2D>(); b.size = tree ? new Vector2(0.9f, 0.5f) : n.Contains("big") || n == "log" ? new Vector2(1.3f, 0.5f) : new Vector2(0.6f, 0.4f); b.offset = new Vector2(0, (nature ? sr.sprite.bounds.min.y : 0) + b.size.y / 2f); }
             if (nature) return go; var l = All.Find(q => q.def.id == realm);
-            if (n == "farola" || n == "brasero") LightGlow.Attach(go.transform, new Vector2(0, n == "farola" ? 2.1f : 1f), 3.4f, realm == "noxheim" ? new Color(0.86f, 0.62f, 1f) : new Color(1f, 0.78f, 0.45f), 0.7f);
+            if (n == "farola" || n == "brasero") LightGlow.Attach(go.transform, new Vector2(0, n == "farola" ? 1.8f : 1.05f), 3.4f, realm == "noxheim" ? new Color(0.86f, 0.62f, 1f) : new Color(1f, 0.78f, 0.45f), 0.7f);
             if (house && n != "almacen") { go.AddComponent<BoxCollider2D>().isTrigger = true; var bc = go.GetComponent<BoxCollider2D>(); bc.size = new Vector2(1.6f, 0.6f); bc.offset = new Vector2(0, -0.3f); int k = i; Spot.Add(go, () => UIRoot.ShowDialog(n == "taberna" ? Inn[k % Inn.Length] : Doors[k % Doors.Length]), 1.6f); }
             if (n == "letrero" && l != null) Spot.Add(go, () => UIRoot.ShowDialog("A " + l.def.name.ToUpperInvariant() + "\nSigue el camino hasta la muralla. Las puertas no se cierran."), 1.9f); return go;
         }

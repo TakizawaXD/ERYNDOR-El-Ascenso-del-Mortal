@@ -141,7 +141,7 @@ namespace WoodsGame
             M("tarta_manzana", "Tarta de manzana", MatKind.Healing, 226, 26, "Comida: quita hambre y cura."),
             M("pescado_asado", "Pescado asado", MatKind.Healing, 227, 18, "Comida: quita hambre y cura."),
             M("estofado_pescado", "Estofado de pescado", MatKind.Healing, 228, 34, "Comida: quita hambre y cura."),
-            M("cana", "Caña de pescar", MatKind.Tool, 229, 35, "Úsala mirando al agua. Cuando pique, pulsa E.", "Tiendas (o fabrícala)"),
+            M("cana", "Caña de pescar", MatKind.Tool, 229, 35, "Junto al agua, pulsa E para lanzar. Cuando pique, pulsa E otra vez.", "Tiendas (o fabrícala)"),
             // v2.0: remedies (Illness) and the herb of each season. The recipes are taught by the doctors (Doctors)
             M("jarabe", "Jarabe de miel", MatKind.Healing, 230, 24, "Cura la gripe y la alergia."),
             M("pomada", "Pomada de raíz", MatKind.Healing, 231, 28, "Cura las heridas infectadas."),
@@ -303,7 +303,7 @@ namespace WoodsGame
         /// plus something of its trade or its land.</summary>
         public static (string id, float chance)[] Drops(string typeId, EnemyKind kind)
         {
-            if (CaveForms.Is(typeId)) { var l = new List<(string id, float chance)>(Drops(CaveForms.Base(typeId), kind)); for (int i = 0; i < l.Count; i++) l[i] = (l[i].id, Mathf.Min(1f, l[i].chance * 1.35f)); l.Add(("cristal", 0.18f)); return l.ToArray(); }      // the deep pays better
+            if (CaveForms.Is(typeId)) { var l = new List<(string id, float chance)>(Drops(CaveForms.Base(typeId), kind)); for (int i = 0; i < l.Count; i++) l[i] = (l[i].id, Mathf.Min(1f, l[i].chance * 1.35f)); l.Add(("cristal", CaveForms.IsCrystal(typeId) ? 0.65f : 0.18f)); return l.ToArray(); }      // the deep pays better
             if (BeastDB.Get(typeId) is BeastDB.Row beast) return beast.loot; if (JefeDB.Get(typeId) is JefeDB.Row jefe) return jefe.loot;
             switch (typeId)
             {

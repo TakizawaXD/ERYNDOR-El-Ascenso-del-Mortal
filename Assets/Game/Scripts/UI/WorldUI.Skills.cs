@@ -76,7 +76,7 @@ namespace WoodsGame
             UIRoot.Backing(box, new Vector2(SkW, SkH));
             box.GetChild(box.childCount - 1).SetAsFirstSibling();
             _skTitle = Label(box, "HABILIDADES", new Vector2(0, 1), new Vector2(8, -4), TextAnchor.UpperLeft, SheetGold);
-            _skPoints = Label(box, "", new Vector2(1, 1), new Vector2(-8, -4), TextAnchor.UpperRight, SheetGreen);
+            _skPoints = Label(box, "", new Vector2(1, 1), new Vector2(-20, -4), TextAnchor.UpperRight, SheetGreen);
             // the tabs of the branches
             float tw = (SkW - 16) / 3f;
             for (int b = 0; b < 3; b++)

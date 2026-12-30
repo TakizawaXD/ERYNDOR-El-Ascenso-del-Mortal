@@ -196,7 +196,7 @@ namespace WoodsGame.Tests
         static readonly System.Reflection.BindingFlags Priv = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
 
         /// <summary>Builds with the real rules (cost, room, save) at a place.</summary>
-        static bool BuildAt(string id, Vector2 at)
+        internal static bool BuildAt(string id, Vector2 at)
         {
             var bm = BuildMode.I; var t = typeof(BuildMode); int n = GameManager.State.built.Count;
             t.GetField("_sel", Priv).SetValue(bm, System.Array.FindIndex(BuildMode.Pieces, x => x.id == id)); t.GetField("_at", Priv).SetValue(bm, at);
@@ -211,7 +211,7 @@ namespace WoodsGame.Tests
         }
 
         /// <summary>Open country, with the trees felled as a settler would.</summary>
-        static Vector2 Meadow(PlayerController p)
+        internal static Vector2 Meadow(PlayerController p)
         {
             var wi = WorldInfo.Current;
             for (int i = 0; i < 4000; i++)
@@ -398,7 +398,7 @@ namespace WoodsGame.Tests
                 for (int seed = 1; seed <= 25; seed++)
                 {
                     GameManager.State.worldSeed = seed * 7717; var (m, a, b) = SouthDungeon.Plan(p);
-                    if (!SouthDungeon.Reaches(m, a, b)) bad.Add($"{p.id} seed {seed}: no way to the lair");
+                    if (!SouthDungeon.Reaches(m, a, b)) bad.Add($"{p.id} seed {seed}: no way to the lair"); if (p.kind == "sewer" && SouthDungeon.SewerFault(p) is string f) bad.Add($"{p.id} seed {seed}: {f}");
                     plans.Add(string.Concat(m.Cast<char>()));
                     if (seed == 1) { GameManager.State.worldSeed = 5; SouthDungeon.Plan(p); GameManager.State.worldSeed = 7717; if (!plans.Contains(string.Concat(SouthDungeon.Plan(p).map.Cast<char>()))) bad.Add(p.id + ": the same world changes"); }
                 }

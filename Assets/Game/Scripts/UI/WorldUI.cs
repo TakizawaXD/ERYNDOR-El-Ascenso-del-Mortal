@@ -95,6 +95,7 @@ namespace WoodsGame
             dim.gameObject.AddComponent<Image>().color = new Color(0.03f, 0.02f, 0.06f, 0.55f);
             var box = UIRoot.Rect(dim, "Box", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
             UIRoot.Img(box, GameAssets.I ? GameAssets.I.panel : null, true).rectTransform.sizeDelta = size;
+            ClickAway.On(dim, box, CloseAll, true);                    // its X, and a click outside
             _panels.Add(dim);
             return dim;
         }

@@ -7,7 +7,8 @@ namespace WoodsGame
     /// <summary>Compact game HUD. It is laid out in a 640x360 space drawn at half the size of the game's 320x180 UI canvas,
     /// so it takes a quarter of the screen the old one did and stays pixel-exact (x2 at 720p, x3 at 1080p).
     /// Built from the game's own UI art (bar frame and fills, hearts, flat slots, item icons):
-    ///  top-left     heart + framed life bar with numbers and level, thin stamina bar, coins / arrows / raised allies
+    /// (2026-12-29: every group on its own dark card, so that it reads over snow, fire or trees; nothing is told twice)
+    ///  top-left     card: heart + framed life bar with numbers and level, thin stamina bar, coins / raised allies / food; under it, what hurts you
     ///  top-right    minimap (WorldUI, same scale), then the day and hour with a small threat gauge, then the current goals
     ///  bottom-left  four small action keys (J light, K heavy, L bow or magic, Q item) with their key names
     ///  bottom       a thin experience line across the screen</summary>
@@ -68,30 +69,30 @@ namespace WoodsGame
             var a = GameAssets.I;
 
             // ---------------------------------------------------------- status (top-left)
-            _status = UIRoot.Rect(root, "Status", new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -8), new Vector2(170, 40));
-            _heart = Icon(_status, a ? a.heartFull : null, new Vector2(0, 1), new Vector2(0, 0), 16);
-            var hpFrame = Framed(_status, "Life", new Vector2(19, -2), new Vector2(HpW + 4, 12), a ? a.barFrame : null);
+            _status = UIRoot.Rect(root, "Status", new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -6), new Vector2(CardW, 46)); Card(_status);
+            _heart = Icon(_status, a ? a.heartFull : null, new Vector2(0, 1), new Vector2(6, -5), 16);
+            var hpFrame = Framed(_status, "Life", new Vector2(25, -6), new Vector2(HpW + 4, 12), a ? a.barFrame : null);
             _hpGhost = Inner(hpFrame, 2, null, new Color(1f, 0.88f, 0.85f, 0.85f), HpW);
             _hpFillImg = Inner(hpFrame, 2, a ? a.barFillHP : null, HpCol, HpW).GetComponent<Image>();
             _hpFill = _hpFillImg.rectTransform;
             _hp = UIRoot.Label(hpFrame, "", new Vector2(0.5f, 0.5f), new Vector2(0, 1), TextAnchor.MiddleCenter, UIRoot.Cream);   // centred in the bar (was +5: it stuck out above)
-            _level = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(HpW + 28, -1), TextAnchor.UpperLeft, Gold);
-            var stFrame = Framed(_status, "Stamina", new Vector2(19, -16), new Vector2(StW + 2, 4), null);
+            _level = UIRoot.Label(_status, "", new Vector2(0, 1), new Vector2(HpW + 33, -5), TextAnchor.UpperLeft, Gold);
+            var stFrame = Framed(_status, "Stamina", new Vector2(26, -20), new Vector2(StW + 2, 4), null);
             _stFillImg = Inner(stFrame, 1, a ? a.barFillStamina : null, StCol, StW).GetComponent<Image>();
             _stFill = _stFillImg.rectTransform;
-            _manaFrame = Framed(_status, "Mana", new Vector2(19, -21), new Vector2(StW + 2, 4), null);         // Mago, Sacerdotisa
+            _manaFrame = Framed(_status, "Mana", new Vector2(26, -25), new Vector2(StW + 2, 4), null);         // Mago, Sacerdotisa
             _manaFill = Inner(_manaFrame, 1, null, ManaCol, StW);
-            var row = UIRoot.Rect(_status, "Counters", new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -27), new Vector2(170, 14));
+            var row = _counters = UIRoot.Rect(_status, "Counters", new Vector2(0, 1), new Vector2(0, 1), new Vector2(6, -27), new Vector2(CardW - 12, 14));
             _coins = Counter(row, a ? a.iconCoin : null, 1, out _);
-            _arrows = Counter(row, a ? a.iconArrow : null, 46, out _arrowIcon);
-            _summons = Counter(row, a ? a.iconSkull : null, 86, out _summonIcon);
+            _arrows = Counter(row, a ? a.iconArrow : null, 52, out _arrowIcon);
+            _summons = Counter(row, a ? a.iconSkull : null, 52, out _summonIcon);
             BuildSurvival(_status);                                              // food, warmth, torch, statuses
 
             // ---------------------------------------------------------- clock + threat + goals (top-right, under the minimap)
-            _clock = UIRoot.Rect(root, "Clock", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-8, -74), new Vector2(120, 22));
-            _phaseIcon = Icon(_clock, null, new Vector2(1, 1), new Vector2(0, 1), 12);
-            _time = UIRoot.Label(_clock, "", new Vector2(1, 1), new Vector2(-15, 0), TextAnchor.UpperRight, UIRoot.Cream);
-            var gauge = UIRoot.Rect(_clock, "Threat", new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -13), new Vector2(10 * (Seg + 1) + 1, 5));
+            _clock = UIRoot.Rect(root, "Clock", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -74), new Vector2(120, 26)); Card(_clock);
+            _phaseIcon = Icon(_clock, null, new Vector2(1, 1), new Vector2(-5, -4), 12);
+            _time = UIRoot.Label(_clock, "", new Vector2(1, 1), new Vector2(-20, -3), TextAnchor.UpperRight, UIRoot.Cream);
+            var gauge = UIRoot.Rect(_clock, "Threat", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-6, -17), new Vector2(10 * (Seg + 1) + 1, 5));
             gauge.gameObject.AddComponent<Image>().color = Track;
             for (int i = 0; i < 10; i++)
             {
@@ -113,7 +114,7 @@ namespace WoodsGame
             }
 
             // ---------------------------------------------------------- action keys (bottom-left)
-            _actions = UIRoot.Rect(root, "Actions", new Vector2(0, 0), new Vector2(0, 0), new Vector2(8, 22), new Vector2(100, 20));
+            _actions = UIRoot.Rect(root, "Actions", new Vector2(0, 0), new Vector2(0, 0), new Vector2(12, 24), new Vector2(7 * (Slot + SlotGap) + 5, 20)); var keys = Card(_actions); keys.offsetMin = new Vector2(-6, -13); keys.offsetMax = new Vector2(6, 5);
             _weaponIcon = ActionSlot(0, "J", out _);
             _heavyIcon = ActionSlot(1, "K", out _);
             _bowIcon = ActionSlot(2, "L", out _bowCount);
@@ -141,7 +142,20 @@ namespace WoodsGame
             _streakBar = sb;
 
             _help = UIRoot.Label(root, "Ctrl bloquear · F parry · Espacio rodar · 1 2 3 habilidades · E usar · I bolsa · C ficha · H árbol · M mapa · Esc menú",
-                new Vector2(0.5f, 0), new Vector2(0, 12), TextAnchor.LowerCenter, new Color(1, 1, 1, 0.6f));
+                new Vector2(0.5f, 0), new Vector2(90, 12), TextAnchor.LowerCenter, new Color(1, 1, 1, 0.6f));
+        }
+
+        const float CardW = 174; RectTransform _counters;
+        /// <summary>The dark card behind a group.</summary>
+        static RectTransform Card(RectTransform group)
+        {
+            var im = UIRoot.Img(group, TalkArt.Note(), true); im.raycastTarget = false; im.color = new Color(1f, 1f, 1f, 0.86f); im.transform.SetAsFirstSibling(); UIRoot.Stretch(im.rectTransform); return im.rectTransform;
+        }
+        /// <summary>The card of the hero is as tall as what it holds: mana and the second row (warmth, torch) only when there are any.</summary>
+        void LayStatus(bool mana)
+        {
+            float y = mana ? -32 : -27; _counters.anchoredPosition = new Vector2(6, y); _surv.anchoredPosition = new Vector2(6, y);
+            bool two = _heatGroup.gameObject.activeSelf || _torchGroup.gameObject.activeSelf; float h = -y + (two ? 32 : 18); _status.sizeDelta = new Vector2(CardW, h); _chipRow.anchoredPosition = new Vector2(-4, -h - y - 3);
         }
 
         // ---------------------------------------------------------------- build helpers
@@ -252,7 +266,7 @@ namespace WoodsGame
             _abShade[i] = shade;
             _abTime[i] = UIRoot.Label(s, "", new Vector2(0.5f, 0.5f), new Vector2(0, -3), TextAnchor.MiddleCenter, Gold);
             _abTime[i].rectTransform.sizeDelta = new Vector2(Slot, 10);
-            UIRoot.Label(s, (i + 1).ToString(), new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, Dim);
+            UIRoot.Label(s, (i + 1).ToString(), new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, UIRoot.Cream);
         }
 
         static string Abbrev(string name)
@@ -295,7 +309,7 @@ namespace WoodsGame
             var bg = UIRoot.Img(s, a ? a.flatSlot : null, true); Stretch(bg.rectTransform);
             bg.color = a && a.flatSlot ? new Color(1, 1, 1, 0.9f) : Track;
             var ic = UIRoot.Img(s, null, false); Place(ic.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16, 16));
-            UIRoot.Label(s, key, new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, Dim);
+            UIRoot.Label(s, key, new Vector2(0.5f, 0), new Vector2(0, -11), TextAnchor.LowerCenter, UIRoot.Cream);
             count = UIRoot.Label(s, "", new Vector2(1, 0), new Vector2(2, -2), TextAnchor.LowerRight, UIRoot.Cream);
             return ic;
         }
@@ -313,11 +327,11 @@ namespace WoodsGame
             _xpBar.gameObject.SetActive(clear); _points.gameObject.SetActive(clear);
             if (_shownAt < 0) _shownAt = Time.unscaledTime;
             float helpA = Mathf.Clamp01(1f - (Time.unscaledTime - _shownAt - 20f) / 3f);
-            _help.gameObject.SetActive(clear && helpA > 0 && !TouchControls.Active);   // keyboard hints: not on a phone
+            _help.gameObject.SetActive(clear && helpA > 0 && !TouchControls.Active && !BossHud.BarVisible);   // keyboard hints: not on a phone
             _help.color = new Color(1, 1, 1, 0.6f * helpA);
-            float top = WorldUI.MinimapVisible ? -74 : -8;           // clock and goals sit under the minimap when it is shown
-            _clock.anchoredPosition = new Vector2(-8, top);
-            RefreshGoals(s, clear, top - 26);
+            float top = WorldUI.MinimapVisible ? -74 : -6;           // clock and goals sit under the minimap when it is shown
+            _clock.anchoredPosition = new Vector2(-6, top); bool dial = _threat[0].transform.parent.gameObject.activeSelf; _clock.sizeDelta = new Vector2(Mathf.Ceil(Mathf.Max(_time.preferredWidth + 28f, dial ? 118f : 0f)), dial ? 27 : 19);
+            RefreshGoals(s, clear, top - (dial ? 30 : 22));
             if (!clear) return;
             _blink += Time.unscaledDeltaTime;
             var p = PlayerController.Current;
@@ -341,7 +355,7 @@ namespace WoodsGame
             if (a) _heart.sprite = f <= 0 ? a.heartEmpty : f < 0.5f ? a.heartHalf : a.heartFull;
             if (s.level != _lastLevel) { _lastLevel = s.level; _level.text = $"Nv {s.level}"; }
 
-            _manaFrame.gameObject.SetActive(s.UsesMana);
+            _manaFrame.gameObject.SetActive(s.UsesMana); LayStatus(s.UsesMana);
             if (s.UsesMana) SetW(_manaFill, StW * s.Mana / Mathf.Max(1f, s.MaxMana));
             float sf = p ? p.Stamina / Mathf.Max(1f, p.MaxStamina) : 1f;
             SetW(_stFill, StW * sf);
@@ -366,7 +380,7 @@ namespace WoodsGame
         void SlowRefresh(PlayerState s, GameAssets a)
         {
             _coins.text = s.coins.ToString();
-            bool showArrows = true;
+            bool showArrows = TouchControls.Active && !Summoning.Cursed;      // with keys, the slot of the bow already tells them
             _arrows.text = showArrows ? s.arrows.ToString() : ""; _arrowIcon.enabled = showArrows;
             bool cursed = Summoning.Cursed;
             _summons.text = cursed ? $"{Summoning.Count}/{Summoning.Max}" : ""; _summonIcon.enabled = cursed;

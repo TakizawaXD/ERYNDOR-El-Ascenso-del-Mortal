@@ -107,10 +107,16 @@ namespace WoodsGame
             }
         }
 
+        bool _sheathed;
+        /// <summary>His weapon and his shield are on his back: he fishes and walks with his hands free. The first blow, guard or ability takes it out.</summary>
+        public bool Sheathed => _sheathed;
+        public void Sheathe(bool rod = false) { if (_attacking || _blocking) return; if (!HeroSkin.Bare(sr, S.Look, rod)) { Unsheathe(); return; } if (_sheathed) return; _sheathed = true; _knifeShown = false; Sfx.Play("select", 0.3f); }
+        public void Unsheathe() { if (!_sheathed) return; _sheathed = false; HeroSkin.Wear(sr, S.Look); }
+
         bool _knifeShown;
         void KnifeTick()
         {
-            bool k = KnifeOut; if (k == _knifeShown || (_attacking && !k)) return; _knifeShown = k;
+            if (_sheathed && (_attacking || _blocking)) Unsheathe(); bool k = KnifeOut; if (k && _sheathed) Unsheathe(); if (k == _knifeShown || (_attacking && !k)) return; _knifeShown = k;
             if (k) { HeroSkin.Hold(sr, "HeroRangerKnife", "HeroRanger"); Sfx.Play("select", 0.4f); } else HeroSkin.Wear(sr, S.Look);
         }
 

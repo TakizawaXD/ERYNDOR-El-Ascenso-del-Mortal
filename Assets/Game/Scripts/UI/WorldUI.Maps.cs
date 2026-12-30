@@ -107,18 +107,18 @@ namespace WoodsGame
             var box = _map.Find("Box");
             _mapTitle = Label(box, "MAPA DEL MUNDO", new Vector2(0.5f, 1), new Vector2(0, -3), TextAnchor.UpperCenter, Ink);
             _mapHint = Label(box, "", new Vector2(0.5f, 0), new Vector2(0, 6), TextAnchor.LowerCenter, Ink2);
-            _mapZoomText = Label(box, "", new Vector2(1, 1), new Vector2(-34, -3), TextAnchor.UpperRight, Ink2);
+            _mapZoomText = Label(box, "", new Vector2(1, 1), new Vector2(-44, -3), TextAnchor.UpperRight, Ink2);
             // zoom buttons (mouse and touch)
             for (int i = 0; i < 2; i++)
             {
                 int dir = i == 0 ? -1 : 1;
-                var b = UIRoot.Rect(box, i == 0 ? "ZoomOut" : "ZoomIn", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-18 + i * 11, -3), new Vector2(10, 10));
-                var img = b.gameObject.AddComponent<Image>(); img.color = new Color(0.1f, 0.07f, 0.16f, 0.95f); img.raycastTarget = true;
+                var b = UIRoot.Rect(box, i == 0 ? "ZoomOut" : "ZoomIn", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-30 + i * 12, -4), new Vector2(11, 11));
+                var img = b.gameObject.AddComponent<Image>(); img.color = new Color(0.1f, 0.07f, 0.16f, 0.95f); img.raycastTarget = true; img.raycastPadding = new Vector4(i == 0 ? -5 : 0, -5, 0, -5);
                 var t = Label(b, i == 0 ? "-" : "+", new Vector2(0.5f, 0.5f), new Vector2(0, 5), TextAnchor.MiddleCenter, SheetGold);
                 var trig = b.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
                 AddTrigger(trig, UnityEngine.EventSystems.EventTriggerType.PointerClick, () => ZoomBy(dir, _cursor));
             }
-            // 2026-12-06: the map is driven by the keys only (the mouse made the view run off); a click no longer moves it
+            // 2026-12-06: the mouse passing over never moves the map (the view ran off); 2026-12-29: the wheel and two fingers zoom, dragging pans
         }
 
         // ---------------------------------------------------------------- what the map shows
@@ -285,6 +285,7 @@ namespace WoodsGame
             // zoom
             if (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Plus) || Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.PageUp)) ZoomBy(1, _cursor);
             else if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus) || Input.GetKeyDown(KeyCode.PageDown)) ZoomBy(-1, _cursor);
+            PointerInput();
             // destination
             if (GameInput.Confirm || Input.GetKeyDown(KeyCode.Space)) TogglePin();
             else if (Input.GetKeyDown(KeyCode.Backspace) || Input.GetKeyDown(KeyCode.Delete)) ClearPin(true);
@@ -302,6 +303,62 @@ namespace WoodsGame
             _zoomI = n; _zoom = Zooms[n];
             Sfx.Play("select", 0.35f);
         }
+
+        // ---------------------------------------------------------------- mouse and fingers (2026-12-29)
+        int _hold; Vector2 _grab; float _spread, _wheel;                  // 0 nothing, 1 dragging, 2 two fingers; what is held stays under the pointer
+        void PointerInput()
+        {
+            if (Input.touchCount >= 2)
+            {
+                Vector2 a = Input.GetTouch(0).position, b = Input.GetTouch(1).position, mid = (a + b) / 2f; float d = Mathf.Max(1f, Vector2.Distance(a, b));
+                if (_hold != 2) { if (!OnMap(mid) || !MouseToWorld(mid, out _grab)) return; _hold = 2; _spread = d; }
+                Pinch(d, mid); return;
+            }
+            if (_hold == 2) _hold = 0;                                        // one finger left: it does not drag until it is put down again
+            bool down = Input.touchCount == 1 ? Input.GetTouch(0).phase == TouchPhase.Began : Input.GetMouseButtonDown(0), held = Input.touchCount == 1 || Input.GetMouseButton(0);
+            Vector2 at = Input.touchCount == 1 ? Input.GetTouch(0).position : (Vector2)Input.mousePosition;
+            if (down && OnMap(at) && MouseToWorld(at, out _grab)) _hold = 1; else if (!held) _hold = 0;
+            if (_hold == 1) Keep(_grab, at, true);
+            if (Input.touchCount > 0) return;
+            _wheel += Mathf.Clamp(Input.mouseScrollDelta.y, -1f, 1f); if (Mathf.Abs(_wheel) < 0.9f) return;
+            int dir = _wheel > 0 ? 1 : -1; _wheel = 0f; ZoomAt(dir, at);
+        }
+
+        /// <summary>Each step of the zoom comes when the fingers have opened, or closed, as much as the step does.</summary>
+        void Pinch(float d, Vector2 mid)
+        {
+            while (_zoomI < Zooms.Length - 1 && d / _spread >= Zooms[_zoomI + 1] / Zooms[_zoomI]) { _spread *= Zooms[_zoomI + 1] / Zooms[_zoomI]; ZoomBy(1, _grab); }
+            while (_zoomI > 0 && d / _spread <= Zooms[_zoomI - 1] / Zooms[_zoomI]) { _spread *= Zooms[_zoomI - 1] / Zooms[_zoomI]; ZoomBy(-1, _grab); }
+            Keep(_grab, mid, true);
+        }
+
+        /// <summary>Closer or farther with the place under the pointer staying where it is.</summary>
+        void ZoomAt(int dir, Vector2 screen) { int was = _zoomI; bool on = MouseToWorld(screen, out var w); if (!on) return; ZoomBy(dir, w); if (_zoomI != was) Keep(w, screen, false); }
+
+        /// <summary>Moves the window so that this place lies under this point of the screen. A side that already shows whole does not move.</summary>
+        void Keep(Vector2 world, Vector2 screen, bool drag)
+        {
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_mapView.Root, screen, null, out var local)) return;
+            var r = MapRect(); float ppu = FitPpu(r, _mapView.Size) * _zoom; Vector2 c = world - local / ppu, half = _mapView.Size / (2f * ppu);
+            if (r.width > half.x * 2f + 0.01f) _cursor.x = Mathf.Clamp(c.x, r.xMin + half.x, r.xMax - half.x); else if (!drag) _cursor.x = Mathf.Clamp(world.x, r.xMin, r.xMax);
+            if (r.height > half.y * 2f + 0.01f) _cursor.y = Mathf.Clamp(c.y, r.yMin + half.y, r.yMax - half.y); else if (!drag) _cursor.y = Mathf.Clamp(world.y, r.yMin, r.yMax);
+        }
+
+        static readonly List<UnityEngine.EventSystems.RaycastResult> _under = new List<UnityEngine.EventSystems.RaycastResult>();
+        /// <summary>Nothing else (a button, the pad on the phone) lies over the map at this point.</summary>
+        bool OnMap(Vector2 screen)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current; if (es == null) return true;
+            _under.Clear(); es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = screen }, _under);
+            return _under.Count == 0 || _under[0].gameObject.transform == _map || _under[0].gameObject.transform.IsChildOf(_mapView.Root) || _under[0].gameObject.name == "Box" || _under[0].gameObject.name == "Image" && _under[0].gameObject.transform.IsChildOf(_map);
+        }
+
+        /// <summary>Tests: the wheel, a drag and two fingers at points of the screen, and the place under a point.</summary>
+        public static void MapWheel(int dir, Vector2 screen) => _i.ZoomAt(dir, screen);
+        public static void MapDrag(Vector2 from, Vector2 to) { if (_i.MouseToWorld(from, out var w)) _i.Keep(w, to, true); }
+        public static void MapPinch(float from, float to, Vector2 mid) { if (!_i.MouseToWorld(mid, out _i._grab)) return; _i._spread = from; _i.Pinch(to, mid); }
+        public static Vector2? MapAt(Vector2 screen) => _i.MouseToWorld(screen, out var w) ? w : (Vector2?)null;
+        public static int MapZoomLevel => _i._zoomI;
 
         bool MouseToWorld(Vector2 screen, out Vector2 world)
         {
@@ -415,7 +472,7 @@ namespace WoodsGame
 
             // the bar under the map: the place under the cursor, else the controls
             bool canArea = !InWorldMap || WorldInfo.PlayerCave != null || InHell;
-            string keys = "WASD MOVER · Q/E ZOOM · ENTER MARCAR DESTINO" + (canArea ? " · T " + (InRealm ? _worldView ? "CIUDAD" : "MUNDO" : InHell ? _worldView ? "INFIERNO" : "LA TIERRA" : _worldView ? "CUEVA" : "MUNDO") : "") + " · M CERRAR";
+            string keys = (TouchControls.Active ? "ARRASTRA PARA MOVER · DOS DEDOS: ZOOM" : "ARRASTRA O WASD · RUEDA: ZOOM · ENTER: DESTINO") + (canArea ? " · T " + (InRealm ? _worldView ? "CIUDAD" : "MUNDO" : InHell ? _worldView ? "INFIERNO" : "LA TIERRA" : _worldView ? "CUEVA" : "MUNDO") : "");
             if (_hover.HasValue) { _mapHint.text = UIRoot.Pretty(_hover.Value.name); _mapHint.color = _hover.Value.col; }
             else if (s.HasPin && s.pinMap == GameManager.CurrentMap) { _mapHint.text = UIRoot.Pretty("DESTINO: " + s.pinName + " · SUPR BORRAR"); _mapHint.color = MapIcons.PinCol; }
             else { _mapHint.text = UIRoot.Pretty(keys); _mapHint.color = Ink2; }
@@ -475,8 +532,10 @@ namespace WoodsGame
                     if (k.kind == "castle")
                         Add(SouthLands.World(k.x, k.r), MapIcons.Icon.Castle, s.Has("boss_S_" + k.id) ? MapIcons.Built : MapIcons.Red, k.name + (s.Has("boss_S_" + k.id) ? " · CONQUISTADO" : ""), 13f, true);
                 foreach (var k in SouthLands.Places)
-                    if (k.kind == "dungeon")
-                        Add(SouthLands.World(k.x, k.r), MapIcons.Icon.Cave, s.Has("boss_S_" + k.id) ? MapIcons.Built : MapIcons.Cyan, "MAZMORRA: " + k.name + (s.Has("boss_S_" + k.id) ? " · JEFE VENCIDO" : ""), 8f, true);
+                    if (k.kind != "castle")
+                        Add(SouthLands.World(k.x, k.r), MapIcons.Icon.Cave, s.Has("boss_S_" + k.id) ? MapIcons.Built : MapIcons.Cyan, (k.kind == "sewer" ? "ALCANTARILLA: " : "MAZMORRA: ") + k.name + (s.Has("boss_S_" + k.id) ? " · JEFE VENCIDO" : ""), 8f, true);
+                // what the two living lands hide, once found
+                foreach (var b in BiomePlay.All) if (b.kind != "cruce" && s.Has(b.Seen)) Add(b.at, MapIcons.Icon.Quest, b.Done ? MapIcons.Built : MapIcons.Gold, BiomePlay.NameOf(b.kind) + (b.Done ? " · COMPLETO" : ""), 5f);
                 // the points of interest: shrines, ruins, cemeteries, villages, towers... (those you have not reached, dimmer): shrines, ruins, cemeteries, villages, towers...
                 foreach (var w in WorldPOI.All)
                     if (w != null && w.transform.position.x < MapDB.SurfaceW)

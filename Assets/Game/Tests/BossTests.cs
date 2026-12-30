@@ -71,7 +71,7 @@ namespace WoodsGame.Tests
                 Assert.IsTrue(sr.sprite.texture.name.StartsWith("Boss"), name + " has its own sheets: " + sr.sprite.texture.name);
                 Assert.IsTrue(textures.Add(sr.sprite.texture), name + " shares its art with another boss");
                 Assert.IsNotNull(prefab.GetComponent<BossBrain>(), name + " has phases");
-                var ctrl = prefab.GetComponentInChildren<Animator>().runtimeAnimatorController as UnityEditor.Animations.AnimatorController;
+                var ctrl = PhoneMemoryTests.BodyOf(prefab) as UnityEditor.Animations.AnimatorController;
                 Assert.IsNotNull(ctrl, name + " animator");
                 var states = ctrl.layers[0].stateMachine.states.Select(s => s.state.name).ToArray();
                 foreach (var st in new[] { "Idle", "Walk", "Attack", "HeavyAttack", "SpecialAttack", "CastSpell", "Hurt", "Death" })

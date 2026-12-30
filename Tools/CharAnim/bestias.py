@@ -254,7 +254,7 @@ TIER = {1: 'RataGigante Escarabajo AvispaDorada', 2: 'SapoVenenoso LoboSarnoso C
 def frame(id, clip, i, n):
     b = B[id]; c = Cv(b['cell'], b['foot']); c.id = id; p = pose(clip, i, n, b['w']); b['fn'](c, p); im = c.done()
     if clip == 'Hurt' and i == 0: a = np.array(im); m = a[..., 3] > 0; a[m, :3] = (a[m, :3] * .45 + 140).astype(np.uint8); im = Image.fromarray(a)
-    if clip == 'Death' and i >= 5: a = np.array(im); r = np.random.default_rng(3).random(a.shape[:2]); a[r < ((.18, .42) if id.startswith('Jefe') else (.35, .72))[i - 5]] = 0; im = Image.fromarray(a)
+    if clip == 'Death' and i >= 5: a = np.array(im); r = np.random.default_rng(3).random(a.shape[:2]); r = np.repeat(np.repeat(r[::3, ::3], 3, 0), 3, 1)[:a.shape[0], :a.shape[1]] if id.startswith('Jefe') else r; a[r < ((.18, .42) if id.startswith('Jefe') else (.35, .72))[i - 5]] = 0; im = Image.fromarray(a)
     return im
 def clip(id, name): n = next(x[1] for x in CLIPS if x[0] == name); return [frame(id, name, i, n) for i in range(n)]
 for _id, _f in (('Abominable', 30), ('MamutHelado', 26), ('TitanCarne', 34)): B[_id]['foot'] = _f      # they fall forward: the body needs ground under it

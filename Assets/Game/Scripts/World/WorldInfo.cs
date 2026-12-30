@@ -99,7 +99,7 @@ namespace WoodsGame
         {
             Current = this;
             // the Poison Swamp and the Sunken Mire (2026-12-07) are carved into the one big map when it loads
-            if (IsWorld && mapId == "World") { var clock = System.Diagnostics.Stopwatch.StartNew(); long last = 0; void Took(string n) { Debug.Log($"[Carga] {n}: {clock.ElapsedMilliseconds - last} ms"); last = clock.ElapsedMilliseconds; } PoisonSwamp.Apply(this); SunkenCave.Apply(this); Took("pantano"); SouthLands.Apply(this); Took("tierras del sur"); LandBridge.Apply(this); Took("puente"); RealmLand.Apply(this); Took("reinos"); CaveSites.Apply(this); Took("cuevas"); StairsFix.Schedule(); CastleKeeps.Schedule(); Plateaus.Schedule(this); EgyptZone.Schedule(this); }
+            if (IsWorld && mapId == "World") { var clock = System.Diagnostics.Stopwatch.StartNew(); long last = 0; void Took(string n) { Debug.Log($"[Carga] {n}: {clock.ElapsedMilliseconds - last} ms"); last = clock.ElapsedMilliseconds; } PoisonSwamp.Apply(this); SunkenCave.Apply(this); Took("pantano"); SouthLands.Apply(this); Took("tierras del sur"); LandBridge.Apply(this); Took("puente"); RealmLand.Apply(this); Took("reinos"); SunkenCave.Settle(this); CaveSites.Apply(this); Trails.Apply(this); Took("cuevas"); StairsFix.Schedule(); CastleKeeps.Schedule(); Plateaus.Schedule(this); EgyptZone.Schedule(this); }
             if (IsWorld) StartCoroutine(PlaceBoards());
         }
         void OnDestroy() { if (Current == this) Current = null; }

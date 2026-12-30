@@ -19,7 +19,7 @@ namespace WoodsGame
         void Neighbours()
         {
             var plan = city.posts.Where(p => p.room == "" && p.kind is "vecino" or "vendedor" or "viajero" or "noble" or "nino" or "mercader").ToList(); plan.RemoveAll(p => p.room != ""); if (plan.Count == 0) return; var old = Random.state; Random.InitState(city.def.Index * 977 + 31); string[] kinds = { "vecino", "nino", "artesano", "madre", "nino", "vecino", "abuelo", "nino", "campesino", "noble", "vecino" };
-            for (int k = 0, t = 0; k < More && t < More * 12; t++) { Vector2 at = plan[Random.Range(0, plan.Count)].at + Random.insideUnitCircle * 9f; if (!RealmCity.Roomy(at) || Room(at) != "" || !city.Streets.Contains(at) || city.posts.Any(p => (p.at - at).sqrMagnitude < 2.6f)) continue; city.posts.Add(new RealmCity.Post { kind = kinds[k++ % kinds.Length], at = at, extra = "", room = "", i = city.posts.Count }); }
+            for (int k = 0, t = 0; k < More && t < More * 12; t++) { Vector2 at = plan[Random.Range(0, plan.Count)].at + Random.insideUnitCircle * 9f; if (!RealmCity.Roomy(at) || !Walker.Open(at, 0.35f) || Room(at) != "" || !city.Streets.Contains(at) || city.posts.Any(p => (p.at - at).sqrMagnitude < 2.6f)) continue; city.posts.Add(new RealmCity.Post { kind = kinds[k++ % kinds.Length], at = at, extra = "", room = "", i = city.posts.Count }); }
             Random.state = old;
         }
         public const int More = 33;
@@ -41,7 +41,7 @@ namespace WoodsGame
         /// <summary>Who holds this post. The same person every day: the look, the name and what they say come from the plan.</summary>
         public Person Of(RealmCity.Post p)
         {
-            var d = city.def; if (Court.CourtWho(d, p.kind) is Realms.Who c) return new Person { name = c.title + " " + c.name, role = c.title, lookName = c.look, tint = c.tint, lines = c.says, court = c };
+            var d = city.def; if (Court.CourtWho(d, p.kind) is Realms.Who c) return new Person { name = c.title + " " + c.name, role = c.title, lookName = c.look, folk = Court.Dress(d, p.kind), tint = Court.Dress(d, p.kind) != null ? Color.white : c.tint, lines = c.says, court = c };
             int h = Hash(p.i + 11, d.Index + 5); bool f = h % 2 == 0; var set = Names[d.id]; var list = (f ? set.f : set.m).Split(' '); string n = list[(h / 7) % list.Length]; var q = new Person { lookName = f ? Women[(h / 3) % Women.Length] : Men[(h / 3) % Men.Length] };
             Color robe = Color.Lerp(Color.white, d.color, 0.3f), poor = Color.Lerp(Color.white, new Color(0.8f, 0.72f, 0.6f), 0.5f); string G(string m, string w) => f ? w : m;
             void Set(string role, params string[] says) { q.role = role; q.name = n; q.lines = says; }
@@ -135,7 +135,7 @@ namespace WoodsGame
             int n = city.posts.Count; for (int k = 0; k < 24 && n > 0; k++) { var p = city.posts[_cursor++ % n]; if (p.w) Live(p); }
         }
         Vector2 _was = new Vector2(-9999, 0); public void Refill() { _was = new Vector2(-9999, 0); _next = 0; }        // everybody back to their place at once
-        static bool Gone(RealmCity.Post p) => p.kind == "patrulla" && Court.Now == "desfile" && p.i % 2 == 0;
+        bool Gone(RealmCity.Post p) => CityLaw.Fallen(city.def.id, p.i) || p.kind == "patrulla" && Court.Now == "desfile" && p.i % 2 == 0;
         string RoomOf(Interior r) { foreach (var kv in city.rooms) if (kv.Value == r) return kv.Key; return "?"; }
         string Room(Vector2 p) { foreach (var kv in city.rooms) if (kv.Value.bounds.Contains(p)) return kv.Key; return ""; }
 
@@ -145,8 +145,8 @@ namespace WoodsGame
             bool guard = p.kind.StartsWith("guardia") || p.kind == "patrulla"; string title = q.court != null ? q.name : q.name + ", " + q.role.ToLowerInvariant(), post = guard && p.room == "" ? "guardia" : "realeza"; var w = (q.folk != null ? Walker.RentFolk(q.folk.Split('_')[0], 0, at, title, post, q.folk.Split('_')[1]) : null) ?? Walker.Rent(q.look, at, title, post); if (w == null) return;
             p.w = w; p.to = null; p.again = Time.time + Random.Range(1f, 5f); w.lines = q.lines; w.Tint(q.tint); if (q.kid) { w.Size(0.94f); w.speed = 2.3f; } w.home = at; w.fighter = guard || p.kind is "soldado" or "capitan" or "instructor" or "general"; w.coward = !w.fighter; w.face = Vector2.down;
             if (p.kind == "guardia_real" && p.room == "castillo") w.face = at.x < city.Get("trono").rect.center.x ? Vector2.right : Vector2.left; if (p.kind is "alumno" or "bebedor" or "peticionario") w.face = Vector2.up;
-            if (p.kind == "monarca") Crown(w); else Crown(w, false); w.talk = Court.TalkOf(city, p);
-            if (guard || p.kind is "soldado" or "instructor" or "capitan") { w.Tint(Color.white); w.Uniform(city.def.id); if (guard) GuardSoul.Enlist(w, city.def.id, 5000 + p.i, q.name, q.role); }        // the colours of the flag, and a character of their own
+            Crown(w, p.kind == "monarca" && w.Folk == null); w.talk = Court.TalkOf(city, p);
+            if (guard || p.kind is "soldado" or "instructor" or "capitan" or "general") { w.Tint(Color.white); w.Uniform(city.def.id); if (guard) GuardSoul.Enlist(w, city.def.id, 5000 + p.i, q.name, q.role); }        // the colours of the flag, and a character of their own
         }
         static void Crown(Walker w, bool on = true)
         {

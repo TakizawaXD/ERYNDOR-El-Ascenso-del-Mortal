@@ -43,7 +43,7 @@ namespace WoodsGame
             { '!', (new[] { "Skeleton", "SkeletonAxe", "ScytheCultist" },                       new[] { "Reaper", "WispWraith", "KnightFallen", "Bat" }) },    // Páramo Embrujado
             { '$', (new[] { "BloodMonster", "ScytheCultist", "EyeWatcher" },                    new[] { "BloodMonster", "Reaper", "Maw" }) },                  // Tierra Corrupta
             { '%', (new[] { "SlimeGreen", "GoblinShaman" },                                     new[] { "WispWraith", "Bat" }) },                              // Claro Feérico
-            { '&', (new[] { "EyeWatcher", "SlimeGreen", "Minotaur" },                           new[] { "WispWraith", "EyeWatcher" }) },                       // Llanuras de Cristal
+            { '&', (new[] { "SlimeGreenCris", "EyeWatcherCris", "MinotaurCris", "GoblinAxeCris", "WolfWarriorCris", "GoblinShamanCris" }, new[] { "SkeletonWarriorCris", "OrcBerserkerCris", "EyeWatcherCris", "WispWraith" }) },   // Llanuras de Cristal (CaveForms.Crystal)
             { '@', (new[] { "KnightFallen", "SkeletonSpear", "EyeWatcher" },                    new[] { "KnightFallen", "Reaper" }) },                         // Ruinas Celestes
             { '+', (new[] { "Tentacle", "SlimeGreen", "OrcCorsair", "BloodToxic" },             new[] { "Maw", "Tentacle", "Bat" }) },                         // Manglar Hundido
             { '^', (new[] { "GoblinViking", "SlimeGreen", "Orc" },                              new[] { "Tentacle", "Skeleton" }) },                           // Delta de las Crecidas

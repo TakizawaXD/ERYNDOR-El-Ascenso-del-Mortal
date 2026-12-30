@@ -26,6 +26,9 @@ def measure(id):
 def prefabs():
     guid = {}
     for p in glob.glob(CH + '*/Idle/*_Idle_*.png.meta'): guid[re.search(r'guid: (\w+)', open(p).read()).group(1)] = p.replace('\\', '/')[len(CH):].split('/')[0]
+    for p in glob.glob(A + 'Game/Cuerpos/*.png.meta'):                                                    # los prefabs solo llevan un retrato (Ligeros.cs)
+        n = os.path.basename(p)[:-9]
+        if os.path.isdir(CH + n): guid[re.search(r'guid: (\w+)', open(p).read()).group(1)] = n
     size = {m[1]: int(m[0]) for m in re.findall(r'N\((\d), "(\w+)"', open(A + 'Game/Scripts/Actors/BeastDB.cs', encoding='utf8').read())}; T = (1, .62, .62, .56, .56, .6, .6); o = []
     for p in sorted(glob.glob(A + 'Game/Prefabs/*.prefab')):
         t = open(p, encoding='utf8').read(); ty = re.search(r'\n  typeId: (\S+)', t); n = os.path.basename(p)[:-7]

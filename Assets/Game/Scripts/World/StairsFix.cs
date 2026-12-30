@@ -42,10 +42,10 @@ namespace WoodsGame
 
         static void Run(WorldInfo wi)
         {
-            var stairs = new System.Collections.Generic.List<Transform>();
+            var stairs = new System.Collections.Generic.List<Transform>(); var decor = new System.Collections.Generic.List<Transform>();
             foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (t.name == "StairsUp" || t.name == "StairsDown") stairs.Add(t);
-            int moved = 0;
+                if (t.name == "StairsUp" || t.name == "StairsDown") stairs.Add(t); else if (t.name == "CastleDeco") decor.Add(t);
+            int moved = 0, cleared = 0;
             foreach (var g in FindObjectsByType<MapGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (g == null || string.IsNullOrEmpty(g.id) || !g.id.StartsWith("Castle_") || g.id.EndsWith(":IN")) continue;
@@ -67,6 +67,13 @@ namespace WoodsGame
                 g.arrival += new Vector2(dx, 0);
                 moved++;
             }
+            // nothing stands between the arrival and the steps: a barrel moved in front of four stairs closed them (2026-12-29)
+            foreach (var g in FindObjectsByType<MapGate>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (g == null || string.IsNullOrEmpty(g.id) || !g.id.StartsWith("Castle_") || g.id.EndsWith(":IN")) continue; Vector2 p = g.transform.position; float lo = Mathf.Min(p.y, g.arrival.y) - 0.6f, hi = Mathf.Max(p.y, g.arrival.y) + 0.4f;
+                foreach (var d in decor) if (d && d.gameObject.activeSelf && Mathf.Abs(d.position.x - p.x) < 1.2f && d.position.y > lo && d.position.y < hi) { d.gameObject.SetActive(false); cleared++; }
+            }
+            if (cleared > 0) Debug.Log($"StairsFix: {cleared} pieces of furniture taken away from the stairs");
             if (moved > 0) Debug.Log($"StairsFix: {moved} castle stairs moved out of a corridor mouth");
         }
 

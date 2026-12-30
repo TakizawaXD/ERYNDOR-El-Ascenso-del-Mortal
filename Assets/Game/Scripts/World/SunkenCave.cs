@@ -131,6 +131,9 @@ namespace WoodsGame
             sc.FindMouth();
         }
 
+        /// <summary>Once the kingdoms have laid their roads and sands the mouth is chosen again on the finished ground.</summary>
+        public static void Settle(WorldInfo wi) { var c = wi.GetComponentInChildren<SunkenCave>(true); if (c != null) c.FindMouth(); }
+
         Vector2 World(int lx, int ly) => new Vector2(X0 + lx + 0.5f, _wi.height - 1 - (Row0 + ly) + 0.5f);
         Rect Area => new Rect(X0, _wi.height - (Row0 + H), W, H);
 
@@ -139,17 +142,24 @@ namespace WoodsGame
         {
             Vector2Int want = new Vector2Int(92, 402);              // 2026-12-26: far from the walls of Noxheim
             float best = float.MaxValue; Vector2Int at = want;
-            for (int row = PoisonSwamp.Row0 + 6; row < PoisonSwamp.Row1 - 6; row++)
-                for (int x = PoisonSwamp.X0 + 6; x < PoisonSwamp.X1 - 6; x++)
-                {
-                    float d = (x - want.x) * (x - want.x) + (row - want.y) * (row - want.y);
-                    if (d >= best || _wi.regionRows[row][x] != PoisonSwamp.Region) continue;
-                    bool ok = true;
-                    for (int dy = -4; dy <= 2 && ok; dy++)
-                        for (int dx = -3; dx <= 3 && ok; dx++)
-                            if (!_wi.Walkable(new Vector2(x + dx + 0.5f, _wi.height - 1 - (row + dy) + 0.5f)) || _wi.terrainRows[row + dy][x + dx] == PoisonSwamp.Bog) ok = false;
-                    if (ok) { best = d; at = new Vector2Int(x, row); }
-                }
+            // firm ground, never on a road; if the swamp has no such clearing, a tighter one will do
+            foreach (var (side, up, down, road) in new[] { (3, 4, 2, 5), (3, 4, 2, 3), (2, 3, 1, 3), (2, 2, 1, 3) })
+            {
+                if (best < float.MaxValue) break;
+                for (int row = PoisonSwamp.Row0 + 6; row < PoisonSwamp.Row1 - 6; row++)
+                    for (int x = PoisonSwamp.X0 + 6; x < PoisonSwamp.X1 - 6; x++)
+                    {
+                        float d = (x - want.x) * (x - want.x) + (row - want.y) * (row - want.y);
+                        if (d >= best || _wi.regionRows[row][x] != PoisonSwamp.Region) continue;
+                        bool ok = true;
+                        for (int dy = -up; dy <= down && ok; dy++)
+                            for (int dx = -side; dx <= side && ok; dx++)
+                                if (!_wi.Walkable(new Vector2(x + dx + 0.5f, _wi.height - 1 - (row + dy) + 0.5f)) || _wi.terrainRows[row + dy][x + dx] == PoisonSwamp.Bog) ok = false;
+                        for (int dy = -road; dy <= 2 && ok; dy++) for (int dx = -road; dx <= road && ok; dx++) if ("_pP#=H".IndexOf(_wi.terrainRows[row + dy][x + dx]) >= 0) ok = false;
+                        if (ok) { best = d; at = new Vector2Int(x, row); }
+                    }
+            }
+            Debug.Log($"[Ciénaga] boca en {at}, {(best < float.MaxValue ? "a " + Mathf.Sqrt(best).ToString("0") + " de lo pedido" : "SIN SITIO")}");
             _mouth = new Vector2(at.x + 0.5f, _wi.height - 1 - at.y);
             _outside = _mouth + new Vector2(0f, -1.2f);
             MouthAt = _mouth;

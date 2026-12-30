@@ -48,6 +48,7 @@ namespace WoodsGame
             ["roll"] = p => U(Cut(Ring(p, V(0, 0), 0.55f, 0.1f), Box(p, V(0.35f, 0.35f), V(0.35f, 0.35f))), Tri(p, V(0.2f, 0.75f), V(0.2f, 0.3f), V(0.6f, 0.55f)),
                               Seg(p, V(-0.75f, -0.75f), V(-0.35f, -0.75f), 0.05f), Seg(p, V(-0.8f, -0.55f), V(-0.55f, -0.55f), 0.04f)),
             ["block"] = p => Shield(p, 1f),
+            ["sheathe"] = p => U(Tri(p, V(-0.16f, 0.2f), V(0.16f, 0.2f), V(0f, -0.85f)), Box(p, V(0f, 0.28f), V(0.42f, 0.08f)), Box(p, V(0f, 0.55f), V(0.08f, 0.24f)), Circle(p, V(0f, 0.8f), 0.12f)),
             ["parry"] = p => U(Cut(Shield(p, 0.85f), Seg(p, V(-0.1f, 0.5f), V(0.15f, -0.45f), 0.08f)), Tri(p, V(0.35f, 0.85f), V(0.1f, 0.25f), V(0.45f, 0.35f)) , Tri(p, V(0.45f, 0.35f), V(0.2f, 0.4f), V(0.3f, -0.15f))),
             ["use"] = p => U(Box(p, V(0f, -0.25f), V(0.4f, 0.32f)) - 0.12f, Seg(p, V(-0.3f, -0.1f), V(-0.3f, 0.45f), 0.1f), Seg(p, V(-0.08f, -0.1f), V(-0.08f, 0.62f), 0.1f),
                              Seg(p, V(0.14f, -0.1f), V(0.14f, 0.58f), 0.1f), Seg(p, V(0.34f, -0.1f), V(0.34f, 0.42f), 0.09f), Seg(p, V(0.45f, -0.35f), V(0.7f, 0.05f), 0.1f)),

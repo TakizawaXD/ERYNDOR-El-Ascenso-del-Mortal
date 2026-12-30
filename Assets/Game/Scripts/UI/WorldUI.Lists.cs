@@ -106,7 +106,7 @@ namespace WoodsGame
             var box = b.panel.Find("Box");
             b.title = Label(box, "", new Vector2(0, 1), new Vector2(10, -7), TextAnchor.UpperLeft, UIRoot.Cream);
             b.tabs = Label(box, "", new Vector2(0, 1), new Vector2(60, -7), TextAnchor.UpperLeft, Soft);
-            b.coins = Label(box, "", new Vector2(1, 1), new Vector2(-10, -7), TextAnchor.UpperRight, new Color32(0xff, 0xc8, 0x5a, 0xff));
+            b.coins = Label(box, "", new Vector2(1, 1), new Vector2(-22, -7), TextAnchor.UpperRight, new Color32(0xff, 0xc8, 0x5a, 0xff));
             b.list = new ListView(box, new Vector2(8, -22), 9, twoLists ? 138 : 146);
             if (twoLists) b.list2 = new ListView(box, new Vector2(154, -22), 9, 138);
             else b.details = new DetailView(box, new Vector2(160, -22), 132);
@@ -154,8 +154,8 @@ namespace WoodsGame
         static void Head(Book b)
         {
             string Plain(string s) => (s ?? "").Replace("↑↓", "W/S").Replace("←→", "A/D").Replace("←", "<").Replace("→", ">");
-            b.tabs.text = Plain(b.tabs.text); b.hint.text = Plain(b.hint.text); bool rich = b.coins.text.Length > 0; b.coin.enabled = rich && b.coin.sprite != null; float right = 290f;
-            if (rich) { float w = Mathf.Ceil(b.coins.preferredWidth); b.coin.rectTransform.sizeDelta = new Vector2(10, 10); b.coin.rectTransform.anchoredPosition = new Vector2(-10 - w - 3, -8); right -= w + 21; }
+            b.tabs.text = Plain(b.tabs.text); b.hint.text = Plain(b.hint.text); bool rich = b.coins.text.Length > 0; b.coin.enabled = rich && b.coin.sprite != null; float right = 278f;
+            if (rich) { float w = Mathf.Ceil(b.coins.preferredWidth); b.coin.rectTransform.sizeDelta = new Vector2(10, 10); b.coin.rectTransform.anchoredPosition = new Vector2(-22 - w - 3, -8); right -= w + 21; }
             float x = 10 + Mathf.Ceil(b.title.preferredWidth) + 12; if (b.tabs.preferredWidth > right - x) { int i = b.tabs.text.IndexOf('['), j = b.tabs.text.IndexOf(']'); if (i >= 0 && j > i) b.tabs.text = "< " + b.tabs.text.Substring(i + 1, j - i - 1) + " >"; }
             b.tabs.rectTransform.anchoredPosition = new Vector2(Mathf.Round(x), -7);
         }

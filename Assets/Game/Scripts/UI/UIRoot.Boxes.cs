@@ -104,6 +104,7 @@ namespace WoodsGame
 
         // ================================================================ bubbles
         class Bubble { public RectTransform box; public CanvasGroup group; public RectTransform tail; public Transform who; public float until; }
+        const float SayScale = 0.7f;            // small: what somebody says must not cover the street (2026-12-29)
         readonly List<Bubble> _says = new List<Bubble>();
 
         /// <summary>A short line said by a townsperson, in a bubble over their head for a few seconds.</summary>
@@ -114,7 +115,7 @@ namespace WoodsGame
         {
             if (_i == null || who == null || !_i._hud.gameObject.activeSelf || string.IsNullOrEmpty(text)) return;
             var ui = _i; for (int i = ui._says.Count - 1; i >= 0; i--) if (ui._says[i].who == who) { if (ui._says[i].box) Destroy(ui._says[i].box.gameObject); ui._says.RemoveAt(i); }
-            var box = Rect(ui._popups, "Say", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); box.pivot = new Vector2(0.5f, 0);
+            var box = Rect(ui._popups, "Say", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero); box.pivot = new Vector2(0.5f, 0); box.localScale = Vector3.one * SayScale;
             Stretch(Img(box, TalkArt.Note(), true).rectTransform); var tail = Img(box, TalkArt.Tail(), false).rectTransform; tail.anchorMin = tail.anchorMax = new Vector2(0.5f, 0); tail.pivot = new Vector2(0.5f, 1); tail.sizeDelta = new Vector2(7, 5); tail.anchoredPosition = new Vector2(0, 2);
             var t = Label(box, text, new Vector2(0.5f, 0.5f), new Vector2(0, 2), TextAnchor.MiddleCenter, color); var v = Fit(t, 130f); box.sizeDelta = v + new Vector2(12, 9);     // the letters sit low in their line: two pixels up, and air all around
             var g = box.gameObject.AddComponent<CanvasGroup>(); g.blocksRaycasts = false; g.interactable = false; g.alpha = 0; ui._says.Add(new Bubble { box = box, group = g, tail = tail, who = who, until = Time.time + seconds });
@@ -126,8 +127,8 @@ namespace WoodsGame
             for (int i = _says.Count - 1; i >= 0; i--)
             {
                 var b = _says[i]; if (b.box == null || b.who == null || Time.time > b.until || cam == null) { if (b.box) Destroy(b.box.gameObject); _says.RemoveAt(i); continue; }
-                Vector3 vp = cam.WorldToViewportPoint((Vector2)b.who.position + Vector2.up * 1.6f); float x = Mathf.Round(vp.x * size.x), y = Mathf.Round(vp.y * size.y) + 3, half = b.box.sizeDelta.x * 0.5f;
-                float at = vp.x > 0f && vp.x < 1f ? Mathf.Clamp(x, half + 2, size.x - half - 2) : x; b.box.anchoredPosition = new Vector2(Mathf.Round(at), y); b.tail.anchoredPosition = new Vector2(Mathf.Clamp(x - at, -half + 7, half - 7), 2);
+                Vector3 vp = cam.WorldToViewportPoint((Vector2)b.who.position + Vector2.up * 1.6f); float x = Mathf.Round(vp.x * size.x), y = Mathf.Round(vp.y * size.y) + 3, half = b.box.sizeDelta.x * 0.5f * SayScale;
+                float at = vp.x > 0f && vp.x < 1f ? Mathf.Clamp(x, half + 2, size.x - half - 2) : x; b.box.anchoredPosition = new Vector2(Mathf.Round(at), y); b.tail.anchoredPosition = new Vector2(Mathf.Clamp(x - at, -half + 7, half - 7) / SayScale, 2);
                 b.group.alpha = Mathf.Clamp01((b.until - Time.time) * 3f);
             }
         }

@@ -163,7 +163,7 @@ namespace WoodsGame
             bool points = s.attrPoints > 0;
 
             _sheetName.text = string.IsNullOrWhiteSpace(s.heroName) ? UIRoot.Pretty(k.name) : s.heroName.Trim();
-            _sheetClass.text = UIRoot.Pretty(k.shortName); _sheetLevel.text = "Nv " + s.level;
+            _sheetClass.text = UIRoot.Pretty(k.shortName) + (s.karma > 0 ? " · " + CityLaw.Name(s.karma) : ""); _sheetLevel.text = "Nv " + s.level;
             _sheetPower.text = $"Poder {Power(s)}";
             bool maxed = s.level >= PlayerState.MaxLevel;
             _sheetXp.sizeDelta = new Vector2(Mathf.Round(64 * (maxed ? 1f : Mathf.Clamp01(s.xp / (float)Mathf.Max(1, s.XpToNext)))), 0);

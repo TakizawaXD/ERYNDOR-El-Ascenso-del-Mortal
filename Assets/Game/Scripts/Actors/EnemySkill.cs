@@ -119,6 +119,15 @@ namespace WoodsGame
             ["ReaperCave"] = Two(D("COSECHA DEL VACÍO", Move.Pillars, Violet, Air.Rise, Element.Venom, fx: "soulbomb", n: 5, every: 7f), D("SIEGA DEL VACÍO", Move.Whirl, Violet, Air.Rise, drain: true, every: 6f)),
             ["ScytheCultistCave"] = Two(D("SIEGA CARMESÍ", Move.Whirl, Red, Air.Drip, drain: true, every: 6f), D("SALTO DEL VERDUGO", Move.Leap, Red, Air.Drip, drain: true, every: 7f)),
             ["BatCave"] = Two(D("PICADO SANGRIENTO", Move.Dash, Red, Air.Drip, drain: true, every: 5f), D("CHILLIDO", Move.Nova, Red, Air.Drip, n: 6, every: 9f, shot: "fireball", tint: new Color(1f, 0.4f, 0.45f))),
+            // the crystal ones (2026-12-29, CaveForms.Crystal): shards out of the ground and off their backs
+            ["SlimeGreenCris"] = Two(D("ESQUIRLAS", Move.Spikes, Ice, Air.Rise, fx: "crystal", n: 3, every: 7f), D("BROTE DE CRISTAL", Move.Nova, Ice, Air.Rise, n: 6, every: 8f, shot: "fireball", tint: new Color(0.55f, 0.85f, 1f))),
+            ["EyeWatcherCris"] = Two(D("MIRADA DE PRISMA", Move.Beam, Violet, Air.Rise, fx: "eyebeam", every: 7f, shot: "fireball", tint: new Color(0.8f, 0.6f, 1f)), D("CORRO DE AGUJAS", Move.Spikes, Violet, Air.Rise, fx: "crystal", n: 4, every: 7f)),
+            ["MinotaurCris"] = Two(D("CORNADA DE AMATISTA", Move.Dash, Violet, Air.Dust, every: 6f), D("SUELO QUEBRADO", Move.Spikes, Violet, Air.Rise, fx: "crystal", n: 5, every: 7f)),
+            ["WolfWarriorCris"] = Two(D("SALTO DE CUARZO", Move.Leap, Ice, Air.Rise, every: 6f), D("LOMO ERIZADO", Move.Nova, Ice, Air.Rise, n: 6, every: 8f, shot: "fireball", tint: new Color(0.55f, 0.85f, 1f))),
+            ["GoblinAxeCris"] = Two(D("PICAR LA VETA", Move.Spikes, Violet, Air.Rise, fx: "crystal", n: 3, every: 7f), D("SALTO DEL MINERO", Move.Leap, Violet, Air.Dust, every: 6f)),
+            ["GoblinShamanCris"] = Two(D("CANTO DEL PRISMA", Move.Heal, Ice, Air.Rise, fx: "heal", every: 8f, shot: "fireball", tint: new Color(0.55f, 0.85f, 1f)), D("ABANICO DE ESQUIRLAS", Move.Volley, Ice, Air.Rise, n: 3, every: 7f, shot: "fireball", tint: new Color(0.55f, 0.85f, 1f))),
+            ["SkeletonWarriorCris"] = Two(D("GUARDIA DE CUARZO", Move.Guard, Ice, Air.Rise), D("TUMBA DE CRISTAL", Move.Spikes, Ice, Air.Rise, fx: "crystal", n: 4, every: 7f)),
+            ["OrcBerserkerCris"] = Two(D("REMOLINO DE LA GEODA", Move.Whirl, Violet, Air.Rise, every: 7f), D("GEODA ROTA", Move.Slam, Violet, Air.Rise, n: 5, every: 7f)),
             ["SlimeGreenCave"] = Two(D("CHARCO DE CRISTAL", Move.Pool, Ghost, Air.Drip, Element.Venom, every: 7f), D("ESTALLIDO DE ESQUIRLAS", Move.Spikes, Ghost, Air.Rise, fx: "crystal", n: 4, every: 7f)),
             ["EyeWatcherCave"] = Two(D("RAYO DEL VACÍO", Move.Beam, Violet, Air.Rise, fx: "eyebeam", every: 6f, shot: "fireball", tint: new Color(0.85f, 0.55f, 1f)), D("CORONA DEL VACÍO", Move.Nova, Violet, Air.Rise, n: 10, every: 8f, shot: "fireball", tint: new Color(0.85f, 0.55f, 1f))),
             ["TentacleCave"] = Two(D("TINTA PROFUNDA", Move.Pool, Violet, Air.Drip, Element.Venom, every: 7f), D("AZOTE DE CORAL", Move.Spikes, Ghost, Air.Drip, fx: "spikes", n: 6, every: 6f)),
@@ -230,11 +239,23 @@ namespace WoodsGame
         /// <summary>The trail of a normal blow, at the instant it cuts.</summary>
         public void Swing(bool heavy) => Motes.Fan(_e.AttackPoint(0.5f), _e.facing, _d.c, heavy ? 12 : 6, heavy ? 5f : 3.5f, 110f, Glows);
 
+        /// <summary>Longest side, in pixels, of the art that has a small version in Resources/Chico (Tools/ArtGen2/efectos_chicos.py).</summary>
+        static readonly Dictionary<string, int> Big = new Dictionary<string, int> { ["crystal"] = 73, ["firepillar"] = 55, ["skullpillar"] = 57, ["soulbomb"] = 52, ["fireball"] = 24, ["eyebeam"] = 31, ["firebeam"] = 31, ["VoidFx/esfera"] = 24, ["VoidFx/puas_vacio"] = 40, ["GiantFx/madre_spike"] = 60 };
+
+        /// <summary>Nothing an enemy throws may be bigger than its own body: the small ones get the small drawing. <paramref name="share"/>: how much of its height it may fill.</summary>
+        public static string Fit(EnemyController e, string art, float share)
+        {
+            if (e == null || e.isBoss || string.IsNullOrEmpty(art) || !Big.TryGetValue(art, out int px) || px <= Tall(e) * share) return art;
+            return "Chico/" + art.Substring(art.LastIndexOf('/') + 1);
+        }
+        /// <summary>Its height in pixels.</summary>
+        public static float Tall(EnemyController e) => 2f * e.bodyHeight * e.Scale * 16f;
+
         /// <summary>Its own projectile (the pack's fireball, cannonball, arrows) instead of the common one.</summary>
         public void Dress(Projectile p)
         {
             if (p == null) return;
-            var f = PackFx.Frames(_d.shot); if (f.Length == 0) return;
+            var f = PackFx.Frames(Fit(_e, _d.shot, 0.65f)); if (f.Length == 0) return;
             if (_d.shot == "fireball" && f.Length > 4) f = new[] { f[0], f[1], f[2], f[3] };         // the rest is the explosion
             var sr = p.GetComponentInChildren<SpriteRenderer>(); if (sr == null) return;
             sr.sprite = f[0]; sr.color = _d.tint;
@@ -393,7 +414,7 @@ namespace WoodsGame
                         for (int i = 0; i < 4; i++) Motes.One(_e.Body + aim * Random.Range(0.4f, len), Vector2.zero, new Color(_d.c.r, _d.c.g, _d.c.b, 0.8f), 0.12f, 1f);
                         yield return new WaitForSeconds(0.05f);
                     }
-                    Vector2 a = _e.Body, b = a + aim * len; PackFx.Beam(_d.fx, a + aim * 0.3f, b, _d.tint); Sfx.PlayAt("fireball", a, 0.7f);
+                    Vector2 a = _e.Body, b = a + aim * len; PackFx.Beam(Fit(_e, _d.fx, 1f), a + aim * 0.3f, b, _d.tint); Sfx.PlayAt("fireball", a, 0.7f);
                     for (int i = 0; i < 16; i++) Motes.Burst(a + aim * (len * i / 16f), _d.c, 1, 1.2f);
                     if (p != null && !p.health.IsDead)
                     {

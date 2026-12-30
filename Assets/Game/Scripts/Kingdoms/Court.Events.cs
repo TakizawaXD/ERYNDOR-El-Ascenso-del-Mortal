@@ -12,7 +12,7 @@ namespace WoodsGame
     public partial class Court
     {
         static readonly int[] From = { 9, 15, 19 }, To = { 12, 18, 22 };
-        static string _now = ""; public static string Now => I != null ? _now : ""; public static bool Siege { get; private set; }
+        static string _now = ""; public static string Now => I != null ? _now : ""; public static bool Siege { get; private set; } public static bool Fighting => I != null && (I._busy || I._round != null && I._thieves);
         int _slot = -1, _begun = -1; bool _busy; Transform _stage; readonly List<EnemyController> _foes = new List<EnemyController>(); List<Vector2> _round; float _roundFx; float _next; bool _thieves;
         public static Vector2? RoundTarget => I != null && I._round != null && I._round.Count > 0 ? I._round[0] : (Vector2?)null;
         int Key => S.day * 3 + Mathf.Max(0, _slot); public bool Did => R.eventDay == Key; void Mark() { R.eventDay = Key; R.events++; }
@@ -242,7 +242,7 @@ namespace WoodsGame
             yield return Q("mano", "LA MANO DEL TRONO", "ALCANZA EL MAYOR TÍTULO QUE CONCEDE UNA CORONA.", "Quien gobierna tiene dos manos. Una firma. La otra eres tú.", "No llevas corona. Te la prestan a veces, para que la sujetes.", 5, Best, "+2 CORAZONES Y 1500 MONEDAS", s => { s.altarHearts += 2; s.coins += 1500; s.RecalcHP(false); }, s => Best(s) >= 3);
             foreach (var d0 in Realms.All)
             {
-                var d = d0; Quests.Quest q = null; q = new Quests.Quest { id = "rey_encargo_" + d.id, title = "ENCARGO REAL DE " + d.name.ToUpperInvariant(), chain = "ENCARGO REAL", description = "", lore = "El lacre todavía está caliente.", goal = 2, rewardText = "MONEDAS, EXPERIENCIA Y FAVOR", reward = _ => { }, progress = s => Realms.Of(d.id).errand != "" && Court.ErrandDone(d) ? 1 : 0, where = s => { var r = Realms.Of(d.id); return r.errand == "carta" && !Court.ErrandDone(d) ? To(Realms.Get(r.dest), Throne) : r.errand == "caza" && !Court.ErrandDone(d) || r.errand == "entrega" && !Court.ErrandDone(d) ? null : To(d, Throne); } };
+                var d = d0; Quests.Quest q = null; q = new Quests.Quest { id = "rey_encargo_" + d.id, title = "ENCARGO REAL DE " + d.name.ToUpperInvariant(), chain = "ENCARGO REAL", given = true, description = "", lore = "El lacre todavía está caliente.", goal = 2, rewardText = "MONEDAS, EXPERIENCIA Y FAVOR", reward = _ => { }, progress = s => Realms.Of(d.id).errand != "" && Court.ErrandDone(d) ? 1 : 0, where = s => { var r = Realms.Of(d.id); return r.errand == "carta" && !Court.ErrandDone(d) ? To(Realms.Get(r.dest), Throne) : r.errand == "caza" && !Court.ErrandDone(d) || r.errand == "entrega" && !Court.ErrandDone(d) ? null : To(d, Throne); } };
                 q.visible = s => { if (s.realms.Count == 0 || Realms.Of(d.id).errand == "") return false; q.description = (Court.ErrandDone(d) ? "CUMPLIDO: VUELVE AL TRONO DE " + d.name.ToUpperInvariant() + ". " : "") + Court.ErrandText(d).ToUpperInvariant(); return true; }; yield return q;
             }
         }

@@ -19,22 +19,17 @@ namespace WoodsGame
                 case "chicken": case "gallina": return (6, 14);                            // 0.45
                 case "boar": return (12, 19); case "snowman": return (18, 25);             // 1.00
                 case "penguin": return (10, 22);                                           // 0.80
-                case "wolfwhite": case "lobo": return (13, id == "lobo" ? 37 : 21);        // 1.05
+                case "wolfwhite": return (13, 21);                                         // 1.05
                 case "cat": case "catgrey": return (6, 18);                                // 0.40
-                case "ciervo": return (24, 38);                                            // 1.95 with its antlers
-                case "conejo": return (5, 12);                                             // 0.35
-                case "zorro": return (7, 23);                                              // 0.55
-                case "perro": return (9, 19);                                              // 0.70
-                case "caballo": case "m_caballo": return (27, 38);                         // 2.20 to its ears
-                // the other mounts are beasts bred to be ridden
-                case "m_ciervo": return (27, 38);
-                case "m_lobo_terrible": return (21, 37);
-                case "m_jabali": return (18, 30);
-                // pets
-                case "buho": return (7, 21); case "cerdito": return (8, 19); case "dragoncito": return (11, 22); case "hada": return (9, 23); case "lobo_blanco": return (13, 23);
+                // 2026-12-29: these are drawn at their own size, one pixel of art to one of the game, like the characters (Tools/ArtGen2/monturas_px.py):
+                // never paint them big to shrink them here, that is what made their pixels thinner than everybody else's
+                case "caballo": case "m_caballo": return Own(26); case "ciervo": case "m_ciervo": return Own(28); case "m_lobo_terrible": return Own(22); case "m_jabali": return Own(19); case "lobo": return Own(17);
+                case "conejo": return Own(9); case "zorro": return Own(11); case "perro": return Own(12);
+                case "buho": return Own(13); case "cerdito": return Own(11); case "dragoncito": return Own(14); case "hada": return Own(11); case "lobo_blanco": return Own(13);
             }
             return (1, 1);
         }
+        static (float, float) Own(float h) => (h, h);
         public static float Scale(string id) { var s = Of(id); return s.want / s.art; }
         public static float Height(string id) => Of(id).want;
     }

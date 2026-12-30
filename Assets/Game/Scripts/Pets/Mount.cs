@@ -6,13 +6,13 @@ namespace WoodsGame
     /// running and it costs no stamina, but you cannot fight from the saddle: a blow, given or taken, sets you on foot.</summary>
     public class Mount : MonoBehaviour
     {
-        public class Def { public string id, name, gift; public int price, level; public float speed, seat; }
+        public class Def { public string id, name, gift; public int price, level; public float speed; public int seatX, seatY, hide = 2; }
         public static readonly Def[] All =
         {
-            new Def { id = "caballo", name = "Caballo pardo", price = 3000, level = 4, speed = 7f, seat = 0.95f, gift = "Fiel y rápido. El primer amigo de todo viajero" },
-            new Def { id = "jabali", name = "Jabalí de guerra", price = 6500, level = 12, speed = 6.8f, seat = 0.85f, gift = "Embiste: hiere a los enemigos que se cruzan" },
-            new Def { id = "lobo_terrible", name = "Lobo terrible", price = 12000, level = 22, speed = 8f, seat = 0.95f, gift = "Veloz y temido: los enemigos te ven más tarde" },
-            new Def { id = "ciervo", name = "Ciervo de luna", price = 20000, level = 32, speed = 9f, seat = 0.9f, gift = "El más rápido. Brilla en la noche y te cura al andar" },
+            new Def { id = "caballo", name = "Caballo pardo", price = 3000, level = 4, speed = 7f, seatX = -5, seatY = 14, gift = "Fiel y rápido. El primer amigo de todo viajero" },
+            new Def { id = "jabali", name = "Jabalí de guerra", price = 6500, level = 12, speed = 6.8f, seatX = -4, seatY = 14, hide = 0, gift = "Embiste: hiere a los enemigos que se cruzan" },
+            new Def { id = "lobo_terrible", name = "Lobo terrible", price = 12000, level = 22, speed = 8f, seatX = -6, seatY = 15, gift = "Veloz y temido: los enemigos te ven más tarde" },
+            new Def { id = "ciervo", name = "Ciervo de luna", price = 20000, level = 32, speed = 9f, seatX = -7, seatY = 15, gift = "El más rápido. Brilla en la noche y te cura al andar" },
         };
         public static Def Get(string id) { foreach (var d in All) if (d.id == id) return d; return null; }
 
@@ -22,7 +22,7 @@ namespace WoodsGame
         public static float Stealth => Current != null && Current._d.id == "lobo_terrible" ? 0.6f : 1f;
         public static float Speed => Current._d.speed;
 
-        Def _d; PlayerController _p; SpriteRenderer _sr; Sprite[] _art; Transform _body; Vector3 _home; float _anim, _side = 1f, _next; Vector2 _was; float _k = 1f;
+        Def _d; PlayerController _p; SpriteRenderer _sr; Sprite[] _art; Transform _body; Vector3 _home; float _anim, _side = 1f, _next; Vector2 _was;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (FindAnyObjectByType<MountKeys>() == null) { var go = new GameObject("MountKeys"); DontDestroyOnLoad(go); go.AddComponent<MountKeys>(); } }
@@ -52,14 +52,38 @@ namespace WoodsGame
         void Build()
         {
             _art = SouthLands.Art("Pets/" + _d.id + "_mount_anim_48x40");
-            _sr = gameObject.AddComponent<SpriteRenderer>(); var hero = _p.BodyRenderer;
+            _sr = gameObject.AddComponent<SpriteRenderer>(); var hero = _hero = _p.BodyRenderer;
             _sr.sortingLayerID = hero.sortingLayerID; _sr.sortingOrder = hero.sortingOrder; _sr.spriteSortPoint = SpriteSortPoint.Pivot;
-            _k = AnimalSize.Scale("m_" + _d.id); transform.localScale = Vector3.one * _k;     // 2026-12-25: a mount is not a house
-            transform.localPosition = new Vector3(0, 0.02f, 0.01f);                     // just behind the rider
+            transform.localPosition = Vector3.zero;
             _body = hero.transform; _home = _body.localPosition; _was = _p.transform.position;
             _p.health.Damaged += Hit;
-            if (_d.id == "ciervo") LightGlow.Attach(transform, new Vector2(0, 1f), 3.6f / _k, new Color(0.65f, 0.95f, 1f), 0.7f);
-            _side = _p.facing.x < 0 ? -1f : 1f; _p.Face(new Vector2(_side, 0));
+            if (_d.id == "ciervo") LightGlow.Attach(transform, new Vector2(0, 0.2f), 3.6f, new Color(0.65f, 0.95f, 1f), 0.7f);
+            _side = _p.facing.x < 0 ? -1f : 1f; _p.Face(new Vector2(_side, 0)); Sit(); _sr.flipX = _side < 0; if (_art != null && _art.Length > 0) _sr.sprite = _art[0]; Place(0);
+        }
+
+        // Tools/ArtGen2/jinetes.py (2026-12-29): the animal is drawn over the rider, whose legs stay behind its saddle; only a few pixels of trousers and boot
+        // show over the blanket, in the colours of the hero. Seat: pixels from the middle and from the ground; the body goes up with the gallop.
+        static readonly int[] Gait = { 0, -1, 1, 0, 1, 0 };
+        static readonly string[] Riders = { "HeroKnight", "HeroSoldier", "HeroRanger", "HeroWizard", "HeroPriestess", "HeroAxeKnight", "HeroCrusader", "HeroSwordswoman", "HeroArchmage", "HeroBerserker", "HeroMercenary", "HeroMercenaryLeather", "HeroSorceress" };
+        SpriteRenderer _leg, _hero;
+        const float P = 1f / 16f; public const int Foot = 3;                 // the hooves stand three pixels over the pivot of the sheets
+
+        void Sit()
+        {
+            var legs = SouthLands.Art("Pets/jinete_pierna_anim_8x4"); int who = System.Array.IndexOf(Riders, GameManager.State.Class.Skin); if (who < 0) who = 0;
+            if (legs != null && legs.Length > who)
+            {
+                _leg = new GameObject("leg").AddComponent<SpriteRenderer>(); _leg.transform.SetParent(transform, false); var a = legs[who];
+                _leg.sprite = Sprite.Create(a.texture, a.rect, new Vector2(0.5f, (-Foot + 3f - _d.seatY) / 4f), 16, 0, SpriteMeshType.FullRect);    // its pivot lies just under the feet of the animal: it is drawn last
+                _leg.sortingLayerID = _hero.sortingLayerID; _leg.sortingOrder = _hero.sortingOrder; _leg.spriteSortPoint = SpriteSortPoint.Pivot; _leg.sharedMaterial = _hero.sharedMaterial; HeroLook.ApplyTo(_leg, GameManager.State.Class.Skin, HeroLook.Saved(GameManager.State, GameManager.State.Class.Skin), _leg.sharedMaterial);
+            }
+        }
+
+        void Place(int frame)
+        {
+            float up = Gait[frame] * P;
+            _body.localPosition = _home + new Vector3(_d.seatX * P * _side, (_d.seatY - _d.hide + Foot) * P + up, 0);
+            if (_leg) { _leg.transform.localPosition = new Vector3((_d.seatX + 1) * P * _side, -2f * P + up, 0); _leg.flipX = _side < 0; _leg.color = _sr.color = _hero.color; }
         }
 
         void Hit(DamageInfo d) { if (d.amount > 0) Dismount(); }
@@ -73,26 +97,28 @@ namespace WoodsGame
 
         public void Dismount()
         {
-            if (Current == this) Current = null;
+            if (Current == this) Current = null; Down();
             Fx.Spawn(FxKind.Dust, transform.position); Destroy(gameObject);
         }
+
+        /// <summary>His feet on the ground at once, not when the animal is swept away at the end of the frame: whoever lifts him next (another mount, a mushroom) measures from here.</summary>
+        void Down() { if (_body) _body.localPosition = _home; _body = null; }
 
         void OnDestroy()
         {
             if (Current == this) Current = null;
-            if (_body) _body.localPosition = _home;
+            Down();
             if (_p && _p.health) _p.health.Damaged -= Hit;
         }
 
         void LateUpdate()
         {
-            if (_p == null || _p.health.IsDead || _p.Locked || BuildMode.Active || Why(_p) != null) { Dismount(); return; }
+            if (_body == null) return; if (_p == null || _p.health.IsDead || _p.Locked || BuildMode.Active || Why(_p) != null) { Dismount(); return; }
             Vector2 at = _p.transform.position; bool moving = (at - _was).sqrMagnitude > 0.00001f || GameInput.Move.sqrMagnitude > 0.01f; _was = at;
             _anim += Time.deltaTime * (moving ? 12f : 1.6f); int f = moving ? 2 + (int)_anim % 4 : (int)_anim % 2;
             if (_art != null && _art.Length > f) _sr.sprite = _art[f];
             _sr.flipX = _side < 0;
-            float bob = moving ? Mathf.Abs(Mathf.Sin(_anim * Mathf.PI / 4f)) * 0.09f : 0f;
-            _body.localPosition = _home + new Vector3(-0.1f * _side, _d.seat * _k + bob * _k, 0);
+            Place(f);
             if (Time.time < _next) return;
             _next = Time.time + 0.3f;
             var s = GameManager.State;

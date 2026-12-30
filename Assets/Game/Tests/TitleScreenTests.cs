@@ -35,6 +35,23 @@ namespace WoodsGame.Tests
         IEnumerator Press(string a) { _in.Press(a); yield return null; yield return null; }
         static T Find<T>() where T : Object => Object.FindAnyObjectByType<T>(FindObjectsInactive.Include);
 
+        /// <summary>The phone's notice of a new version: the finger on DESCARGAR opens the link of the .apk; AHORA NO lets him play.</summary>
+        [UnityTest, Timeout(90000)]
+        public IEnumerator NewVersion_GivesTheLinkToThePhone()
+        {
+            var n = Find<UpdateNotice>(); Assert.IsNotNull(n, "notice"); string got = null; const string url = "https://example.test/ERYNDOR-v9.9.9-Android.apk";
+            System.Action<string> tap = word =>
+            {
+                var t = Object.FindObjectsByType<Text>(FindObjectsSortMode.None).FirstOrDefault(x => x.isActiveAndEnabled && x.GetComponent<UnityEngine.EventSystems.EventTrigger>() && x.text.ToUpperInvariant().Contains(word)); Assert.IsNotNull(t, "no button " + word);
+                var p = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { position = RectTransformUtility.WorldToScreenPoint(null, t.rectTransform.TransformPoint(t.rectTransform.rect.center)) };
+                UnityEngine.EventSystems.ExecuteEvents.Execute(t.gameObject, p, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            };
+            n.Offer("9.9.9", url, u => got = u); yield return new WaitForSecondsRealtime(0.5f); Assert.IsNotNull(MenuList.Overlay, "the notice is over the menu"); yield return WorldScreenshots.Shot("aviso_version", 1600, 720);
+            tap("DESCARGAR"); yield return new WaitForSecondsRealtime(0.5f); Assert.AreEqual(url, got, "the link opens"); yield return WorldScreenshots.Shot("aviso_version_bajando", 1600, 720);
+            tap("SEGUIR"); yield return new WaitForSecondsRealtime(0.4f); Assert.IsTrue(MenuList.Overlay == null, "the menu is free again");
+            got = null; n.Offer("9.9.9", url, u => got = u); yield return new WaitForSecondsRealtime(0.4f); tap("AHORA NO"); yield return new WaitForSecondsRealtime(0.4f); Assert.IsNull(got); Assert.IsTrue(MenuList.Overlay == null, "he can play without it");
+        }
+
         [UnityTest, Timeout(60000)]
         public IEnumerator Title_FillsTheScreen_WithSixOptions()
         {

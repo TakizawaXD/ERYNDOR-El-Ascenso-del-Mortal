@@ -57,7 +57,7 @@ namespace WoodsGame
                     float d = Mathf.Pow((x - cx) / (W / 2f), 2) + Mathf.Pow((y - cy) / (H / 2f), 2) + wob;
                     Color32 c = new Color32(0, 0, 0, 0);
                     if (d < 1f) c = d > 0.78f ? rim : d > 0.5f ? body : deep;
-                    if (d < 0.5f && y > cy + 1 && x < cx && ((x + y) & 3) == 0) c = body;
+                    if (d < 0.42f && y > cy + 1 && x < cx) c = body;
                     px[y * W + x] = c;
                 }
             // bubbles: a different set each frame

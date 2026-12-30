@@ -28,7 +28,7 @@ namespace WoodsGame
             "Rueda con ESPACIO entre los golpes de los jefes: mientras ruedas no te pueden herir.",
             "Las llaves y los trofeos se guardan en la pestaña CLAVE de la bolsa.",
             "De noche salen los caballeros caídos. No te alejes de las antorchas.",
-            "Pulsa M para ver el mapa. WASD lo mueve y Q / E cambian el zoom.",
+            "Pulsa M para ver el mapa. Arrástralo con el ratón o el dedo y acércalo con la rueda.",
             "Cada clase tiene sus propios combos. Prueba a encadenar J y K.",
         };
 

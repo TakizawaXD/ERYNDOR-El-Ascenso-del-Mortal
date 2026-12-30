@@ -21,7 +21,7 @@ namespace WoodsGame.EditorTools
                 EnsureHeroPalette();                              // hero customisation material, whatever else is assigned
                 var a = AssetDatabase.LoadAssetAtPath<GameAssets>("Assets/Game/Resources/GameAssets.asset");
                 if (a == null || (a.hellGround != null && a.hellLava != null && a.hellLava.Length > 0 && a.buildCampfire != null && a.buildCampfire.Length > 0
-                                  && a.hellBossPrefab != null && a.hellGroundChunks != null && a.hellGroundChunks.Length > 0 && a.hellVolcano != null && a.hellVolcano.Length > 0 && a.hellStairs != null && a.hellChest != null && a.hellChest.Length > 0)) return;
+                                  && a.hellBossPrefab != null && a.hellVolcano != null && a.hellVolcano.Length > 0 && a.hellStairs != null && a.hellChest != null && a.hellChest.Length > 0)) return;
                 Assign(a);
                 EnsureHeroPalette();
                 EditorUtility.SetDirty(a);
@@ -65,9 +65,6 @@ namespace WoodsGame.EditorTools
             a.hellPillars = new[] { "pillar_a", "pillar_b", "pillar_c", "pillar_d" }.Select(n => One(WA + "Catacombs/" + n + ".png")).Where(s => s != null).ToArray();
             a.hellRune = Sheet(WA + "Catacombs/runecircle_anim_64x40.png");
             a.hellPortal = Sheet(WA + "Effects/rune_circle_anim_96x56.png");
-            a.hellGroundChunks = AssetDatabase.FindAssets("hell_ground_ t:Sprite", new[] { WA + "Hell/Ground" })
-                .Select(AssetDatabase.GUIDToAssetPath).Distinct().OrderBy(p => p)
-                .Select(p => AssetDatabase.LoadAllAssetsAtPath(p).OfType<Sprite>().FirstOrDefault()).Where(s => s != null).ToArray();
             a.hellDeadTree = One(WA + "Nature/tree_dead.png");
             a.hellRuin = One(WA + "Structures/ruin_wall.png");
             a.hellSkullPost = One(WA + "Catacombs/post_skull.png");

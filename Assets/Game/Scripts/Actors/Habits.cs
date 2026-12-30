@@ -62,6 +62,7 @@ namespace WoodsGame
 
         void Begin(Doing d, float secs)
         {
+            if (d != Doing.Nothing && _e.Hidden) _e.Hide(false);                    // what waits in ambush does not live: first it shows itself (the worm digs instead)
             Now = d; _until = Time.time + secs; _step = 0; _goal = Me; if (_pose != null) _pose.Stop();
             _e.aggroRange = d == Doing.Rest ? _aggro * 0.6f : d == Doing.Guard ? _aggro * 1.25f : d == Doing.Buried ? 3f : _aggro;           // asleep it notices less; by its young, more
             if (d == Doing.Patrol) _goal = Around(5f); if (d == Doing.Weave) _goal = Around(2.5f); if (d == Doing.Flee) _goal = den; if (d == Doing.Eat && _food == null) _food = Corpse.Near(Me, 7f, false); if (d == Doing.Hunt && _prey == null) _prey = Prey(); if (d == Doing.Hunt || d == Doing.Eat) _next = 0f;

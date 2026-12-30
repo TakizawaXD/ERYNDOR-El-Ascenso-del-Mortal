@@ -9,7 +9,7 @@ namespace WoodsGame
         void OnEnable() { _opened = Time.unscaledTime; }
         void Update()
         {
-            if (Time.unscaledTime - _opened > 0.15f && (GameInput.Confirm || GameInput.Pause || GameInput.Interact))
+            if (Time.unscaledTime - _opened > 0.15f && (GameInput.Confirm || GameInput.Back || Input.GetMouseButtonDown(0) || GameInput.Interact))
                 gameObject.SetActive(false);
         }
     }

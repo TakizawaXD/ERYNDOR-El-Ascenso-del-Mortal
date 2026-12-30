@@ -213,7 +213,7 @@ namespace WoodsGame
             maxHP = Mathf.RoundToInt(maxHP * hpMul);
             damage += dmgAdd; rangedDamage += dmgAdd;
             health.Init(maxHP);
-            if (r != EnemyRank.Normal && WorldInfo.Current != null) { Mutation.Maybe(this, WorldInfo.Current.RegionAt(transform.position), r == EnemyRank.Champion); if (r == EnemyRank.Elite) Mutation.Armour(this); }
+            if (r != EnemyRank.Normal && WorldInfo.Current != null) { Mutation.Maybe(this, WorldInfo.Current.RegionAt(transform.position), r == EnemyRank.Champion); }
             ApplyLook();
         }
 
@@ -304,6 +304,7 @@ namespace WoodsGame
             if (_hidden)
             {
                 if (playerAlive && dist < 2.8f) { Run(Lunge(tgt)); return; }
+                if (_habits != null && SpeciesDB.Of(typeId).nature == SpeciesDB.Nature.Burrower) { _habits.Do(Habits.Doing.Buried, 9999f); return; }      // the ones that dig wait under the ground, not half transparent
                 moveVel = Vector2.zero; SetLocomotion(0); return;
             }
 
@@ -325,7 +326,7 @@ namespace WoodsGame
                 _wasChasing = false; _alerted = false; ReleaseToken();
                 Wander();
                 Prints();
-                if (ai == AIProfile.Ambusher && !_hidden && Vector2.Distance(transform.position, _home) < 0.6f)
+                if (ai == AIProfile.Ambusher && !_hidden && (_habits == null || _habits.Now == Habits.Doing.Nothing) && Vector2.Distance(transform.position, _home) < 0.6f)
                 {
                     if (_hideAt == 0) _hideAt = Time.time + 3f;
                     else if (Time.time > _hideAt) Hide(true);
@@ -664,7 +665,7 @@ namespace WoodsGame
             EnemyController near = null; float best = 6f;
             foreach (var e in Active)
             {
-                if (e == this || e.ally || e.health.IsDead || !e._wasChasing) continue;
+                if (!e || e == this || e.ally || e.health.IsDead || !e._wasChasing) continue;
                 float d = Vector2.Distance(e.transform.position, transform.position);
                 if (d < best) { best = d; near = e; }
             }
@@ -677,7 +678,7 @@ namespace WoodsGame
             int n = 0;
             foreach (var e in Active)
             {
-                if (e == this || e.ally || e.isBoss || e.rank != EnemyRank.Normal || e.health.IsDead || !e._wasChasing) continue;
+                if (!e || e == this || e.ally || e.isBoss || e.rank != EnemyRank.Normal || e.health.IsDead || !e._wasChasing) continue;
                 if (Vector2.Distance(e.transform.position, transform.position) > 8f) continue;
                 e._fleeUntil = Time.time + Random.Range(1.6f, 2.8f); e.ReleaseToken(); n++;
                 if (n == 1) EnemyBarks.Say(e, EnemyBarks.Moment.Panic, 1f, true);
@@ -692,7 +693,7 @@ namespace WoodsGame
         public void UseAnimations(RuntimeAnimatorController ctrl)
         {
             var a = anim ? anim : GetComponentInChildren<Animator>();
-            if (a && ctrl) a.runtimeAnimatorController = ctrl;
+            if (a && ctrl) { BodyLook.Forget(a); a.runtimeAnimatorController = ctrl; }
         }
 
         EnemyAnimationController EAnim => AnimCtrl as EnemyAnimationController;
@@ -919,7 +920,7 @@ namespace WoodsGame
             ApplyLook();
         }
 
-        void Hide(bool on)
+        internal void Hide(bool on)
         {
             _hidden = on; _hideAt = 0;
             ApplyLook();

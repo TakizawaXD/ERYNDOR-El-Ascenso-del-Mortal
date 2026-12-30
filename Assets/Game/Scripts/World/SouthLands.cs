@@ -40,7 +40,7 @@ namespace WoodsGame
         public static Vector2 World(float x, float r) => new Vector2(x + 0.5f, Y(r));
         public static bool InSouth(Vector2 p) => p.y < 0f && p.x < SW;
         public static bool IsSouthCastle(char r) => r == 'N' || r == 'O' || r == 'Q' || r == 'U';
-        public static bool IsSouthRegion(char r) => "PYMRTSNOQUXZ1234567890!$%&@+^*><)".IndexOf(r) >= 0;
+        public static bool IsSouthRegion(char r) => "PYMRTSNOQUXZ1234567890!$%&@+^*><)[]{}".IndexOf(r) >= 0;
 
         /// <summary>The old region whose music and sounds a new biome borrows (2026-12-07); any other region: itself.</summary>
         public static char Kin(char r)
@@ -56,6 +56,7 @@ namespace WoodsGame
                 case '@': case '<': return 'j';            // sky ruins, archipelago: the Eternal Ruins by the sea
                 case '+': return 'd';                       // mangrove: the swamp
                 case '^': return 'c';                       // the delta: the lake
+                case '[': return 'k'; case ']': return 'c'; case '{': return 'g'; case '}': return 'l';      // the sewers
                 case '>': return 'g';                       // volcanic lands: Drakmor
             }
             return r;
@@ -648,14 +649,15 @@ namespace WoodsGame
 
         void Fill(Transform parent, int x, int r)
         {
-            if (!Open(x, r)) return;
+            if (!Open(x, r) || Trails.On(World(x, r))) return;
             uint h = Hash(x * 3 + 17, r * 5 + 3);
             int roll = (int)(h % 1000);
             // 2026-12-07: much more life on the ground: big pieces 5.5%, undergrowth (tufts, plants, flowers) 13%
             bool swamp = _ter[r][x] == 's';
             float veg = GfxSettings.VegetationMul;                  // Opciones > Gráficos: vegetation density
             int bigCut = Mathf.RoundToInt((swamp ? 40 : 55) * Mathf.Min(1f, veg)), smallCut = bigCut + Mathf.RoundToInt((swamp ? 260 : 130) * veg);
-            bool big = roll < bigCut, small = !big && roll < smallCut;
+            bool own = !swamp && BiomeLife.Is(_reg[r][x]); int rank = own ? BiomeLife.Rank(roll, veg) : -1;      // the mushroom forest and the crystal plains grow their own
+            bool big = own ? rank == 2 : roll < bigCut, small = own ? rank >= 0 && !big : !big && roll < smallCut;
             if (!big && !small) return;
             if (big)
             {
@@ -670,6 +672,7 @@ namespace WoodsGame
             else if (EntityAt(x, r) != ' ') return;               // undergrowth grows in clumps, right next to anything
             if (RealmLand.Bare(x, r + 480)) return;              // the country of the kingdoms grows its own
             if (NearBuilt(x, r) && (big || roll % 3 != 0)) return;  // a few tufts even by the towns
+            if (own) { BiomeLife.Grow(parent, _reg[r][x], rank, x, r, h); return; }
             char t = _ter[r][x];
             var opts = big ? FillFor(_reg[r][x], t) : SmallFor(_reg[r][x], t);
             var s = opts[(h >> 10) % (uint)opts.Length];
@@ -716,7 +719,7 @@ namespace WoodsGame
         void Scenery(Transform parent, char e, int x, int r)
         {
             if (!Specs.TryGetValue(e, out var opts)) return;
-            uint h = Hash(x, r);
+            uint h = Hash(x, r); if ((e == 'H' || e == 'h' || e == 'Q') && BiomeLife.Is(_reg[r][x])) { BiomeLife.Grow(parent, _reg[r][x], e == 'h' || h % 5 < 2 ? 1 : 2, x, r, h); return; }
             var s = opts[h % (uint)opts.Length];
             Place(parent, s, x, r, h, e.ToString());
         }

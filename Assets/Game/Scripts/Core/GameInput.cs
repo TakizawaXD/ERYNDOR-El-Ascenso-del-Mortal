@@ -49,6 +49,11 @@ namespace WoodsGame
         public static bool Interact => Source.Interact;
         public static bool Potion => Source.Potion;
         public static bool Pause => Source.Pause;
+        static float _touched = -9f;
+        /// <summary>The right button of the mouse (never two fingers, which Unity also reports as one).</summary>
+        public static bool RightClick { get { if (Input.touchCount > 0) _touched = Time.unscaledTime; return Source is KeyboardInput && Input.touchCount == 0 && Time.unscaledTime - _touched > 0.4f && Input.GetMouseButtonDown(1); } }
+        /// <summary>Closes the window on top: Esc or the right button.</summary>
+        public static bool Back => Pause || RightClick;
         public static bool Confirm => Source.Confirm;
         public static bool Up => Source.Up;
         public static bool Down => Source.Down;
@@ -76,6 +81,8 @@ namespace WoodsGame
         public static bool News => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.O);
         /// <summary>N: get on or off your mount. On a phone the summon button does it (unless you carry the Summoner's curse).</summary>
         public static bool Mount => (Source is KeyboardInput || Source is TouchControls) && Input.GetKeyDown(KeyCode.N) || Source is TouchControls && Source.Summon && GameManager.State != null && !Summoning.Cursed;
+        /// <summary>4: put the weapon on your back, or take it out (its own button on a phone).</summary>
+        public static bool Sheathe => (Source is TouchControls t && t.Sheathe) || ((Source is KeyboardInput || Source is TouchControls) && (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)));
         /// <summary>1, 2, 3 (top row or keypad): the active skill on that key (0..2), -1 when none was pressed.</summary>
         public static int AbilitySlot
         {

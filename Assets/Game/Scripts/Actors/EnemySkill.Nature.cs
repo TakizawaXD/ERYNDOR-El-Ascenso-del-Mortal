@@ -80,6 +80,9 @@ namespace WoodsGame
             K("ReaperCave", ("", Pillars), ("", Whirl), ("ENTRE DOS SOMBRAS", Shade)); K("ScytheCultistCave", ("", Whirl), ("", Leap), ("CÁLIZ", Leech)); K("BatCave", ("PICADO SANGRIENTO", Dive), ("", Nova), ("COLGADO DEL TECHO", Climb)); K("SlimeGreenCave", ("", Pool), ("", Spikes), ("QUEBRARSE", Split)); K("EyeWatcherCave", ("", Beam), ("", Nova), ("PARPADEO", Shade));
             K("TentacleCave", ("", Pool), ("", Spikes), ("ABRAZO DE CORAL", Grab)); K("MawCave", ("", Dash), ("", Leap), ("BOCA SIN FONDO", Inhale)); K("BloodMonsterCave", ("", Dash), ("", Spikes), ("CORDÓN DE SANGRE", Leech)); K("BloodToxicCave", ("", Pool), ("", Nova), ("PÚSTULAS VIVAS", Split));
             K("MinotaurCave", ("CORNADA DEL LABERINTO", Gore), ("", Slam), ("PARED QUE SE ABRE", Rift)); K("KnightFallenCave", ("", Dash), ("", Guard), ("TAJO SEPULCRAL", Rift)); K("DarkSpearmanCave", ("", Dash), ("", Spikes), ("LANZA QUE REGRESA", Throw)); K("FireSlugCave", ("", Pool), ("", Spikes), ("CAMINO DE LAVA", Trail)); K("FlameSkullCave", ("", Beam), ("", Nova), ("CRÁNEO EN PICADO", Dive)); K("ShieldBruteCave", ("", Guard), ("", Slam), ("ARIETE", Gore));
+            // the crystal folk
+            K("SlimeGreenCris", ("", Spikes), ("", Nova), ("QUEBRARSE EN DOS", Split)); K("EyeWatcherCris", ("", Beam), ("", Spikes), ("REFLEJO VACÍO", Shade)); K("MinotaurCris", ("", Dash), ("", Spikes), ("CUERNOS DE GEODA", Gore)); K("WolfWarriorCris", ("", Leap), ("", Nova), ("AULLIDO DE CUARZO", Howl));
+            K("GoblinAxeCris", ("", Spikes), ("", Leap), ("PICO ARROJADO", Throw)); K("GoblinShamanCris", ("", Heal), ("", Volley), ("SOPLO DE ESCARCHA VIVA", Freeze)); K("SkeletonWarriorCris", ("", Guard), ("", Spikes), ("ARMADURA QUE ESTALLA", Burst)); K("OrcBerserkerCris", ("", Whirl), ("", Slam), ("GEODA LANZADA", Lob));
             // the clan of the Shadow
             K("NinjaCalaveraRojo", ("", Volley), ("", Leap), ("BOMBA DE HUMO", Shade)); K("SegadorDeCatana", ("", Whirl), ("", Slam), ("UN PASO, UN CORTE", Dash)); K("AcechadorCalavera", ("", Dash), ("", Leap), ("DESDE EL TECHO DEL MUNDO", Climb)); K("NinjaDeLaBufanda", ("", Dash), ("DESHACERSE EN HILOS", Shade), ("LA BUFANDA APRIETA", Grab));
             K("GarrasDelSombrero", ("EL SOMBRERO VUELVE", Throw), ("", Whirl), ("QUEDA EL SOMBRERO", Shade)); K("VigiaDelOjo", ("", Beam), ("", Nova), ("MIRADA QUE TIRA", Pull)); K("HuespedDelCiempies", ("", Dash), ("", Pool), ("CAVAR EN LA NADA", Burrow)); K("CapaEmboscada", ("", Leap), ("", Spikes), ("SOLO UNA CAPA", Shade));
@@ -113,7 +116,7 @@ namespace WoodsGame
             float near = _e.StrikeRange;
             switch (_d.move)
             {
-                case Move.Burrow: return dist > near + 0.4f && dist < 9f;
+                case Move.Burrow: return dist < 9f && (dist > near + 0.4f || SpeciesDB.Of(_e.typeId).nature == SpeciesDB.Nature.Burrower);      // a born digger also escapes from your side under the ground
                 case Move.Web: return dist > 1.6f && dist < 7f && LiveGround.At(PlayerFeet, LiveGround.Kind.Web) == null;
                 case Move.Spores: return dist < 5f;
                 case Move.Gore: return dist > near + 0.6f && dist < 7.5f;

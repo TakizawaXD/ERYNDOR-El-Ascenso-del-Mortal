@@ -53,8 +53,9 @@ namespace WoodsGame
         void BufferKeys()
         {
             if (_links.Count > 0 && (_attacking || Time.time < _rollUntil)) _linkUntil = Time.time + 0.7f;       // still at it
-            if (_finishing)                                                                                 // the first key of the next part
+            if (_finishing)                                                                                 // the keys of the next part
             {
+                if (RollAsked) _rollAsked = Mathf.Max(_rollAsked, Time.time + 0.4f); if (_buffer.Length > 0 && Time.time < _bufferUntil) _bufferUntil = Mathf.Max(_bufferUntil, Time.time + (RollAsked ? 1.1f : 0.7f));      // a long finisher does not make him forget them
                 if (GameInput.Roll) { _rollAsked = Time.time + 0.8f; _buffer = ""; }
                 else if (GameInput.Attack || GameInput.Heavy) Remember(GameInput.Attack ? 'J' : 'K', RollAsked ? 1.5f : 1.2f);
                 return;
@@ -62,10 +63,17 @@ namespace WoodsGame
             // Espacio in the middle of a blow: he rolls as soon as the blow lets him, and the key after it waits for the roll
             if (_attacking && !_finishing && !_charging && GameInput.Roll && Time.time >= _rollUntil) { _rollAsked = Time.time + 0.95f; _comboQueued = _heavyQueued = false; return; }
             if (RollAsked && (GameInput.Attack || GameInput.Heavy)) { Remember(GameInput.Attack ? 'J' : 'K', 1.1f); return; }
+            if (_attacking && RollAsked) { _rollAsked = Mathf.Max(_rollAsked, Time.time + 0.4f); if (Pending) _bufferUntil = Mathf.Max(_bufferUntil, Time.time + 1.1f); }      // a slow blow does not make him forget the roll
+            if (_attacking && !RollAsked && Time.time - _attackStarted > 0.08f && (Pending || _comboQueued || _heavyQueued) && (GameInput.Attack || GameInput.Heavy))
+            {
+                // one key already waits: the new one goes behind it, never before it (J J K is J J K however fast he types); tapping J without end keeps one spare blow at most
+                if (GameInput.Heavy) { if (!Pending || _buffer[_buffer.Length - 1] != 'K') Remember('K', 1.2f); }
+                else if (!Pending) Remember('J', 0.9f);
+                if (_comboQueued || _heavyQueued) return;
+            }
             if (_attacking && !RollAsked && Time.time - _attackStarted > 0.08f)      // while a roll waits, the keys wait for it too
             {
-                if (GameInput.Attack) { _comboQueued = true; _heavyQueued = false; }
-                if (GameInput.Heavy) { _heavyQueued = true; _comboQueued = false; }
+                if (_keptAt != Time.frameCount) { if (GameInput.Attack) { _comboQueued = true; _heavyQueued = false; } if (GameInput.Heavy) { _heavyQueued = true; _comboQueued = false; } }
                 if (!_comboQueued && !_heavyQueued && !_charging && _buffer.Length == 0 && LastMove != "HeavyAttack" && LastMove != "ChargedAttack_Release" && HoldAttack) _comboQueued = true;
                 // what he typed during the last finisher goes on in order, a key per blow
                 if (!_comboQueued && !_heavyQueued && !_charging && _buffer.Length > 0 && Time.time < _bufferUntil) { bool j = _buffer[0] == 'J'; _buffer = _buffer.Substring(1); _bufferUntil = Time.time + 1.2f; if (j) _comboQueued = true; else _heavyQueued = true; }
@@ -75,6 +83,8 @@ namespace WoodsGame
                 if (GameInput.Attack) Remember('J', 0.5f);
                 if (GameInput.Heavy) Remember('K', 0.5f);
             }
+            else if (Locked && !_attacking && Time.time - LastSwing < 1.5f) { if (GameInput.Attack) Remember('J', 0.6f); if (GameInput.Heavy) Remember('K', 0.6f); }      // the last instant of a blow, when his hands are not free yet
+            else if (!_attacking && Pending && _keptAt != Time.frameCount && (GameInput.Attack || GameInput.Heavy)) Remember(GameInput.Attack ? 'J' : 'K', 1.2f);             // behind the ones that already wait
         }
 
         /// <summary>What the combo machine thinks right now (tests).</summary>
@@ -83,8 +93,9 @@ namespace WoodsGame
         /// <summary>The blow left early for the next one, or ended with that key already pressed.</summary>
         bool Chained(bool pressed) => (AnimCtrl && AnimCtrl.LastChained) || (pressed && !RollAsked && Stamina > 0.5f);
 
-        /// <summary>Up to three keys wait their turn, in the order he pressed them.</summary>
-        void Remember(char k, float seconds) { if (Time.time > _bufferUntil) _buffer = ""; if (_buffer.Length < 3) _buffer += k; _bufferUntil = Time.time + seconds; }
+        /// <summary>Up to four keys (the longest part) wait their turn, in the order he pressed them.</summary>
+        bool Pending => _buffer.Length > 0 && Time.time <= _bufferUntil; int _keptAt = -1;
+        void Remember(char k, float seconds) { _keptAt = Time.frameCount; if (Time.time > _bufferUntil) _buffer = ""; if (_buffer.Length < 4) _buffer += k; _bufferUntil = Time.time + seconds; }
         bool Buffered(char k) { if (_buffer.Length == 0 || Time.time > _bufferUntil || _buffer[0] != k) return false; _buffer = _buffer.Substring(1); if (_buffer.Length > 0) _bufferUntil = Time.time + 1.2f; return true; }
 
         /// <summary>A roll begins: the next blow comes out of it. In the middle of J J it is the step of the dance.</summary>
@@ -182,7 +193,7 @@ namespace WoodsGame
                 yield return null;
             }
             if (open) hits += Hitbox.Close();
-            if (hits > 0 && _links.Count > 0) { Stamina = Mathf.Min(MaxStamina, Stamina + MaxStamina * 0.35f); }    // a link that lands gives the breath for the next one
+            if (_links.Count > 0) { Stamina = Mathf.Min(MaxStamina, Stamina + MaxStamina * (hits > 0 ? 0.6f : 0.4f)); }    // a link well done gives the breath for the next one
             if (hits > 0) { UseOil(); Wear(S.weapon, 2 + (hits >= 3 ? 1 : 0)); } else if (!staff && !bow) Sfx.Play("wpn_whiff", 0.45f);
             StopCombo();
         }

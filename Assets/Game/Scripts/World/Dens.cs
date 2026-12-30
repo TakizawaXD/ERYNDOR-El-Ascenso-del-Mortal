@@ -15,7 +15,7 @@ namespace WoodsGame
         static Dens()
         {
             void A(Theme t) => All[t.id] = t;
-            A(T("aranas", "NIDO DE TEJEDORAS", new Color(0.7f, 0.75f, 1f), LiveGround.Kind.Web, "tela", "Algo envuelto en seda todavía se mueve.", "TejedoraTumbas")); A(T("cristal", "GEODA HABITADA", new Color(0.7f, 0.6f, 1f), LiveGround.Kind.Web, "cristal", "Los hilos cortan como vidrio.", "AranaCristal", "ColosoCristal"));
+            A(T("aranas", "NIDO DE TEJEDORAS", new Color(0.7f, 0.75f, 1f), LiveGround.Kind.Web, "tela", "Algo envuelto en seda todavía se mueve.", "TejedoraTumbas")); A(T("cristal", "GEODA HABITADA", new Color(0.7f, 0.6f, 1f), LiveGround.Kind.Web, "cristal", "Los hilos cortan como vidrio.", "AranaCristal"));
             A(T("hongos", "CAVERNA DE ESPORAS", new Color(0.45f, 1f, 0.75f), LiveGround.Kind.Spores, "seta_roja", "Huele dulce. No respires hondo.", "Micelio")); A(T("tuneles", "MADRIGUERA", new Color(1f, 0.8f, 0.5f), LiveGround.Kind.Hole, "hierro", "La tierra está recién removida.", "GusanoArena", "RataGigante", "EscorpionTitan", "Bat"));
             A(T("hielo", "GUARIDA HELADA", new Color(0.55f, 0.85f, 1f), LiveGround.Kind.Ice, "cristal", "Hay presas congeladas de pie.", "AcechadorGlacial", "Abominable", "SierpeEscarcha", "MamutHelado", "OrcFrost")); A(T("igneo", "FOSO DE BRASAS", new Color(1f, 0.5f, 0.15f), LiveGround.Kind.Fire, "ceniza", "La piedra está caliente bajo las botas.", "BestiaObsidiana", "BerserkerMagma", "VerdugoBrasas", "LavaGolem", "FlameSkull"));
             A(T("manada", "CUBIL DE LA MANADA", new Color(0.95f, 0.85f, 0.6f), null, "cuero", "Huesos roídos, y pelo en las zarzas.", "LoboSarnoso", "Werewolf", "WolfWarrior", "Carronera", "PanteraSombra", "OsoGuerra")); A(T("nido", "NIDAL", new Color(1f, 0.9f, 0.5f), null, "huevo", "Los huevos están tibios.", "AvispaDorada", "RaptorRojo", "MantisCerezo", "Escarabajo", "Basilisco"));
@@ -63,12 +63,12 @@ namespace WoodsGame
         }
         static Theme Fit(WorldInfo w, Vector2 at)
         {
-            var ids = Of(w, at); if (ids == null || w.TownAt(at) != null || RealmCity.Contains(at) || !w.Walkable(at) || w.InShallows(at)) return null; float need = w.Underground(at) ? 2f : 4f;
+            var ids = Of(w, at); if (ids == null || w.TownAt(at) != null || RealmCity.Contains(at) || !w.Walkable(at) || w.InShallows(at) || Trails.On(at) || Trails.On(at + Vector2.up * 4f) || Trails.On(at + Vector2.down * 4f) || Trails.On(at + Vector2.left * 4f) || Trails.On(at + Vector2.right * 4f)) return null; float need = w.Underground(at) ? 2f : 4f; if (!w.Underground(at)) for (int i = -6; i <= 6; i++) for (int j = -6; j <= 6; j++) if (Road(w, at + new Vector2(i, j))) return null;      // never in the way: its whole ground, and a step more, off the road
             for (int i = 0; i < 12; i++) { var c = at + (Vector2)(Quaternion.Euler(0, 0, i * 30) * Vector2.right) * need; if (!w.Walkable(c) || Road(w, c) || w.InShallows(c)) return null; } if (w.TownAt(at + Vector2.right * 9f) != null || w.TownAt(at + Vector2.left * 9f) != null || w.TownAt(at + Vector2.up * 9f) != null || w.TownAt(at + Vector2.down * 9f) != null) return null;
             int n = Physics2D.OverlapCircle(at, 1.9f, ContactFilter2D.noFilter, Buf); for (int i = 0; i < n; i++) if (Buf[i] != null && (!Buf[i].isTrigger || Buf[i].GetComponentInParent<Interactable>() != null) && Buf[i].GetComponentInParent<Actor>() == null) return null; return All[ids[Random.Range(0, ids.Length)]];
         }
         static readonly Collider2D[] Buf = new Collider2D[24];
-        static bool Road(WorldInfo w, Vector2 at) => "pP#=H".IndexOf(w.Cell(Mathf.FloorToInt(at.x), w.height - 1 - Mathf.FloorToInt(at.y))) >= 0 && !w.Underground(at);
+        static bool Road(WorldInfo w, Vector2 at) => "_pP#=H".IndexOf(w.Cell(Mathf.FloorToInt(at.x), w.height - 1 - Mathf.FloorToInt(at.y))) >= 0 && !w.Underground(at);
 
         /// <summary>Raises it: ground, centre, things around, light. Also for the tests and the captures.</summary>
         public static Den Build(Theme th, Vector2 at)

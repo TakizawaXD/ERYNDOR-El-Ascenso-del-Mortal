@@ -24,6 +24,24 @@ namespace WoodsGame.Tests
             GameInput.Source = new KeyboardInput(); WorldUI.CloseAll(); Time.timeScale = 1; yield return null;
         }
 
+        /// <summary>Nothing a common enemy throws is bigger than its own body (2026-12-29: the skeleton archer shot arrows as long as itself).</summary>
+        [Test]
+        public void WhatTheyThrow_FitsTheirBody()
+        {
+            foreach (var art in "crystal firepillar skullpillar soulbomb fireball eyebeam firebeam VoidFx/esfera VoidFx/puas_vacio GiantFx/madre_spike".Split(' '))
+            {
+                var small = PackFx.Frames("Chico/" + art.Substring(art.LastIndexOf('/') + 1)); var big = PackFx.Frames(art);
+                Assert.AreEqual(big.Length, small.Length, art); Assert.AreEqual(big[0].rect.width / 2f, small[0].rect.width, 0.01f, art);
+            }
+            int fitted = 0;
+            foreach (var p in GameAssets.I.enemyPrefabs)
+            {
+                var e = p ? p.GetComponent<EnemyController>() : null; if (e == null || e.isBoss) continue;
+                if (EnemySkill.Tall(e) < 48) { Assert.AreEqual("Chico/crystal", EnemySkill.Fit(e, "crystal", 1.5f), e.typeId); fitted++; }
+            }
+            Assert.Greater(fitted, 20);
+        }
+
         [Test]
         public void EveryEnemy_HasAnAbility_AndItsEffectsExist()
         {
@@ -45,19 +63,19 @@ namespace WoodsGame.Tests
             {
                 Assert.IsNotNull(p); if (JefeDB.Is(p.name)) continue;                                      // the 27 load theirs apart: JefeTests
                 var sr = p.GetComponentInChildren<SpriteRenderer>(); Assert.IsNotNull(sr.sprite, p.name + " has no drawing");
-                string path = UnityEditor.AssetDatabase.GetAssetPath(sr.sprite); var parts = path.Split('/'); string who = parts[3];
+                var sheet = PhoneMemoryTests.SheetOf(p); Assert.AreEqual(sheet.rect.size, sr.sprite.rect.size, p.name + " portrait"); string path = UnityEditor.AssetDatabase.GetAssetPath(sheet); var parts = path.Split('/'); string who = parts[3];
                 string man = System.IO.File.ReadAllText($"Assets/Art/Characters/{who}/{who}_animations.json");
                 bool king = who == "LichSoul" || who == "LichFrost" || who == "LichEmber" || who == "LichBlood";      // the detailed Lich Kings came back (2026-12-26)
-                StringAssert.Contains(king ? "Lich King" : "Nuevos sprites", man, p.name + " still wears old art: " + path);
+                if (!man.Contains("drawn by Tools/")) StringAssert.Contains(king ? "Lich King" : "Nuevos sprites", man, p.name + " still wears old art: " + path);      // ours are drawn by Tools/CharAnim
                 if (king || who == EspectroFx.TypeId)
                 {
                     // sharp: the texture keeps the size of its png and one art pixel is one game pixel
                     var ti = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(path); ti.GetSourceTextureWidthAndHeight(out int w, out int h);
-                    Assert.AreEqual(w, sr.sprite.texture.width, p.name + " sheet was shrunk"); Assert.AreEqual(h, sr.sprite.texture.height); Assert.AreEqual(FilterMode.Point, sr.sprite.texture.filterMode);
+                    Assert.AreEqual(w, sheet.texture.width, p.name + " sheet was shrunk"); Assert.AreEqual(h, sheet.texture.height); Assert.AreEqual(FilterMode.Point, sr.sprite.texture.filterMode);
                     Assert.AreEqual(2f / 3f, p.transform.localScale.x * sr.transform.localScale.x, 0.001f, p.name + " pixel size"); Assert.AreEqual(16f, sr.sprite.pixelsPerUnit); Assert.AreEqual(king ? 224f : 208f, sr.sprite.rect.width);
                 }
-                var ctrl = p.GetComponentInChildren<Animator>().runtimeAnimatorController; Assert.IsNotNull(ctrl, p.name + " animator");
-                Assert.GreaterOrEqual(ctrl.animationClips.Length, who == EspectroFx.TypeId ? 22 : 24, p.name + " clips");
+                var ctrl = PhoneMemoryTests.BodyOf(p); Assert.IsNotNull(ctrl, p.name + " animator");
+                Assert.GreaterOrEqual(ctrl.animationClips.Length, who == EspectroFx.TypeId || king ? 22 : 24, p.name + " clips");
                 foreach (var c in ctrl.animationClips)
                     foreach (var b in UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(c))
                         foreach (var k in UnityEditor.AnimationUtility.GetObjectReferenceCurve(c, b)) Assert.IsNotNull(k.value, c.name + " has an empty frame");
@@ -110,8 +128,8 @@ namespace WoodsGame.Tests
                 float end = Time.time + 12f;
                 while (s.Used == 0 && Time.time < end) { s.ForceNext(); hero.health.Init(9999); if (Motes.Alive > 0) particles = true; yield return null; }
                 Assert.Greater(s.Used, 0, id + " never used " + EnemySkill.NameOf(id));
-                yield return new WaitForSeconds(2.2f);
-                Assert.IsFalse(e.shielded, id + " stays immune"); Assert.IsFalse(e.Locked && s.Used == 1 && Time.time > end, id + " stuck");
+                yield return new WaitForSeconds(2.2f); for (float t1 = Time.time + 6f; e.Locked && Time.time < t1;) yield return null;      // an ordinary blow in between is not being stuck
+                Assert.IsFalse(e.shielded, id + " stays immune"); Assert.IsFalse(e.Locked, id + $" stuck: last {e.LastMove}, dist {Vector2.Distance(e.transform.position, hero.transform.position)}, used {s.Used}, late {Time.time - end}, dressed {e.GetComponentInChildren<BodyLook>()?.Loaded}");
                 Object.Destroy(e.gameObject);
             }
             Assert.GreaterOrEqual(done.Count, 11); Assert.IsTrue(particles || GfxSettings.ParticleMul <= 0f, "no particles");

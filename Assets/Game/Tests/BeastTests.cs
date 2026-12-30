@@ -60,7 +60,7 @@ namespace WoodsGame.Tests
                 yield return null; foreach (var (e, _) in l) { e.Alert(); e.health.Init(99999); }
                 float end = Time.time + 9f; var used = new HashSet<EnemyController>();
                 while (Time.time < end && used.Count < l.Count) { foreach (var (e, _) in l) { var s = e.GetComponent<EnemySkill>(); if (s != null) { if (s.Used > 0) used.Add(e); else if (Random.value < 0.05f) s.ForceNext(); } } yield return null; }
-                foreach (var (e, _) in l) { if (!used.Contains(e)) bad.Add(e.typeId + " no usa su habilidad"); }
+                foreach (var (e, _) in l) { if (!used.Contains(e)) bad.Add(e.typeId + $" no usa su habilidad (a {Vector2.Distance(e.transform.position, hero.transform.position):0.0}, alcance {e.StrikeRange:0.0}, escondido {e.Hidden}, atento {e.Engaged}, quieto {e.Locked}, hace {e.GetComponent<Habits>()?.Now}, vida {e.health.hp}, activo {e.enabled})"); }
                 for (float until = Time.time + 6f; Time.time < until && l.Any(x => x.e != null && !x.e.health.IsDead);) { foreach (var (e, _) in l) if (e != null && !e.health.IsDead) e.health.Damage(new DamageInfo { amount = 999999, source = Team.Player, sure = true }); yield return new WaitForSeconds(0.2f); }   // a raised guard only holds for a moment
                 yield return new WaitForSeconds(0.4f); foreach (var (e, _) in l) if (e != null && !e.health.IsDead) bad.Add(e.typeId + " no muere"); Clear(); yield return null;
             }
@@ -71,11 +71,11 @@ namespace WoodsGame.Tests
         public IEnumerator Mutations_ShowAndWork()
         {
             yield return Stand(); var hero = PlayerController.Current; var ids = new[] { "SapoVenenoso", "LoboColosal", "GuardianPetrificado", "MinotauroAcorazado", "DevoradorOseo", "Engendro", "BestiaObsidiana", "Abominable" };
-            for (int i = 0; i < 8; i++) { var e = Make(ids[i], Field + new Vector2(-6f + i % 4 * 4f, i < 4 ? 2.4f : -1.4f)); int hp = e.maxHP; var m = Mutation.Make(e, (Mutation.Kind)i); Assert.Greater(e.maxHP, hp); StringAssert.EndsWith(Mutation.Names[i], e.displayName); Assert.IsNotNull(e.GetComponentsInChildren<SpriteRenderer>().FirstOrDefault(x => x.name == "Worn"), ids[i]); e.enabled = false; }
+            for (int i = 0; i < 8; i++) { var e = Make(ids[i], Field + new Vector2(-6f + i % 4 * 4f, i < 4 ? 2.4f : -1.4f)); int hp = e.maxHP; var m = Mutation.Make(e, (Mutation.Kind)i); Assert.Greater(e.maxHP, hp); StringAssert.EndsWith(Mutation.Names[i], e.displayName); Assert.IsNull(e.GetComponentsInChildren<SpriteRenderer>().FirstOrDefault(x => x.name == "Worn"), ids[i] + ": nothing stuck on the body"); e.enabled = false; }
             yield return new WaitForSeconds(0.8f); yield return WorldScreenshots.Shot("bestia_mutaciones"); Clear(); yield return null;
             var v = Make("SapoVenenoso", Field + Vector2.right * 2); Mutation.Make(v, Mutation.Kind.Corrupto); yield return null; v.health.Damage(new DamageInfo { amount = 999999, source = Team.Player, sure = true }); yield return new WaitForSeconds(0.3f); Assert.IsNotNull(Object.FindAnyObjectByType<GroundPool>(), "a corrupt one leaves a pool");
             var champ = Make("LoboColosal", Field + Vector2.up * 3, EnemyRank.Champion); yield return null; Assert.IsNotNull(champ.GetComponent<Mutation>(), "champions are mutants");
-            var elite = Make("OrcoMasacrador", Field + Vector2.up * 3 + Vector2.left * 3, EnemyRank.Elite); yield return null; Assert.IsTrue(elite.GetComponent<Worn>() || elite.GetComponent<Mutation>(), "elites wear armour");
+            var elite = Make("OrcoMasacrador", Field + Vector2.up * 3 + Vector2.left * 3, EnemyRank.Elite); yield return null; Assert.IsNull(elite.transform.Find("Worn"), "no crown of spikes");
         }
 
         [UnityTest, Timeout(200000)]

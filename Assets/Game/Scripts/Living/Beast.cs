@@ -114,7 +114,7 @@ namespace WoodsGame
     /// predators behind them, made out of sight and forgotten far away. Fish shoals and birds on the ground complete it.</summary>
     public class Wilds : MonoBehaviour
     {
-        const int Cap = 11; const float Far = 34f; float _next, _spawn; static readonly List<Vector2> _trees = new List<Vector2>();
+        static int Cap => GfxSettings.Weak ? 6 : 11; const float Far = 34f; float _next, _spawn; static readonly List<Vector2> _trees = new List<Vector2>();
         public static Wilds I { get; private set; }
         void Awake() { I = this; }
 

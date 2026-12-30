@@ -10,7 +10,7 @@ namespace WoodsGame
     public class HeroSkin : MonoBehaviour
     {
         const int Cols = 20;
-        class Skin { public string from; public Texture2D tex; public Dictionary<string, int> map = new Dictionary<string, int>(); public Dictionary<Sprite, Sprite> done = new Dictionary<Sprite, Sprite>(); public Sprite[] cells; public int size = 64; public Vector2 off; }
+        class Skin { public string from; public Texture2D tex; public Dictionary<string, int> map = new Dictionary<string, int>(); public Dictionary<Sprite, Sprite> done = new Dictionary<Sprite, Sprite>(); public Sprite[] cells; public int size = 64; public Vector2 off; public Skin under; public bool bare; }
         static readonly Dictionary<string, Skin> _skins = new Dictionary<string, Skin>();
 
         static Skin Load(KnightClass k)
@@ -31,10 +31,13 @@ namespace WoodsGame
         static Sprite Swap(Skin s, Sprite old)
         {
             if (old == null || old.texture == s.tex) return old; if (s.done.TryGetValue(old, out var n)) return n;
-            if (!s.map.TryGetValue(old.name, out int i)) return s.done[old] = old;
-            if (!s.cells[i]) { s.cells[i] = Sprite.Create(s.tex, new Rect(i % Cols * s.size, s.tex.height - (i / Cols + 1) * s.size, s.size, s.size), s.off == Vector2.zero ? new Vector2(old.pivot.x / old.rect.width, old.pivot.y / old.rect.height) : (old.pivot - s.off) / s.size, old.pixelsPerUnit, 0, SpriteMeshType.FullRect); s.cells[i].name = old.name; }
+            if (!s.map.TryGetValue(old.name, out int i) && !(s.bare && s.map.TryGetValue(NoSet(s.from, old.name), out i))) return s.done[old] = s.under != null ? Swap(s.under, old) : old;
+            if (!s.cells[i]) { s.cells[i] = Sprite.Create(s.tex, new Rect(i % Cols * s.size, s.tex.height - (i / Cols + 1) * s.size, s.size, s.size), s.bare ? new Vector2(0.5f, 0.125f) : s.off == Vector2.zero ? new Vector2(old.pivot.x / old.rect.width, old.pivot.y / old.rect.height) : (old.pivot - s.off) / s.size, old.pixelsPerUnit, 0, SpriteMeshType.FullRect); s.cells[i].name = old.name; }
             return s.done[old] = s.cells[i];
         }
+
+        /// <summary>Soldier_Sword_Idle_Right_0 (a weapon set) is, with the weapon away, Soldier_Idle_Right_0.</summary>
+        static string NoSet(string from, string name) { if (!name.StartsWith(from + "_")) return name; int c = name.IndexOf('_', from.Length + 1); return c < 0 ? name : from + name.Substring(c); }
 
         /// <summary>The same frames with the figure of this class (menus, hero sheet).</summary>
         public static Sprite[] Of(string classId, Sprite[] frames)
@@ -50,6 +53,17 @@ namespace WoodsGame
 
         /// <summary>Another set of drawings over the same clips for a while (the Arquera's knife); Wear puts it away.</summary>
         public static void Hold(SpriteRenderer sr, string skin, string from) { if (sr != null) Put(sr, Load(skin, from)); }
+
+        /// <summary>The same figure with its weapon and shield on its back and its hands free (Skins/(figure)Sin; (figure)Cana: the hands are on the rod, Tools/CharAnim/enfundar.py): standing, walking and running. False: it has
+        /// none in its hand. The rest of its clips keep their own drawing. Wear takes the weapon out again.</summary>
+        public static bool Bare(SpriteRenderer sr, string classId, bool rod)
+        {
+            var k = KnightClass.Get(classId); if (sr == null || k == null) return false; var s = Load(k.Skin + (rod ? "Cana" : "Sin"), k.sprite); if (s == null) return false; s.bare = true; s.under = Load(k);
+            var h = sr.GetComponent<HeroSkin>(); if (!h) h = sr.gameObject.AddComponent<HeroSkin>(); h._sr = sr; h._s = s; h.enabled = true; return true;      // from the next frame on: the animator writes its own sprite first
+        }
+
+        /// <summary>Does this figure have its drawings with the weapon away? (CityLaw asks nothing of whoever cannot).</summary>
+        public static bool CanBare(string classId) { var k = KnightClass.Get(classId); return k != null && Load(k.Skin + "Sin", k.sprite) != null; }
 
         /// <summary>The clothes of a capital on one of its people (Tools/CharAnim/gente_reinos.py); null: their own again.</summary>
         public static void Folk(SpriteRenderer sr, string who) { if (sr != null) Put(sr, who == null ? null : Load("Gente/" + who, FolkBase)); }

@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace WoodsGame
 {
-    /// <summary>Boss fight HUD on its own 320x180 canvas: an ornate life bar with the boss's name at the bottom centre
+    /// <summary>Boss fight HUD on its own 320x180 canvas: a thin life bar with the boss's name on the bottom edge
     /// (gold diamond caps, crest, delayed "ghost" damage, phase pips) and the mission objective at the top right.</summary>
     public class BossHud : MonoBehaviour
     {
@@ -15,7 +15,7 @@ namespace WoodsGame
         Image[] _pips = new Image[3];
         EnemyController _boss;
         float _ghostF = 1f, _objDoneAt = -1f;
-        const float FillW = 150f, BarScale = 0.7f;
+        const float FillW = 240f, FillH = 3f, BarScale = Hud.Scale;
         static readonly Color HpCol = new Color32(0xd8, 0x2a, 0x3c, 0xff), RageCol = new Color32(0xa0, 0x3c, 0xf0, 0xff);
 
         public static bool BarVisible => _i != null && _i._bar.gameObject.activeSelf;
@@ -41,31 +41,15 @@ namespace WoodsGame
         {
             _root = UIRoot.CreateCanvas(transform, 101);
             var b = BossAssets.I;
-            // ---------------------------------------------------- bar (top centre)
-            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(180, 30));   // low at the bottom centre, small (2026-12-07): it no longer covers the fight
-            var crest = UIRoot.Img(_bar, b ? b.barCrest : null, false);
-            crest.rectTransform.anchorMin = crest.rectTransform.anchorMax = new Vector2(0.5f, 1); crest.rectTransform.pivot = new Vector2(0.5f, 1);
-            crest.rectTransform.sizeDelta = new Vector2(48, 10); crest.rectTransform.anchoredPosition = new Vector2(0, 2);
-            _name = UIRoot.Label(_bar, "", new Vector2(0.5f, 1), new Vector2(0, -6), TextAnchor.UpperCenter, UIRoot.Cream);
-            var track = UIRoot.Img(_bar, b ? b.barTrack : null, true);
-            Place(track.rectTransform, new Vector2(0, -21), new Vector2(158, 10));
-            if (!b) track.color = new Color(0.04f, 0.03f, 0.07f, 0.85f);
-            var ghost = UIRoot.Img(_bar, b ? b.barFill : null, false); ghost.color = new Color(1f, 0.92f, 0.7f, 0.9f);
-            _ghost = ghost.rectTransform; Left(_ghost, new Vector2(-FillW / 2, -21), new Vector2(FillW, 4));
-            _fillImg = UIRoot.Img(_bar, b ? b.barFill : null, false); _fillImg.color = HpCol;
-            _fill = _fillImg.rectTransform; Left(_fill, new Vector2(-FillW / 2, -21), new Vector2(FillW, 4));
-            for (int s = -1; s <= 1; s += 2)
-            {
-                var cap = UIRoot.Img(_bar, b ? b.barCap : null, false);
-                Place(cap.rectTransform, new Vector2(s * 84, -21), new Vector2(14, 18));
-                if (s > 0) cap.rectTransform.localScale = new Vector3(-1, 1, 1);
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                _pips[i] = UIRoot.Img(_bar, b ? b.objectiveIcon : null, false);
-                Place(_pips[i].rectTransform, new Vector2(-10 + i * 10, -31), new Vector2(7, 7));
-            }
-            _phase = UIRoot.Label(_bar, "", new Vector2(0.5f, 1), new Vector2(0, -36), TextAnchor.UpperCenter, new Color(1, 1, 1, 0.75f));
+            // ---------------------------------------------------- bar: one thin line on the very edge of the screen (user, 2026-12-29); only the name and the phases over it
+            _bar = UIRoot.Rect(_root, "BossBar", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 6), new Vector2(FillW + 4, 16));
+            var track = UIRoot.Img(_bar, null, false); track.color = new Color(0.04f, 0.03f, 0.07f, 0.92f); Place(track.rectTransform, new Vector2(0, -13), new Vector2(FillW + 4, 6));
+            var rim = UIRoot.Img(_bar, null, false); rim.color = new Color32(0xb8, 0x8a, 0x48, 0xff); Place(rim.rectTransform, new Vector2(0, -13), new Vector2(FillW + 2, 5)); var well = UIRoot.Img(_bar, null, false); well.color = new Color32(0x1c, 0x10, 0x18, 0xff); Place(well.rectTransform, new Vector2(0, -13), new Vector2(FillW, 3));
+            var ghost = UIRoot.Img(_bar, null, false); ghost.color = new Color(1f, 0.92f, 0.7f, 0.9f); _ghost = ghost.rectTransform; Left(_ghost, new Vector2(-FillW / 2, -13), new Vector2(FillW, FillH));
+            _fillImg = UIRoot.Img(_bar, null, false); _fillImg.color = HpCol; _fill = _fillImg.rectTransform; Left(_fill, new Vector2(-FillW / 2, -13), new Vector2(FillW, FillH));
+            _name = UIRoot.Label(_bar, "", new Vector2(0, 1), new Vector2(2, 1), TextAnchor.UpperLeft, UIRoot.Cream);
+            for (int i = 0; i < 3; i++) { _pips[i] = UIRoot.Img(_bar, b ? b.objectiveIcon : null, false); Place(_pips[i].rectTransform, new Vector2(FillW / 2 - 24 + i * 9, -5), new Vector2(7, 7)); }
+            _phase = UIRoot.Label(_bar, "", new Vector2(1, 1), new Vector2(-32, 1), TextAnchor.UpperRight, new Color(1, 1, 1, 0.75f));
             _bar.localScale = new Vector3(BarScale, BarScale, 1);
             _bar.gameObject.SetActive(false);
 
@@ -81,6 +65,9 @@ namespace WoodsGame
             _obj.localScale = new Vector3(Hud.Scale, Hud.Scale, 1);              // same compact scale as the HUD
             _obj.gameObject.SetActive(false);
         }
+
+        /// <summary>To the right of the keys when the centre would touch them.</summary>
+        float Shift() => TouchControls.Active ? 0f : Mathf.Max(0f, 96f + FillW * BarScale / 2f - _root.rect.width / 2f);
 
         static void Place(RectTransform r, Vector2 pos, Vector2 size)
         {
@@ -146,12 +133,13 @@ namespace WoodsGame
             if (!_bar.gameObject.activeSelf) return;
             if (_boss == null || !_boss.isActiveAndEnabled) { HideBar(); return; }
             float f = Mathf.Clamp01(_boss.health.hp / (float)_boss.health.maxHP);
-            _fill.sizeDelta = new Vector2(Mathf.Round(FillW * f), 4);
+            _fill.sizeDelta = new Vector2(Mathf.Round(FillW * f), FillH);
             _ghostF = Mathf.Max(f, Mathf.MoveTowards(_ghostF, f, Time.unscaledDeltaTime * 0.35f));
-            _ghost.sizeDelta = new Vector2(Mathf.Round(FillW * _ghostF), 4);
+            _ghost.sizeDelta = new Vector2(Mathf.Round(FillW * _ghostF), FillH);
             _fillImg.color = _boss.Enraged ? Color.Lerp(RageCol, HpCol, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6f)) : HpCol;
             _name.color = _boss.Enraged ? new Color(1f, 0.55f, 0.55f) : UIRoot.Cream;
             bool panel = WorldUI.PanelOpen;
+            _bar.anchoredPosition = new Vector2(_root.rect.width < 310f && !TouchControls.Active ? _root.rect.width / 2f - FillW * BarScale / 2f - 6f : Shift(), 6);      // never over the keys
             _bar.localScale = panel ? Vector3.zero : new Vector3(BarScale, BarScale, 1);
             _obj.localScale = panel ? Vector3.zero : Vector3.one;
         }

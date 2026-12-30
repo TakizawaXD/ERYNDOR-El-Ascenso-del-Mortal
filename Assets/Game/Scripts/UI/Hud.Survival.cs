@@ -9,7 +9,7 @@ namespace WoodsGame
     public partial class Hud
     {
         const int MaxChips = 8;
-        const float SurvW = 40f;
+        const float SurvW = 40f, FoodW = 44f;
         static readonly Color FoodCol = new Color32(0xf0, 0xa8, 0x48, 0xff), HeatCol = new Color32(0x9c, 0xd8, 0xff, 0xff);
         static readonly Color TorchCol = new Color32(0xff, 0xb0, 0x40, 0xff), LowCol = new Color32(0xe8, 0x48, 0x48, 0xff);
 
@@ -21,14 +21,14 @@ namespace WoodsGame
         void BuildSurvival(RectTransform status)
         {
             _surv = UIRoot.Rect(status, "Survival", new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -43), new Vector2(170, 34));
-            _foodIcon = Glyph(_surv, StatusArt.Food, new Vector2(1, 0), FoodCol);
-            _foodFill = SmallBar(_surv, new Vector2(16, -6), FoodCol, out _foodFillImg);
+            _foodIcon = Glyph(_surv, StatusArt.Food, new Vector2(102, -1), FoodCol);
+            _foodFill = SmallBar(_surv, new Vector2(116, -5), FoodCol, out _foodFillImg, FoodW);
 
-            _heatGroup = UIRoot.Rect(_surv, "Warmth", new Vector2(0, 1), new Vector2(0, 1), new Vector2(62, 0), new Vector2(60, 14));
+            _heatGroup = UIRoot.Rect(_surv, "Warmth", new Vector2(0, 1), new Vector2(0, 1), new Vector2(1, -15), new Vector2(60, 14));
             _heatIcon = Glyph(_heatGroup, StatusArt.Heat, new Vector2(0, 0), HeatCol);
             _heatFill = SmallBar(_heatGroup, new Vector2(15, -6), HeatCol, out _heatFillImg);
 
-            _torchGroup = UIRoot.Rect(_surv, "Torch", new Vector2(0, 1), new Vector2(0, 1), new Vector2(122, 0), new Vector2(46, 14));
+            _torchGroup = UIRoot.Rect(_surv, "Torch", new Vector2(0, 1), new Vector2(0, 1), new Vector2(102, -15), new Vector2(46, 14));
             Glyph(_torchGroup, StatusArt.Torch, new Vector2(0, 0), TorchCol);
             _torchFill = SmallBar(_torchGroup, new Vector2(15, -6), TorchCol, out _, 28f);
 
@@ -76,7 +76,7 @@ namespace WoodsGame
             if (_surv == null) return;
             // food
             float food = Survival.Food / 100f;
-            SetW(_foodFill, SurvW * food);
+            SetW(_foodFill, FoodW * food);
             bool hungry = food <= 0.25f, blink = (_blink % 0.6f) < 0.3f;
             _foodFillImg.color = hungry && blink ? LowCol : FoodCol;
             _foodIcon.color = hungry && blink ? LowCol : FoodCol;

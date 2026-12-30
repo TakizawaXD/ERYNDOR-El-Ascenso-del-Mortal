@@ -86,7 +86,7 @@ namespace WoodsGame
             float flick = 0.96f + 0.04f * Mathf.PerlinNoise(Time.time * 1.7f, 2.3f);
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 0.9f);
             Color amb = inside ? new Color(1f, 0.93f, 0.84f) : castle ? new Color(0.62f, 0.6f, 0.7f) * flick : nada ? VoidDimension.Tint * (0.97f + 0.05f * pulse) : hell ? HellDimension.Tint * (0.94f + 0.12f * pulse)          // each region of Hell has its own sky
-                      : cave ? new Color(0.36f, 0.34f, 0.44f) * ZoneAtmosphere.Tint
+                      : cave && SouthDungeon.InSewer ? new Color(0.68f, 0.68f, 0.74f) * flick : cave ? new Color(0.36f, 0.34f, 0.44f) * ZoneAtmosphere.Tint
                       : DayNight.Ambient(DayNight.Clock) * ZoneAtmosphere.Tint;
             amb.a = 1f;
             _overlay.color = amb;

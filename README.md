@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>Versión 1.2.2</b> (en preparación) · <a href="https://eryndorgame.netlify.app">Descargar el juego</a> ·
+  <b>Versión 1.2.3</b> (en preparación) · <a href="https://eryndorgame.netlify.app">Descargar el juego</a> ·
   <a href="https://github.com/TakizawaXD/ERYNDOR-El-Ascenso-del-Mortal/releases">Releases</a> ·
   <a href="#novedades-de-la-122">Novedades</a> ·
   <a href="Documentation/ONLINE.md">Jugar en línea</a>
@@ -22,6 +22,7 @@
 ## Índice
 
 - [Capturas](#capturas)
+- [Novedades de la 1.2.3](#novedades-de-la-123)
 - [Novedades de la 1.2.2](#novedades-de-la-122)
 - [Novedades de la 1.2.0](#novedades-de-la-120)
 - [Novedades de la 1.1.0](#novedades-de-la-110)
@@ -98,6 +99,11 @@
 </table>
 
 ---
+
+## Novedades de la 1.2.3
+
+Ley en las capitales, reyes y corte con figura propia, guardia que pelea en escuadrón, decoraciones más finas, interfaz ordenada y arreglos
+para móviles con poca memoria. La lista completa está en [Documentation/NOTAS_1.2.3.md](Documentation/NOTAS_1.2.3.md).
 
 ## Novedades de la 1.2.2
 
@@ -1546,13 +1552,13 @@ Release, así que publicar una versión del juego no requiere tocar la web. Para
 
 ## 21. Estado del proyecto y limitaciones
 
-**Estado (1.2.2, 28 de diciembre de 2026): lista para compilar, todavía sin publicar.** La última versión publicada es la 1.2.1.
+**Estado (1.2.3, 29 de diciembre de 2026): en preparación, sin compilar ni publicar.** La última versión publicada es la 1.2.1.
 
-- **Comprobado con pruebas automáticas:** la travesía completa con sus cinco amenazas y los cañones, los puertos y sus rutas, el
-  campamento de selección, los avisos y la magia del Mago, la Maga, el Samurái y el Caballero.
-- **Pendiente de confirmar:** la tanda final de combos, técnicas, reinos y textos, con los dos últimos arreglos (el mapa y los muelles), y
-  cuánto tarda la carga en una versión compilada.
-- **Repositorio:** aquí está el código de la 1.2.2 (juego, pruebas, editor y herramientas). El arte y el sonido posteriores a la 1.0.6 no
+- **Comprobado con pruebas automáticas:** la ley de las capitales, los reyes y su corte, el escuadrón de la guardia, los juegos de los biomas,
+  los enemigos de cristal y las emboscadas del mapa.
+- **Pendiente de confirmar:** los diez combos largos (fallaban; el último arreglo no se ha vuelto a probar), la vida de los animales, el
+  remate de ejecución, que hiere a dos enemigos en vez de a uno, y el juego en un teléfono antiguo de verdad.
+- **Repositorio:** aquí está el código de la 1.2.3 (juego, pruebas, editor y herramientas). El arte y el sonido posteriores a la 1.0.6 no
   están incluidos, así que un clon no basta para compilar esta versión.
 
 **Estado de la 1.2.0 (26 de diciembre de 2026).** El código compila contra Unity 6000.6.4f1. Las pruebas automáticas recorren las

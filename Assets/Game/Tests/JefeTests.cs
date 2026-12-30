@@ -67,13 +67,14 @@ namespace WoodsGame.Tests
             yield return Load(); Hero.health.Init(99999); Vector2 at = Hero.transform.position;
             foreach (var id in new[] { "JefeUrsula", "JefeReyBruma", "FrostColossus", "Orc", "RataGigante", "Bat", "TiranoAncestral", "LichSoul" })
             {
+                foreach (var w in Walker.Live.ToArray()) if (w && w.fighter) w.gameObject.SetActive(false);      // the guards of the village would strike it first
                 var g = Object.Instantiate(Of(id), at + Vector2.right * 6f, Quaternion.identity); var e = g.GetComponent<EnemyController>(); yield return null; yield return null; e.Freeze(20f); e.Face(Vector2.left); yield return new WaitForFixedUpdate(); yield return new WaitForFixedUpdate();
                 var b = g.GetComponent<EnemyBody>(); Assert.IsNotNull(b, id); var c = b.Shape.bounds; Assert.Greater(c.size.x, 0.3f, id);
                 int hp = e.health.hp; Physics2D.SyncTransforms(); Combat.Hit(new Vector2(c.min.x - 0.1f, c.center.y), 0.3f, new DamageInfo { amount = 5, source = Team.Player, sure = true }, Hero.transform); Assert.Less(e.health.hp, hp, id + ": the sword went through its body");
                 int h = e.health.hp; yield return new WaitForSeconds(0.4f); Combat.Hit(new Vector2(c.min.x - 1.2f, c.center.y), 0.3f, new DamageInfo { amount = 5, source = Team.Player, sure = true }, Hero.transform); Assert.AreEqual(h, e.health.hp, id + ": hit in the air");
                 // now it strikes: the hero is at the edge of its range
-                Object.DestroyImmediate(g); g = Object.Instantiate(Of(id), at + Vector2.right * 3f, Quaternion.identity); e = g.GetComponent<EnemyController>(); e.ranged = false; yield return null; yield return null; e.Alert();
-                g.transform.position = at + Vector2.right * (e.StrikeRange * 0.9f); Hero.health.Init(99999); float t = Time.time; bool hit = false; while (Time.time - t < 9f && !(hit = Hero.health.hp < Hero.health.maxHP)) yield return null; Assert.IsTrue(hit, id + " never reached the hero"); Object.DestroyImmediate(g); Hero.transform.position = at; yield return null;
+                Object.DestroyImmediate(g); g = Object.Instantiate(Of(id), at + Vector2.right * 3f, Quaternion.identity); e = g.GetComponent<EnemyController>(); e.ranged = false; e.activeAt = ActiveTime.Always; string killer = ""; e.health.Died += () => killer = System.Environment.StackTrace; yield return null; yield return null; e.Alert();
+                g.transform.position = at + Vector2.right * (e.StrikeRange * 0.9f); Hero.health.Init(99999); float t = Time.time; bool hit = false; while (Time.time - t < 9f && !(hit = Hero.health.hp < Hero.health.maxHP)) yield return null; Assert.IsTrue(hit, id + $" never reached the hero: at {(Vector2)e.transform.position - (Vector2)Hero.transform.position}, strikes at {e.StrikeRange}, locked {e.Locked}, last {e.LastMove}, active {e.activeAt}, night {DayNight.IsNight}, hp {e.health.hp}, dressed {e.GetComponentInChildren<BodyLook>()?.Loaded}, speed {Time.timeScale}, killed by {killer}"); Object.DestroyImmediate(g); Hero.transform.position = at; yield return null;
             }
         }
 

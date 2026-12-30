@@ -55,9 +55,9 @@ namespace WoodsGame
         public Vector2? Goal; public Transform follow; public float followGap = 1.3f; public Vector2 home;
         public bool Arrived => Goal == null; public bool Stuck { get; private set; }
         public bool Afraid => Time.time < _fear; public bool Fighting => _foe != null;
-        public string cry = ""; public float leash = 14f; public bool march; public GuardSoul soul;      // guards (2026-12-26): their shout, how far they chase, keep step behind the one they follow
+        public string cry = ""; public float leash = 14f; public bool march; public GuardSoul soul; public bool law; public Transform prey; public Action<Walker> orders;      // guards (2026-12-26): their shout, how far they chase, keep step behind the one they follow
 
-        Looks.Look _look; Animator _anim; SpriteRenderer _sr; SpriteRenderer _torch; LightGlow _glow; float _baseScale = 1f;
+        Looks.Look _look; BodyLook _sheets; bool _dressed; Animator _anim; SpriteRenderer _sr; SpriteRenderer _torch; LightGlow _glow; float _baseScale = 1f;
         float _nextFeel, _nextLook, _nextSay, _stuck, _swing, _slideUntil, _fear, _nextTorch; Vector2 _slide, _was, _way; EnemyController _foe; Vector2 _from;
         bool _hasAttack, _hasMove, _hasSpeed, _hasSit; readonly Footprints.Walker _feet = new Footprints.Walker();
         static readonly int PX = Animator.StringToHash("MoveX"), PY = Animator.StringToHash("MoveY"), PM = Animator.StringToHash("IsMoving"), PS = Animator.StringToHash("Speed"), PA = Animator.StringToHash("Attack"), PSit = Animator.StringToHash("IsSitting");
@@ -71,15 +71,15 @@ namespace WoodsGame
             {
                 var go = new GameObject("Walker_" + look.name); go.SetActive(false); w = go.AddComponent<Walker>(); w._look = look;
                 var art = Instantiate(look.art, go.transform); art.name = "Sprite"; art.transform.localPosition = look.art.transform.localPosition;
-                foreach (var b in art.GetComponents<MonoBehaviour>()) Destroy(b); foreach (Transform c in art.transform) if (c.name.StartsWith("Adorno")) Destroy(c.gameObject);
+                foreach (var b in art.GetComponents<MonoBehaviour>()) if (!(b is BodyLook)) Destroy(b); w._sheets = art.GetComponent<BodyLook>(); if (w._sheets) w._sheets.enabled = true;      // its sheets come and go with the hero: without BodyLook it would keep the empty animator for ever foreach (Transform c in art.transform) if (c.name.StartsWith("Adorno")) Destroy(c.gameObject);
                 w._anim = art.GetComponent<Animator>(); w._anim.enabled = true; w._sr = art.GetComponent<SpriteRenderer>(); w._sr.enabled = true; w._cloth = w._sr.sharedMaterial; w._foot = art.transform.localPosition;
                 var shadow = look.art.transform.parent ? look.art.transform.parent.Find("Shadow") : null;
                 if (shadow) { var s = Instantiate(shadow.gameObject, go.transform); s.transform.localPosition = shadow.localPosition; }
             }
-            w.transform.position = at; w._was = at; w.home = at; w.who = who; w.role = role; w.lines = new string[0]; w.talk = null; w.Goal = null; w.follow = null; w.busy = w.ghost = false;
+            w.transform.position = at; w._was = at; w.home = at; w.who = who; w.role = role; w.lines = new string[0]; w.talk = null; w.Goal = null; w.follow = null; w.busy = w.ghost = w.law = false; w.prey = null; w.orders = null; w.Rise();
             w.fighter = look.fighter; w.coward = !look.fighter; w.cry = ""; w.leash = 14f; w.march = false; w.soul = null; w.Plain(); w.speed = 1.4f; w.damage = 3 + (GameManager.State != null ? GameManager.State.level / 3 : 0); w.face = Vector2.down; w.sight = 6f;
             w._foe = null; w._fear = 0; w._stuck = 0; w.Stuck = false; w._sr.color = Color.white; w.Size(1f); w.promptHeight = 1.7f; w._nextSay = Time.time + Random.Range(4f, 16f); w._swing = 0;
-            w.gameObject.SetActive(true); w.Params(); if (w._hasSit) w._anim.SetBool(PSit, false); Live.Add(w); return w;
+            w.gameObject.SetActive(true); if (w._sheets) w._sheets.Load(); w.Params(); if (w._hasSit) w._anim.SetBool(PSit, false); Live.Add(w); return w;
         }
         public void Return()
         {
@@ -127,7 +127,7 @@ namespace WoodsGame
         public void Slip() { ghost = true; _slideUntil = Time.time + 0.9f; _stuck = 0; Stuck = false; }
         void Params()
         {
-            _hasAttack = _hasMove = _hasSpeed = _hasSit = false;
+            _hasAttack = _hasMove = _hasSpeed = _hasSit = false; _dressed = _sheets && _sheets.Loaded;
             foreach (var p in _anim.parameters) { if (p.nameHash == PA && p.type == AnimatorControllerParameterType.Trigger) _hasAttack = true; if (p.nameHash == PM) _hasMove = true; if (p.nameHash == PS) _hasSpeed = true; if (p.nameHash == PSit) _hasSit = true; }
         }
 
@@ -144,18 +144,18 @@ namespace WoodsGame
 
         protected override void Update()
         {
-            base.Update();
+            base.Update(); if (_sheets && _sheets.Loaded != _dressed) Params();
             if (GameManager.Paused) return;
             Vector2 me = transform.position; bool night = DayNight.IsNight;
             if (Time.time > _nextTorch) { _nextTorch = Time.time + 1f; Torch(night && (role == "patrulla" || role == "guardia" || role == "caravana") && Interior.At(me) == null); }
-            Danger(me);
+            if (Down) return; if (prey != null) { if (orders != null) orders(this); else Hunt(me); return; } if (!law) Danger(me);
             Vector2? to = null; float v = speed;
             if (Afraid) { to = me + (me - _from).normalized * 3f; v = speed * 1.9f; }
             else if (_foe != null) { Vector2 d = _foe.Body - me; if (d.magnitude > 1.05f) { to = _foe.transform.position; v = speed * 1.8f; } else { Look(d); Fight(); } }
             else if (follow != null && march) { Vector2 d = (Vector2)follow.position - me; float far = d.magnitude; if (far > followGap * 0.8f) { to = follow.position; v = Mathf.Min(6f, speed * Mathf.Min(2.4f, far / followGap)); } if (far > 16f && !OnScreen(me)) { transform.position = (Vector2)follow.position - d.normalized; return; } }
             else if (follow != null) { Vector2 d = (Vector2)follow.position - me; if (d.magnitude > followGap) { to = follow.position; v = Mathf.Min(6f, speed * (d.magnitude > 3.5f ? 2.6f : 1.6f)); if (d.magnitude > 16f) { transform.position = (Vector2)follow.position + Vector2.left; return; } } }
             else if (Goal != null) { if ((Goal.Value - me).sqrMagnitude < 0.05f) Goal = null; else to = Goal; }
-            if (busy && _foe == null && !Afraid) to = null;
+            if (busy && !law && _foe == null && !Afraid) to = null;
             if (to == null) { Anim(false); Idle(); return; }
             Step(me, to.Value, v);
         }
@@ -163,7 +163,7 @@ namespace WoodsGame
         void Idle()
         {
             var p = PlayerController.Current;
-            if (p != null && Near(2.1f)) { Look(p.transform.position - transform.position); if (Time.time > _nextSay && lines.Length > 0 && Random.value < 0.5f) Say(lines[Random.Range(0, lines.Length)]); if (Time.time > _nextSay) _nextSay = Time.time + Random.Range(18f, 34f); }
+            if (p != null && Near(2.1f)) { Look(p.transform.position - transform.position); if (Time.time > _nextSay && lines.Length > 0 && !(CityLaw.I && CityLaw.I.Hunting) && Random.value < 0.5f) Say(lines[Random.Range(0, lines.Length)]); if (Time.time > _nextSay) _nextSay = Time.time + Random.Range(18f, 34f); }
             else Look(face);
         }
 
@@ -219,6 +219,25 @@ namespace WoodsGame
             var d = new DamageInfo { amount = damage, knockback = 3f, source = Team.Player, direction = (_foe.Body - (Vector2)transform.position).normalized, attacker = transform };
             _foe.health.Damage(d); Fx.Spawn(FxKind.Hit, _foe.Body); Sfx.PlayAt("swing", transform.position, 0.5f);
         }
+
+        // ------------------------------------------------------------ the law (CityLaw)
+        public bool Down { get; private set; } float _hit;
+        public void Point(Vector2 at) { face = at - (Vector2)transform.position; Look(face); }
+        /// <summary>One step of a plan that somebody else thinks (CitySquad).</summary>
+        public void March(Vector2 to, float v) => Step(transform.position, to, v);
+        public void Hold(Vector2 look) { Anim(false); Look(look); }
+        /// <summary>Runs away from here for a while.</summary>
+        public void Scare(Vector2 from, float secs) { _from = from; _fear = Time.time + secs; }
+        /// <summary>After the hero: runs, raises the weapon, and only then strikes; whoever steps back in time is not hit.</summary>
+        void Hunt(Vector2 me)
+        {
+            var p = PlayerController.Current; if (p == null || p.health.IsDead) { prey = null; return; } Vector2 d = (Vector2)prey.position - me; float far = d.magnitude;
+            if (_hit > 0) { Anim(false); if (Time.time < _hit) return; _hit = 0; Swing(); Sfx.PlayAt("swing", me, 0.6f); if (far < 1.45f) p.health.Damage(new DamageInfo { amount = Mathf.Max(1, Mathf.RoundToInt(p.health.maxHP * 0.05f)), knockback = 3.5f, source = Team.Neutral, direction = d.normalized, attacker = transform }); return; }
+            if (far > 1.1f) { Step(me, prey.position, 2.9f); return; } Look(d); Anim(false); if (Time.time < _swing) return; _swing = Time.time + 1.7f; _hit = Time.time + 0.35f;
+        }
+        public void Drop() { if (Down) return; Down = true; prey = null; orders = null; law = false; Goal = null; follow = null; talk = null; lines = new string[0]; Anim(false); if (_anim) _anim.speed = 0; _sr.transform.localRotation = Quaternion.Euler(0, 0, 90f); Fx.Spawn(FxKind.Blood, (Vector2)transform.position + Vector2.up * 0.4f); Sfx.PlayAt("hit", transform.position, 0.8f); StartCoroutine(Fade()); }
+        System.Collections.IEnumerator Fade() { yield return new WaitForSeconds(2.2f); for (float t = 1; t > 0; t -= Time.deltaTime) { _sr.color = new Color(1, 1, 1, t); yield return null; } Return(); }
+        public void Rise() { _hit = 0; if (!Down) return; Down = false; if (_anim) _anim.speed = 1; _sr.transform.localRotation = Quaternion.identity; }
 
         // ------------------------------------------------------------ drawing
         void Look(Vector2 d) { if (d.sqrMagnitude < 0.0001f) return; if (Mounted) { if (Mathf.Abs(d.x) > 0.12f * d.magnitude) _side = Mathf.Sign(d.x); d = new Vector2(_side, 0); } var f = Combat.Snap4(d); _anim.SetFloat(PX, f.x); _anim.SetFloat(PY, f.y); }

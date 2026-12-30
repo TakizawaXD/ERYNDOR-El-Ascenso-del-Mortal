@@ -74,8 +74,6 @@ namespace WoodsGame
         [Header("Hell (HellDimension) — assigned by HellAssets / GameBuilder")]
         public Sprite hellGround, hellSpire, hellBones, hellCrack, hellNozzle, hellBrazier, hellThrone;
         public Sprite[] hellLava, hellFire, hellPillars, hellRune, hellPortal;
-        [Tooltip("painted ground of Hell (Tools/ArtGen2/paint_hell.py): hell_ground_<i>_<j>, 512 px chunks, j = 0 at the north")]
-        public Sprite[] hellGroundChunks;
         public Sprite hellDeadTree, hellRuin, hellSkullPost, hellRock, hellStairs, hellWaystone;
         public Sprite[] hellChest;
         public Sprite[] hellVolcano;
@@ -115,8 +113,8 @@ namespace WoodsGame
 
         public RuntimeAnimatorController ClassController(string id)
         {
-            int i = KnightClass.IndexOf(id);
-            return classControllers != null && i < classControllers.Length ? classControllers[i] : null;
+            int i = KnightClass.IndexOf(id); if (i < 0) return null; if (classControllers != null && i < classControllers.Length && classControllers[i]) return classControllers[i];
+            var r = Resources.Load<JefeRef>("Cuerpos/" + KnightClass.All[i].sprite); return r ? r.body : null;              // only the class being played is in memory (Ligeros)
         }
 
         public Sprite[] ClassIdle(string id)

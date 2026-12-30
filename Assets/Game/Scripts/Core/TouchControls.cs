@@ -86,6 +86,7 @@ namespace WoodsGame
         public bool Character => P(_sheet) || _kb.Character;
         public bool Inventory => P(_bag) || _kb.Inventory;
         public bool Block => (_block != null && _block.Held) || _kb.Block;
+        public bool Sheathe => P(_sheathe);
         public bool Parry => P(_parry) || _kb.Parry;
         public bool Cycle => P(_cycle) || P(_menuCycle) || _kb.Cycle;
         public bool Summon => P(_summon) || _kb.Summon;
@@ -216,6 +217,7 @@ namespace WoodsGame
             _use = MakeBtn(_play, "use", br, At(true, 620, 88), 92);
             _potion = MakeBtn(_play, "potion", br, At(true, 615, 215), 88, new Color(1f, 0.55f, 0.55f));
             _cycle = MakeBtn(_play, "cycle", br, At(true, 665, 298), 56);
+            _sheathe = MakeBtn(_play, "sheathe", br, At(true, 592, 402), 72);
             Vector2[] arc = { new Vector2(475, 345), new Vector2(360, 428), new Vector2(225, 470) };
             for (int i = 0; i < 3; i++)
             {
@@ -240,6 +242,7 @@ namespace WoodsGame
             foreach (var (id, _) in TouchDrawers.All) { string which = id; _drawers.Button(id).Gate = () => _drawers.Tapped(which); }
         }
 
+        Btn _sheathe;
         void BuildMenu()
         {
             _menu = Group(_root, "MenuPad");

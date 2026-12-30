@@ -95,6 +95,15 @@ namespace WoodsGame.EditorTools
         /// To install a new version over an old one, Android requires the same signing key: set a keystore in
         /// Player Settings → Android → Publishing Settings before the first public .apk and keep it safe.</summary>
         [MenuItem("Tools/Release/Compilar Android (.apk para móviles)", priority = 121)]
+        /// <summary>What lets an old phone in (2026-12-29): also 32-bit processors, and OpenGL ES 3 before Vulkan, whose drivers on phones of
+        /// 2016-2019 leave the screen black; the drawing jobs, which those drivers do not bear either, are off.</summary>
+        internal static void OldPhones()
+        {
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3, UnityEngine.Rendering.GraphicsDeviceType.Vulkan });
+            PlayerSettings.graphicsJobs = false; PlayerSettings.SetMobileMTRendering(UnityEditor.Build.NamedBuildTarget.Android, true);
+        }
+
         public static void BuildAndroid()
         {
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Android, BuildTarget.Android))
@@ -112,7 +121,7 @@ namespace WoodsGame.EditorTools
             PlayerSettings.SetApplicationIdentifier(android, AndroidId);
             PlayerSettings.Android.bundleVersionCode = ver.Major * 10000 + ver.Minor * 100 + ver.Build;   // must grow with every release
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            OldPhones();
             PlayerSettings.SetScriptingBackend(android, ScriptingImplementation.IL2CPP);
             // landscape only: the game is drawn for a wide screen
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -188,7 +197,7 @@ namespace WoodsGame.EditorTools
             foreach (var guid in AssetDatabase.FindAssets("t:AnimatorController", new[] { "Assets" }))
             {
                 var c = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(AssetDatabase.GUIDToAssetPath(guid)); if (c == null) { bad.Add(AssetDatabase.GUIDToAssetPath(guid)); continue; }
-                if (c.name == "JefeVacio") continue;               // the empty base of the bosses that draw themselves (JefeLook)
+                if (c.name == "JefeVacio" || c.name == "CuerpoVacio") continue;               // the empty base of the bosses that draw themselves (JefeLook)
                 all++; int here = 0, states = 0, frozen = 0; var todo = new System.Collections.Generic.Stack<UnityEditor.Animations.AnimatorStateMachine>(c.layers.Select(l => l.stateMachine));
                 while (todo.Count > 0) { var m = todo.Pop(); foreach (var ch in m.stateMachines) todo.Push(ch.stateMachine); foreach (var st in m.states) { states++; if (st.state.motion == null) frozen++; } }
                 foreach (var k in c.animationClips) if (HasPictures(k)) here++;
@@ -202,6 +211,11 @@ namespace WoodsGame.EditorTools
                 if (c.runtimeAnimatorController == null || c.animationClips.Length == 0 || c.animationClips.Any(k => !HasPictures(k))) bad.Add(c.name); else clips += c.animationClips.Length;
                 if (sets % 6 == 0) EditorUtility.UnloadUnusedAssetsImmediate();
             }
+            int refs = 0;                                          // the bodies read from the disk point to their animator (BodyLook, JefeLook)
+            foreach (var guid in AssetDatabase.FindAssets("t:JefeRef", new[] { "Assets/Game/Resources" })) { var path = AssetDatabase.GUIDToAssetPath(guid); refs++; if (!AssetDatabase.GetDependencies(path, false).Any(d => d.EndsWith(".controller") || d.EndsWith(".overrideController"))) bad.Add(path + " no apunta a nada"); }
+            var list = AssetDatabase.FindAssets("t:JefeRef", new[] { "Assets/Game/Resources" }).Select(g => AssetDatabase.GUIDToAssetPath(g)["Assets/Game/Resources/".Length..^".asset".Length]).OrderBy(x => x, StringComparer.Ordinal);
+            File.WriteAllText("Assets/Game/Resources/Animaciones.txt", string.Join("\n", list) + "\n"); AssetDatabase.ImportAsset("Assets/Game/Resources/Animaciones.txt");       // the built game reads it to check itself (BuildCheck)
+            if (refs == 0) bad.Add("no hay cuerpos en Resources"); Debug.Log("[Release] cuerpos con animador: " + refs);
             EditorUtility.UnloadUnusedAssetsImmediate(); GC.Collect();       // the build needs all the memory there is
             Debug.Log($"[Release] Animaciones: {all} controladores, {sets} juegos de armas, {clips} clips, con fallos {bad.Count}: {string.Join(", ", bad.Take(20))}");
             if (all > 0 && bad.Count == 0) return true;

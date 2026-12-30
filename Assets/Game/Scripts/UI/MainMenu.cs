@@ -27,7 +27,7 @@ namespace WoodsGame
 
         void Start()
         {
-            GameManager.Ensure();
+            GameManager.Ensure(); if (DeviceCheck.Needed) DeviceCheck.Begin();
             if (!BuildCheck.On) Account.Init();                                             // restores the saved session and syncs the cloud saves
             UIRoot.EnsureEventSystem();                                 // the mouse works on the title from the first frame
             UIRoot.HideAll();
@@ -415,7 +415,7 @@ namespace WoodsGame
     public class MenuListOwner : MonoBehaviour { public GameObject owner; }
 
     /// <summary>Esc closes the dialog it sits on.</summary>
-    public class EscCloses : MonoBehaviour
+    public class EscCloses : MonoBehaviour, UnityEngine.EventSystems.IPointerClickHandler
     {
         public Action onClose;
         float _opened;
@@ -423,7 +423,13 @@ namespace WoodsGame
         void Update()
         {
             if (Time.unscaledTime - _opened < 0.2f || MenuList.Overlay != gameObject) return;
-            if (GameInput.Pause) { Sfx.Play("select", 0.5f); onClose?.Invoke(); }
+            if (GameInput.Back) { Sfx.Play("select", 0.5f); onClose?.Invoke(); }
+        }
+        /// <summary>A click or a tap outside of the sheet closes it too.</summary>
+        public void OnPointerClick(UnityEngine.EventSystems.PointerEventData e)
+        {
+            var box = transform.Find("Box") as RectTransform; if (box == null || Time.unscaledTime - _opened < 0.25f || MenuList.Overlay != gameObject) return;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(box, e.position, e.pressEventCamera)) { Sfx.Play("select", 0.5f); onClose?.Invoke(); }
         }
     }
 

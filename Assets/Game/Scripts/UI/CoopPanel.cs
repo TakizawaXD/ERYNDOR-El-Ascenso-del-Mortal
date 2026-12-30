@@ -449,7 +449,7 @@ namespace WoodsGame
                     if (done && !cancelled && _code.Length == 6) Join(_code);
                     return;
                 }
-            if ((Input.GetKeyDown(KeyCode.Escape) || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
+            if ((Input.GetKeyDown(KeyCode.Escape) || GameInput.RightClick || (TouchControls.Active && TouchControls.Instance.UiBack)) && !MobileKeyboard.JustClosed) { Sfx.Play("select", 0.5f); Close(); return; }
             if (cur != null && cur.field)
             {
                 // typing the friend's code: letters and numbers only, the dash is put by itself; AltGr is typing too

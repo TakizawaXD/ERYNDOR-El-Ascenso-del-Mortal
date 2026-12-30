@@ -10,9 +10,9 @@ namespace WoodsGame
     /// dressed and populated the first time the hero comes near. The dungeons are caverns joined by tunnels; the castles
     /// are nine stone halls around a throne room. Each has its own boss (CaveBoss) at the far end.
     /// The hidden dungeons are not on the map until you find them.</summary>
-    public class SouthDungeon : MonoBehaviour
+    public partial class SouthDungeon : MonoBehaviour
     {
-        public static Vector2Int Size(string kind) => kind == "castle" ? new Vector2Int(88, 66) : new Vector2Int(76, 58);
+        public static Vector2Int Size(string kind) => kind == "castle" ? new Vector2Int(88, 66) : kind == "sewer" ? new Vector2Int(76, 64) : new Vector2Int(76, 58);
 
         // ------------------------------------------------------------------ themes
         struct Theme
@@ -30,6 +30,7 @@ namespace WoodsGame
 
         static Theme Get(string theme)
         {
+            if (SewerTheme(theme, out var sewer)) return sewer;
             switch (theme)
             {
                 case "roots": return new Theme { floor = C(66, 50, 36), floor2 = C(78, 60, 42), wall = C(92, 68, 46), moss = C(58, 108, 40), torch = C(255, 160, 70),
@@ -95,7 +96,7 @@ namespace WoodsGame
         {
             if (_seed != WorldSeed) { _layouts.Clear(); _marks.Clear(); _seed = WorldSeed; }
             if (_layouts.TryGetValue(p.id, out var have)) return have;
-            for (int k = 0; k < 40; k++) { var m = Carve(p, _seed * 31 + k); if (Reaches(m, _marks[p.id].entry, _marks[p.id].boss)) return m; }
+            for (int k = 0; k < 40; k++) { var m = Carve(p, _seed * 31 + k); if (Reaches(m, _marks[p.id].entry, _marks[p.id].boss) && (p.kind != "sewer" || Locked(p.id, m))) return m; }
             Debug.LogError("SouthDungeon: no way to the lair of " + p.id);
             return _layouts[p.id];
         }
@@ -133,7 +134,8 @@ namespace WoodsGame
             bool wet = th.water.a > 0;
             Vector2Int entry, boss;
             void Fill(int x0, int y0, int x1, int y1, char c) { for (int y = Mathf.Max(1, y0); y <= Mathf.Min(H - 2, y1); y++) for (int x = Mathf.Max(1, x0); x <= Mathf.Min(W - 2, x1); x++) m[y, x] = c; }
-            if (p.kind == "castle")
+            if (p.kind == "sewer") CarveSewer(p.id, m, rng, out entry, out boss);
+            else if (p.kind == "castle")
             {
                 // nine halls (3 x 3), the throne room across the top middle, corridors between them
                 int cw = (W - 4) / 3, ch = (H - 4) / 3;
@@ -300,6 +302,7 @@ namespace WoodsGame
                     CastleKeeps.Put(go.transform, CastleKeeps.Art(stone + "_tower"), _door + new Vector2(side * 7.2f, -5f), new Vector2(2.8f, 1.5f), 0.75f);
                 LightGlow.Attach(go.transform, new Vector2(0, 2.4f), 3.4f, _th.torch, 0.7f);
             }
+            else if (Sewer) SewerMouth(go, sr);
             else
             {
                 sr.sprite = Resources.Load<Sprite>(_th.mouth);
@@ -389,6 +392,7 @@ namespace WoodsGame
 
         void Paint()
         {
+            if (Sewer) { PaintSewer(); return; }
             const int P = 16;
             int W = _p.inside.width, H = _p.inside.height;
             int tw = W * P, th = H * P;
@@ -515,6 +519,7 @@ namespace WoodsGame
 
         void Dress()
         {
+            if (Sewer) { DressSewer(); return; }
             var root = new GameObject("Decor_" + _p.id).transform;
             root.SetParent(transform, false);
             var rng = new System.Random(Key(_p.id) ^ WorldSeed * 17 ^ 77);

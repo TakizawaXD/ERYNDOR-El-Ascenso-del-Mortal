@@ -36,6 +36,7 @@ namespace WoodsGame
         // ---------------------------------------------------------------- stats + inventory
         public int maxHP = 12, hp = 12, coins, arrows = 10, potions, kills;   // potions: legacy (old saves), see Migrate
         public int bank;                                           // coins kept at the bank: safe when you fall (2026-12-07)
+        public int karma;                   // what weighs on your name: 10 for each guard killed (CityLaw)
         public int level = 1, xp;
         public int mana = -1;                                 // magic classes (Mago, Sacerdotisa): -1 = full (old saves)
         public int swordBonus, heartsBought;

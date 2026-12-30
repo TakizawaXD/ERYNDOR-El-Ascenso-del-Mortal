@@ -37,7 +37,7 @@ namespace WoodsGame
         {
             var go = new GameObject("SkillMark"); go.transform.position = at;
             var m = go.AddComponent<SkillMark>();
-            m._born = Time.time; m._delay = delay; m._radius = radius; m._dmg = dmg; m._owner = owner.transform; m._team = owner.health.team; m._fx = fx; m._c = c; m._tint = tint; m._el = el; m._scale = scale; m._pool = pool;
+            m._born = Time.time; m._delay = delay; m._radius = radius; m._dmg = dmg; m._owner = owner.transform; m._team = owner.health.team; m._fx = EnemySkill.Fit(owner, fx, 1.5f); m._c = c; m._tint = tint; m._el = el; m._scale = scale; m._pool = pool;
             m._sr = go.AddComponent<SpriteRenderer>(); m._sr.sprite = BossAssets.I ? BossAssets.I.telegraph : null; m._quiet = !owner.isBoss && !Beyond.Contains(at); m._sr.enabled = !m._quiet; m._sr.sortingOrder = -29; m._sr.color = new Color(c.r, c.g, c.b, 0.3f);
             if (m._sr.sprite) { float s = radius * 2f / m._sr.sprite.bounds.size.x; go.transform.localScale = new Vector3(s, s, 1f); }
             return m;

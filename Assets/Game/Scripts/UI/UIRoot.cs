@@ -185,7 +185,7 @@ namespace WoodsGame
         {
             "CONTROLES", "WASD / FLECHAS   MOVER · SHIFT CORRER", "J / CLIC        ESPADA (4 GOLPES) · MANTÉN: SEGUIDO", "K / CLIC DER.   GOLPE FUERTE · J Y K: COMBOS",
             "CTRL / U / RUEDA   BLOQUEAR CON EL ESCUDO", "F / PULSAR RUEDA   PARRY (JUSTO A TIEMPO)", "ESPACIO / BOTÓN LATERAL   RODAR",
-            "L (X CON RATÓN)  ARCO · MAGIA (MANTÉN: CAMBIAR)", "Q / R           USAR OBJETO / CAMBIARLO", "E               USAR / HABLAR / RECOGER",
+            "L (X CON RATÓN)  ARCO · MAGIA (MANTÉN: CAMBIAR)", "Q / R           USAR OBJETO / CAMBIARLO · 4: GUARDAR ARMA", "E               USAR / HABLAR / RECOGER",
             "N · Y · V       MONTAR · ÁLBUM · INVOCAR (TRAS LA MALDICIÓN)", "I · C · M · TAB  BOLSA · FICHA · MAPA · DIARIO · T MISIONES",
         };
 

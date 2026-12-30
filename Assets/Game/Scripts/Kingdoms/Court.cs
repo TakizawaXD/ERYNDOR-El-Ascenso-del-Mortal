@@ -22,6 +22,16 @@ namespace WoodsGame
             "consorte" => d.consort, "heredero" => Realms.Heir(d, 1), "princesa" => Realms.Heir(d, 2), "general" => d.general, "tesorero" => d.treasurer, "diplomatico" => d.envoy, "espia" => d.spy,
             "chambelan" => d.chamberlain, "mago" => d.mage, "capitan" => d.captain, "sumo" => d.priest, _ => null
         };
+        /// <summary>Their own figure (Tools/CharAnim/corte.py): crown, ermine, robes of office. The general and the captain wear the uniform.</summary>
+        public static string Dress(Realms.Def d, string kind)
+        {
+            int g = Realms.Of(d.id).reign; string s = kind switch
+            {
+                "monarca" => g == 1 ? "h1r" : g == 2 ? "h2r" : "rey", "consorte" => "con", "heredero" => g == 1 ? "reyd" : "h1", "princesa" => g == 2 ? "reyd" : "h2", "tesorero" => "tes", "diplomatico" => "emb", "espia" => "esp",
+                "chambelan" => "cha", "mago" => "mag", "sumo" => "sac", _ => null
+            };
+            return s == null ? null : d.id + "_" + s;
+        }
         public static string Greeting(Realms.Def d) { var r = Realms.Of(d.id); return r.rank > 0 ? Realms.Title(d, r.rank).ToUpperInvariant() : ""; }
         public static string SignLine(RealmCity c)
         {
@@ -33,6 +43,7 @@ namespace WoodsGame
         static void Ask(Walker w, string text, params (string say, Action act)[] o)
         {
             string n = w ? w.who : "", job = ""; int c = n.IndexOf(','); if (c > 0) { job = n.Substring(c + 2); job = char.ToUpperInvariant(job[0]) + job.Substring(1); n = n.Substring(0, c); } var face = w && w.Portrait ? new[] { w.Portrait } : null;
+            if (w && w.Realm != null) WorldUI.TalkPaint = RealmUniform.Portrait(w.LookName, w.Realm);
             if (o.Length == 0) o = new (string, Action)[] { ("Seguir mi camino", WorldUI.CloseAll) }; WorldUI.Talk(face, n, job, text, o.Select(x => x.say).ToArray(), o.Select(x => x.act).ToArray());
         }
         static void Note(string title, string text, params (string say, Action act)[] o) { if (o.Length == 0) o = new (string, Action)[] { ("Cerrar", WorldUI.CloseAll) }; WorldUI.Choice(title, text, o.Select(x => x.say).ToArray(), o.Select(x => x.act).ToArray()); }
@@ -64,6 +75,7 @@ namespace WoodsGame
         void Monarch(Walker w)
         {
             var d = D; var r = R; string flag = "reino_audiencia_" + d.id; if (S.Set(flag)) { Realms.Please(d, 4, false); Quests.Refresh(); UIRoot.TitleCard(Realms.RulerName(d).ToUpperInvariant(), "TU PRIMERA AUDIENCIA EN " + d.name.ToUpperInvariant()); }
+            if (r.pass) { Mercy(w); return; }
             if (!ThroneOpen(d, DayNight.Hour) && Now != "banquete") { Ask(w, "Ahora no soy la corona, solo alguien con sueño. Ven a la sala del trono: de nueve a una, o de cuatro a siete.", Bye); return; }
             var o = new List<(string, Action)>(); var letter = Carrying(d);
             if (letter != null) o.Add(("Traigo una carta de " + letter.name, () => Letter(w, letter)));
@@ -73,6 +85,12 @@ namespace WoodsGame
             if (r.errand == "") o.Add(("¿En qué puedo servir?", () => Offer(w))); else if (ErrandDone(d)) o.Add(("El encargo está cumplido", () => Pay(w))); else o.Add(("Sobre el encargo...", () => Ask(w, ErrandText(d) + " Tómate el tiempo que necesites. Menos del que quieras.", ("No puedo hacerlo", () => { r.errand = ""; Realms.Please(d, -2); Quests.Refresh(); WorldUI.CloseAll(); }), ("Sigo en ello", WorldUI.CloseAll))));
             if (o.Count < 5) o.Add(("Hablar del reino", () => Realm(w))); if (o.Count < 6 && r.giftDay != S.day) o.Add(("Rendir homenaje (100 monedas)", () => Tribute(w))); o.Add(("Con vuestro permiso", WorldUI.CloseAll));
             Ask(w, r.favor < -8 ? "Te escucho. No confundas eso con confianza." : r.unrest > 70 ? "Se oyen gritos en la calle. Dime que traes algo mejor." : r.rank >= 3 ? $"{S.DisplayName}. Esta sala también es tuya. Habla." : One(Realms.Ruler(d).says), o.ToArray());
+        }
+        /// <summary>Whoever was thrown out of the city, once the fine is paid, answers for it here (CityLaw).</summary>
+        void Mercy(Walker w)
+        {
+            var d = D; var r = R; string what = r.killed > 0 ? $"{(r.killed == 1 ? "Un guardia mío no volvió" : r.killed + " guardias míos no volvieron")} a casa por tu culpa. La multa paga el entierro, no el olvido." : r.banned ? "Levantaste la mano contra mi guardia. La multa está pagada; falta lo difícil." : "He leído las cartas que llegaron sobre ti. Ninguna era amable.";
+            Ask(w, what + " ¿Qué tienes que decir?", ("Me equivoqué. No volverá a pasar", () => { CityLaw.Pardon(d); Ask(w, "Te tomo la palabra. La próxima vez no habrá próxima vez. Puedes moverte por la ciudad.", Bye); }), ("Hice lo que tenía que hacer", () => Ask(w, "Entonces hemos acabado. Vuelve cuando tengas otra respuesta.", Bye)));
         }
         void Tribute(Walker w) { if (S.coins < 100) { Ask(w, "Guarda eso. Te hará falta más que a mí.", Bye); return; } S.coins -= 100; R.giftDay = S.day; R.treasury = Mathf.Min(100, R.treasury + 3); Sfx.Play("coin"); Realms.Please(D, 3); Ask(w, "La corona lo agradece. El tesorero, el doble.", Bye); }
 

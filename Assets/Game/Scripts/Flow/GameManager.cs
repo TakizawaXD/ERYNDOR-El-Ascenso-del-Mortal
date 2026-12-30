@@ -17,7 +17,8 @@ namespace WoodsGame
         public static PlayerState State = new PlayerState();
         public static int LevelIndex { get; private set; }
         public static bool Paused { get; private set; }
-        public static bool InputBlocked => UIRoot.DialogOpen || WorldUI.PanelOpen || Paused || _transitioning || _ended || PitTrap.HeroFalling || SeaRide.On;   // Paused: online the world keeps running under the menu
+        static int _shut = -1;                                   // the click that closes a window is not also a blow
+        public static bool InputBlocked => _shut == Time.frameCount || UIRoot.DialogOpen || WorldUI.PanelOpen || Paused || _transitioning || _ended || PitTrap.HeroFalling || SeaRide.On;   // Paused: online the world keeps running under the menu
         public static bool Ended => _ended;
         /// <summary>A fade (scene load, door, sleep) is running; player input is blocked meanwhile.</summary>
         public static bool Transitioning => _transitioning;
@@ -91,7 +92,7 @@ namespace WoodsGame
             if (!inLevel || _ended || _transitioning || UIRoot.DialogOpen || GraphicsPanel.IsOpen) return;
             if (WorldUI.PanelOpen)
             {
-                if (GameInput.Pause) WorldUI.CloseAll();
+                if (GameInput.Back) { WorldUI.CloseAll(); _shut = Time.frameCount; }
                 else if (GameInput.Map) WorldUI.ToggleMap();
                 else if (GameInput.Journal) WorldUI.ToggleJournal();
                 else if (GameInput.Character) WorldUI.ToggleCharacter();
@@ -101,7 +102,7 @@ namespace WoodsGame
                 return;
             }
             if (UIRoot.AccountOpen || UIRoot.DonateOpen) return;                                   // the account panel handles its own Esc
-            if (GameInput.Pause) SetPaused(!Paused);
+            if (GameInput.Pause || Paused && GameInput.RightClick) { SetPaused(!Paused); _shut = Time.frameCount; }
             else if (!Paused && GameInput.Map) WorldUI.ToggleMap();
             else if (!Paused && GameInput.Journal) WorldUI.ToggleJournal();
             else if (!Paused && GameInput.Character) WorldUI.ToggleCharacter();

@@ -135,12 +135,30 @@ namespace WoodsGame
                 return HasPiece(id) ? id : "city_valle";
             }
             char r = p != null ? wi.RegionAt(p.transform.position) : '\0';
+            string own = Tierra(r); if (own != null && HasPiece(own)) return Hold(own);          // every land has its own piece (2026-12-29, Tools/banda/tierras.py)
             r = SouthLands.Kin(r);
             r = r == 'P' ? 'a' : r == 'Y' ? 'b' : r == 'M' ? 'd' : r == 'R' ? 'f' : r == 'T' ? 'e' : r == 'S' ? 'j' : r == 'X' || r == '3' ? 'l' : r == 'Z' || r == '4' ? 'k' : r == '1' ? 'l' : r == '2' ? 'm' : r;   // the Southern Lands borrow the old pieces
             r = r == 'q' || r == 'u' || r == 'v' || r == 'B' ? 'l' : r == 'r' || r == 'w' || r == 'y' ? 'm' : r == 's' || r == 'x' || r == 'W' ? 'k' : r == 'V' ? 'd' : r == 'z' ? 'n' : r == 't' || r == 'A' ? 'p' : r;     // generated caves borrow the catacombs' pieces
+            if (r == '\0' && _region != null && _region.StartsWith("tierra_")) return Hold(_region);
             if (r == '\0') r = wi.mapId == "Zone_MonteCeniza" ? 'g' : (_region != null ? _region[_region.Length - 1] : 'a');
             string cand = (DungeonAtmosphere.IsCastleRegion(r) || SouthLands.IsSouthCastle(r)) && HasPiece("castle") ? "castle" : "region_" + r;   // the ten castles share one dark theme
             if (!HasPiece(cand)) cand = "region_a";
+            return Hold(cand);
+        }
+
+        /// <summary>The piece of a land, or null when it plays one of the first ones (region_x).</summary>
+        public static string Tierra(char r)
+        {
+            string n = r switch
+            {
+                'f' => "desierto", ')' => "oasis", '8' => "salinas", '*' => "sabana", 'R' => "canones", 'M' => "hongos", '0' => "otonal", '7' => "petrificado", '%' => "feerico", '9' => "cerezos", 'Y' => "selva", 'P' => "praderas", 'T' => "tierras_altas",
+                '5' => "fiordos", '6' => "glaciar", '&' => "cristal", 'S' => "costa", '<' => "archipielago", '+' => "manglar", '^' => "delta", 'V' => "pantano", '!' => "paramo", '$' => "corrupta", '@' => "celestes", '>' => "volcan", _ => null
+            };
+            return n == null ? null : "tierra_" + n;
+        }
+
+        string Hold(string cand)
+        {
             // a region must hold for a moment before the music changes (walking along a border)
             if (_region == null) { _region = cand; _regionCandidate = cand; }
             else if (cand != _region)

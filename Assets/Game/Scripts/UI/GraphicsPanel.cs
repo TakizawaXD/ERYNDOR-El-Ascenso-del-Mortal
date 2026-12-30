@@ -91,7 +91,7 @@ namespace WoodsGame
         void Update()
         {
             if (Time.unscaledTime - _openedAt < 0.2f) return;
-            if (GameInput.Pause) { Close(); return; }
+            if (GameInput.Back) { Close(); return; }
             if (GameInput.Left) Change(_menu.Index, -1);
             else if (GameInput.Right) Change(_menu.Index, +1);
         }

@@ -64,7 +64,7 @@ namespace WoodsGame
             N(4, "Descompuesto", "DESCOMPUESTO", D, AIProfile.Brute, 40, 7, 2f, 7f, 33, "!", "!$", "s", Way.None, Gr, "peste", L("hueso", .8f, "tela", .4f, "ectoplasma", .4f), M(Cor, Vor), 1.5f),
             N(4, "TejedoraTumbas", "TEJEDORA DE TUMBAS", O, AIProfile.Ambusher, 36, 7, 3.1f, 8.5f, 34, "!", "!@", "sm", Way.Nest | Way.Still, Rd, "ponzona", L("tela", .9f, "hueso", .5f, "limo", .5f), M(Cor, San), 1.4f),
             N(4, "DevoradorOseo", "DEVORADOR ÓSEO", B, AIProfile.Charger, 46, 8, 3.1f, 8.5f, 37, "$", "$!", "n", Way.Stalk, Rd, "hemorragia", L("hueso", 1f, "sangre", .6f, "colmillo", .6f), M(Vor, San, Cor), 1.6f),
-            N(4, "ColosoCristal", "COLOSO DE CRISTAL", D, AIProfile.Brute, 66, 8, 1.4f, 7f, 42, "&", "&", "", Way.Land | Way.Still, Vi, "petrificacion", L("cristal", 1f, "cristal", 1f, "plata", .5f), M(Anc, Col), 1.9f),
+            N(4, "ColosoCristal", "COLOSO DE CRISTAL", D, AIProfile.Brute, 66, 8, 1.4f, 7f, 42, "", "", "s", Way.Land | Way.Still, Vi, "petrificacion", L("cristal", 1f, "cristal", 1f, "plata", .5f), M(Anc, Col), 1.9f),
             N(4, "AberracionSangre", "ABERRACIÓN DE SANGRE", B, AIProfile.Brute, 46, 7, 2.1f, 8f, 37, "$", "$", "s", Way.None, Rd, "putrefaccion", L("sangre", 1f, "sangre", .7f, "limo", .5f), M(San, Vor, Cor), 1.7f),
             N(4, "CiervoCorrupto", "CIERVO CORRUPTO", O, AIProfile.Charger, 38, 7, 3.4f, 8.5f, 34, "$!", "$", "", Way.Land, Rd, "maldicion", L("hueso", .8f, "cuero", .5f, "sangre", .5f), M(Cor, Alf), 1.5f),
             // 56-60: the worst there is

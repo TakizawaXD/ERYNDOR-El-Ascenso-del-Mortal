@@ -305,7 +305,7 @@ namespace WoodsGame.EditorTools
             }
             configure(go);
             WireCombat(go, character);                 // animation events, attack data, hitbox (GameBuilder.Combat.cs)
-            go.transform.localScale = new Vector3(scale, scale, 1);
+            go.transform.localScale = new Vector3(scale, scale, 1); Ligeros.Dress(go);          // its sheets stay out of the prefab
             return SavePrefab(go, name);
         }
 

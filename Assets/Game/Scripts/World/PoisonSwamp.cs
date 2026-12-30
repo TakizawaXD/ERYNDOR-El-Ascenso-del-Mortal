@@ -183,53 +183,58 @@ namespace WoodsGame
             bool near = new Rect(b.x - 24, b.y - 24, b.width + 48, b.height + 48).Contains(hero);
             if (Time.time >= _next)
             {
-                _next = Time.time + 0.5f;
+                _next = Time.time + 0.15f;
                 if (near) { Chunks(hero); Pools(hero); }
             }
             Bubbles(hero, near && b.Contains(hero));
             if (near) Wade(p); else PlayerController.WadeSwamp = 1f;
         }
 
-        /// <summary>The green of the poisoned water, a soft sprite per 16x16 cells (1 pixel = 1 cell).</summary>
+        /// <summary>The poisoned water, painted pixel by pixel in 16x16-cell pictures (2026-12-29). It was a blurred green veil of one dot per
+        /// cell whose borders overlapped: seams and squares all over. Now it has a bank, three flat greens and scum, and every picture
+        /// reads the same map-wide field, so they meet without a seam. The nearest one missing is painted, one at a time.</summary>
         void Chunks(Vector2 hero)
         {
-            int hx = Mathf.FloorToInt(hero.x), hrow = _wi.height - 1 - Mathf.FloorToInt(hero.y);
+            int hx = Mathf.FloorToInt(hero.x), hrow = _wi.height - 1 - Mathf.FloorToInt(hero.y); Vector2Int? best = null; float bd = 1e9f;
             for (int cy = (Row0 / Chunk); cy <= Row1 / Chunk; cy++)
                 for (int cx = X0 / Chunk; cx <= X1 / Chunk; cx++)
                 {
                     var key = new Vector2Int(cx, cy);
-                    float dx = cx * Chunk + Chunk / 2 - hx, dy = cy * Chunk + Chunk / 2 - hrow;
-                    bool want = dx * dx + dy * dy < 34f * 34f;
-                    if (want && !_chunks.ContainsKey(key)) _chunks[key] = MakeChunk(cx, cy);
-                    else if (!want && _chunks.TryGetValue(key, out var go)) { if (go) Destroy(go); _chunks.Remove(key); }
+                    float dx = cx * Chunk + Chunk / 2 - hx, dy = cy * Chunk + Chunk / 2 - hrow, d = dx * dx + dy * dy;
+                    if (d < 30f * 30f) { if (!_chunks.ContainsKey(key)) { if (d < 17f * 17f) _chunks[key] = MakeChunk(cx, cy); else if (d < bd) { bd = d; best = key; } } }
+                    else if (d > 38f * 38f && _chunks.TryGetValue(key, out var go)) { if (go) { var sr = go.GetComponent<SpriteRenderer>(); if (sr && sr.sprite) { Destroy(sr.sprite.texture); Destroy(sr.sprite); } Destroy(go); } _chunks.Remove(key); }
                 }
+            if (best is Vector2Int k) _chunks[k] = MakeChunk(k.x, k.y);
         }
+
+        bool Wet(int x, int row) { char tc = T(x, row); return Water.IndexOf(tc) >= 0 && (tc == Bog || R(x, row) == Region); }
+        static readonly Color32 Bank = new Color32(30, 34, 24, 255), Rim = new Color32(52, 82, 34, 255), Low = new Color32(74, 122, 38, 255), Mid = new Color32(92, 150, 42, 255), Deep = new Color32(72, 126, 44, 255), Scum = new Color32(150, 204, 70, 255), Shine = new Color32(206, 240, 120, 255);
 
         GameObject MakeChunk(int cx, int cy)
         {
-            const int pad = 1, n = Chunk + pad * 2;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            bool any = false;
+            const int S = 16, n = Chunk * S; var wet = new float[Chunk + 4, Chunk + 4]; bool any = false; int left = cx * Chunk, top = cy * Chunk;
+            for (int j = 0; j < Chunk + 4; j++) for (int i = 0; i < Chunk + 4; i++) if (Wet(left + i - 2, top + j - 2)) { wet[i, j] = 1f; any = true; }
+            if (!any) return new GameObject("Swamp_empty") { transform = { parent = transform } };
+            // how wet each point is: the cells, smoothed, with a wavy edge. One value for every two pixels is enough for the wave
+            var px = new Color32[n * n]; const int w2 = n / 2; var wx = new float[w2 + 1, w2 + 1]; var wy = new float[w2 + 1, w2 + 1]; var sc = new float[w2 + 1, w2 + 1];
+            for (int j = 0; j <= w2; j++) for (int i = 0; i <= w2; i++) { float gx = left + i * 2f / S, gy = top + j * 2f / S; wx[i, j] = (Mathf.PerlinNoise(gx * 0.9f + 7f, gy * 0.9f) - 0.5f) * 0.9f; wy[i, j] = (Mathf.PerlinNoise(gx * 0.9f, gy * 0.9f + 31f) - 0.5f) * 0.9f; sc[i, j] = Mathf.PerlinNoise(gx * 0.55f + 3f, gy * 1.1f + 9f); }
+            float At(int i, int j)
+            {
+                int a = Mathf.Clamp(i / 2, 0, w2), b = Mathf.Clamp(j / 2, 0, w2); float x = i / (float)S - 0.5f + 2f + wx[a, b], y = j / (float)S - 0.5f + 2f + wy[a, b];
+                int x0 = Mathf.Clamp((int)x, 0, Chunk + 2), y0 = Mathf.Clamp((int)y, 0, Chunk + 2); float u = Mathf.Clamp01(x - x0), v = Mathf.Clamp01(y - y0);
+                return Mathf.Lerp(Mathf.Lerp(wet[x0, y0], wet[x0 + 1, y0], u), Mathf.Lerp(wet[x0, y0 + 1], wet[x0 + 1, y0 + 1], u), v);
+            }
             for (int j = 0; j < n; j++)
                 for (int i = 0; i < n; i++)
                 {
-                    int x = cx * Chunk + i - pad, row = cy * Chunk + (n - 1 - j) - pad;
-                    char tc = T(x, row);
-                    bool w = (R(x, row) == Region || tc == Bog) && Water.IndexOf(tc) >= 0;
-                    if (w) any = true;
-                    float k = Mathf.PerlinNoise(x * 0.31f, row * 0.31f);
-                    px[j * n + i] = w ? new Color32((byte)(70 + 40 * k), (byte)(170 + 50 * k), 30, (byte)((tc == Bog ? 165 : 120) + 40 * k)) : new Color32(70, 170, 30, 0);
+                    float f = At(i & ~1, j & ~1); if (f < 0.4f) continue; float s = sc[i / 2, j / 2]; Color32 c;
+                    if (f < 0.52f) c = Bank; else if (f < 0.64f) c = Rim; else if (f < 0.86f) c = Low; else c = s < 0.42f ? Deep : Mid;
+                    if (f > 0.7f) { if (s > 0.735f) c = Scum; if (s > 0.8f) c = Shine; else if (s > 0.6f && s < 0.625f) c = Low; }
+                    px[(n - 1 - j) * n + i] = c;
                 }
-            if (!any) return new GameObject("Swamp_empty");
-            tex.SetPixels32(px); tex.Apply();
-            var go = new GameObject("SwampWater");
-            go.transform.SetParent(transform, false);
-            var sr = go.AddComponent<SpriteRenderer>();
-            sr.sprite = Sprite.Create(tex, new Rect(0, 0, n, n), Vector2.zero, 1f);
-            sr.sortingOrder = -95;
-            go.transform.position = new Vector3(cx * Chunk - pad, _wi.height - (cy * Chunk + Chunk) - pad + 0f, 0f);
-            return go;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; tex.SetPixels32(px); tex.Apply(false, true);
+            var go = new GameObject("SwampWater"); go.transform.SetParent(transform, false); var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = Sprite.Create(tex, new Rect(0, 0, n, n), Vector2.zero, S, 0, SpriteMeshType.FullRect); sr.sortingOrder = -95; go.transform.position = new Vector3(left, _wi.height - top - Chunk, 0f); return go;
         }
 
         void Pools(Vector2 hero)
@@ -238,7 +243,7 @@ namespace WoodsGame
             {
                 bool want = (_poolSpots[i] - hero).sqrMagnitude < 22f * 22f;
                 bool has = _pools.TryGetValue(i, out var pool) && pool != null;
-                if (want && !has) _pools[i] = ToxicPool.Make(transform, _poolSpots[i], 0.9f + (i % 3) * 0.25f, i, false);
+                if (want && !has) _pools[i] = ToxicPool.Make(transform, _poolSpots[i], 1f, i, false);
                 else if (!want && has) { Destroy(pool.gameObject); _pools.Remove(i); }
             }
         }
@@ -248,10 +253,9 @@ namespace WoodsGame
         {
             if (_bubble == null)
             {
-                var t = new Texture2D(3, 3, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-                var c = new Color32(180, 255, 110, 255); var o = new Color32(0, 0, 0, 0);
-                t.SetPixels32(new[] { o, c, o, c, o, c, o, c, o }); t.Apply();
-                _bubble = Sprite.Create(t, new Rect(0, 0, 3, 3), new Vector2(0.5f, 0.5f), 16f);
+                var t = new Texture2D(6, 6, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point }; var px = new Color32[36]; Color32 k = Bank, c = Scum, w = new Color32(240, 255, 190, 255);
+                for (int v = 0; v < 6; v++) for (int u = 0; u < 6; u++) { bool eu = u == 0 || u == 5, ev = v == 0 || v == 5; px[v * 6 + u] = eu && ev ? default : eu || ev ? k : v == 3 && (u == 1 || u == 2) ? w : c; }
+                t.SetPixels32(px); t.Apply(); _bubble = Sprite.Create(t, new Rect(0, 0, 6, 6), new Vector2(0.5f, 0.5f), 16f);
             }
             float dt = Time.deltaTime;
             for (int i = _bubbles.Count - 1; i >= 0; i--)
@@ -260,17 +264,16 @@ namespace WoodsGame
                 var t = _bubbles[i];
                 if (_bubbleLife[i] <= 0f || t == null) { if (t) Destroy(t.gameObject); _bubbles.RemoveAt(i); _bubbleLife.RemoveAt(i); continue; }
                 t.position += Vector3.up * dt * 0.25f;
-                float s = 1f + (1.6f - _bubbleLife[i]) * 0.5f;
-                t.localScale = new Vector3(s, s, 1f);
+                t.localScale = Vector3.one * (_bubbleLife[i] > 0.9f ? 0.5f : 1f);      // small, then grown: no thin pixels in between
             }
-            if (!inside || _bubbles.Count >= 14 || Random.value > 0.25f) return;
+            if (!inside || _bubbles.Count >= 18 || Random.value > 0.25f) return;
             Vector2 at = hero + new Vector2(Random.Range(-9f, 9f), Random.Range(-5f, 5f));
             int x = Mathf.FloorToInt(at.x), row = _wi.height - 1 - Mathf.FloorToInt(at.y);
             if (R(x, row) != Region || Water.IndexOf(T(x, row)) < 0) return;
             var go = new GameObject("Bubble");
             go.transform.SetParent(transform, false);
             go.transform.position = at;
-            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = _bubble; sr.sortingOrder = -88; sr.color = new Color(1, 1, 1, 0.8f);
+            var sr = go.AddComponent<SpriteRenderer>(); sr.sprite = _bubble; sr.sortingOrder = -88; 
             _bubbles.Add(go.transform); _bubbleLife.Add(Random.Range(0.8f, 1.6f));
             if (Random.value < 0.15f) Sfx.PlayAt("dng_drip", at, 0.12f);
         }
